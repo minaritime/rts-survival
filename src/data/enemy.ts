@@ -63,6 +63,25 @@ export const ENEMY_GROW = {
 } as const;
 
 /**
+ * 기지 포탑 (2026-11-29 사용자 요청): 다 지은 사령부마다 곁(radius 칸 안)에 포탑이 없으면 하나는 꼭 짓는다 (확장 기지 포함).
+ * 남는 미네랄로는 기지마다 perBase 개까지 더 짓는다. 수치는 임시
+ */
+export const ENEMY_TURRETS = {
+  radius: 6,
+  perBase: 3,
+} as const;
+
+/**
+ * 남는 미네랄 쓰기 (2026-11-29 사용자 요청, 수치는 임시). 미네랄이 reserve 이상 쌓였을 때만:
+ * 1. 기지 포탑 더 (ENEMY_TURRETS.perBase 까지) 2. 수비 병력 (공격에 안 나가고 집에 남는 힘, guardMax 까지)
+ * 3. 그래도 남으면 다음 공격 규모를 1씩 키운다 (ENEMY_ATTACK.maxArmy 까지)
+ */
+export const ENEMY_SURPLUS = {
+  reserve: 300,
+  guardMax: 6,
+} as const;
+
+/**
  * 확장: 새 미네랄 무리 곁(맵의 expansions 자리)에 사령부를 짓는다 (기획.md 8-2).
  * 고정 "8분마다" 대신 수입이 찼을 때(일꾼이 목표에 가까움). 내가 자리를 먼저 차지했으면 다음 자리로.
  */

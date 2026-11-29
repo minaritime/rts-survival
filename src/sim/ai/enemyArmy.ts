@@ -1,4 +1,4 @@
-import { ENEMY, ENEMY_ATTACK, POWER } from '../../data/enemy.ts';
+import { ENEMY, ENEMY_ATTACK, ENEMY_SURPLUS, POWER } from '../../data/enemy.ts';
 import { isSoldier, UNITS, type TrainableKind } from '../../data/units.ts';
 import { commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
 import type { Unit } from '../entities.ts';
@@ -13,7 +13,8 @@ import { enemyBuildings } from './enemyQuery.ts';
  * - 공격 규모(힘)를 스스로 정해(시드 난수) 그만큼 모이면 간다. 보낼 때마다 다음 규모가 는다
  * - 인내심 시각이 지나면 최소 병력만 돼도 간다
  * - 어디로: 공격대가 본(sightRadius 안) 내 것을 친다. 못 봤으면 지도에서 아는 곳(내 시작 자리, 확장 자리, 배급처)을 차례로 찾아간다
- * - 생산: 다음 공격 규모까지. 병사 일부는 돌격병
+ * - 생산: 다음 공격 규모 + 수비 병력까지. 병사 일부는 돌격병. 미네랄이 남으면 수비 병력, 그다음 공격 규모를 키운다
+ * - 수비 병력(guardSize): 공격에 안 보내고 집에 남긴다
  * - 수비: 적 건물 곁에 온 내 유닛은 적이 볼 수 있으니 막으러 나온다
  */
 
@@ -49,16 +50,18 @@ function setAttackTime(world: World, enemy: EnemyState, earliest: number): void 
 /** 집 병력이 지금 공격하러 갈 만한가 (내 병력과 상관없이 스스로 정한 규모로만) */
 export function readyToAttack(enemy: EnemyState, now: number, home: readonly Unit[]): boolean {
   if (now < enemy.nextAttackAt) return false;
-  const power = armyPower(home);
+  // 수비 병력만큼은 집에 남기므로 보낼 수 있는 힘에서 뺀다
+  const power = armyPower(home) - enemy.guardSize;
   if (power < ENEMY_ATTACK.minArmy) return false;
   return power >= enemy.waveSize || now >= enemy.patienceUntil;
 }
 
 /** 병영마다 병사를 뽑는다 (집 병력 + 줄에 선 것이 다음 공격 규모에 닿을 때까지). spare = 쓸 수 있는 미네랄 */
 export function trainSoldiers(world: World, enemy: EnemyState, spare: number): void {
-  const want = Math.min(ENEMY_ATTACK.maxArmy, enemy.waveSize);
   let power = armyPower(homeArmy(world, enemy));
   for (const b of enemyBuildings(world)) for (const k of b.trainQueue) power += powerOf(k);
+  if (power >= soldierTarget(enemy) && spare - ENEMY_SURPLUS.reserve >= UNITS.rifleman.mineral) growTarget(enemy);
+  const want = soldierTarget(enemy);
   for (const b of enemyBuildings(world)) {
     if (power >= want) return;
     if (b.kind !== 'barracks' || !b.complete || b.trainQueue.length > 0) continue;
@@ -68,6 +71,17 @@ export function trainSoldiers(world: World, enemy: EnemyState, spare: number): v
       power += powerOf(kind);
     }
   }
+}
+
+/** 집에 모아 둘 힘: 다음 공격 규모 + 수비 병력 */
+function soldierTarget(enemy: EnemyState): number {
+  return Math.min(ENEMY_ATTACK.maxArmy, enemy.waveSize) + enemy.guardSize;
+}
+
+/** 다 모았는데 미네랄이 남았다: 수비 병력을 먼저 채우고, 그다음 공격 규모를 키운다 */
+function growTarget(enemy: EnemyState): void {
+  if (enemy.guardSize < ENEMY_SURPLUS.guardMax) enemy.guardSize += 1;
+  else if (enemy.waveSize < ENEMY_ATTACK.maxArmy) enemy.waveSize += 1;
 }
 
 /** 돌격병을 섞어 뽑는다. 보병 연구소가 없거나 돌격병 값이 모자라면 소총병 */
@@ -97,12 +111,25 @@ export function controlArmy(world: World, enemy: EnemyState, now: number): void 
 
 /** 집 병력을 공격대로 보낸다. 다음 공격 규모는 이번보다 크게 */
 function launch(world: World, enemy: EnemyState, army: readonly Unit[]): void {
-  enemy.attackers = army.map((u) => u.id);
-  enemy.attackSize = army.length;
+  const squad = withoutGuards(enemy, army);
+  enemy.attackers = squad.map((u) => u.id);
+  enemy.attackSize = squad.length;
   enemy.attacksLaunched += 1;
   enemy.scoutIndex = 0;
-  enemy.waveSize = Math.min(ENEMY_ATTACK.maxArmy, Math.max(enemy.waveSize, armyPower(army)) + between(world, ENEMY_ATTACK.waveGrowth));
+  enemy.waveSize = Math.min(ENEMY_ATTACK.maxArmy, Math.max(enemy.waveSize, armyPower(squad)) + between(world, ENEMY_ATTACK.waveGrowth));
   commandAttackMove(world, enemy.attackers, scoutPoints(world)[0]!);
+}
+
+/** 집결지에 가까운 병사부터 수비 병력(guardSize 힘)만큼 남기고 나머지 */
+function withoutGuards(enemy: EnemyState, army: readonly Unit[]): Unit[] {
+  const { x, y } = enemy.plan.rally;
+  const byRally = [...army].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  let kept = 0;
+  return byRally.filter((u) => {
+    if (kept >= enemy.guardSize) return true;
+    kept += powerOf(u.kind);
+    return false;
+  });
 }
 
 /**

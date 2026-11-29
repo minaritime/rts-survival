@@ -7,6 +7,7 @@ import { contains, type HudLayout, type Rect } from './layout.ts';
 import { gaugeColor, gaugeRatio, pickedItems, type Gauge, type PickedItem } from './selectionModel.ts';
 import { COLOR, FONT, RADIUS, SPACE, textStyle } from './tokens.ts';
 import { makeFixer } from './widgets.ts';
+import { PALETTE } from '../palette.ts';
 
 /**
  * 아래 판 가운데 선택 정보 (사용자 요청 11/25: 체력을 그림으로).
@@ -65,6 +66,12 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
     g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   };
 
+  /** 거울 적은 맵 그림처럼 붉은 색 곱하기 (칸을 다시 쓰므로 내 것은 풀어 줌) */
+  const tintFor = (img: Phaser.GameObjects.Image, item: PickedItem): void => {
+    if (item.enemy) img.setTint(PALETTE.enemyTint);
+    else img.clearTint();
+  };
+
   const hideAll = (): void => {
     for (const o of [portrait, title, hpText, status, empty, more, ...cellIcons]) o.setVisible(false);
   };
@@ -77,6 +84,7 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
     g.fillRect(px, py, PORTRAIT, PORTRAIT);
     g.lineStyle(1.5, item.foe ? COLOR.dangerNum : COLOR.accentNum, 0.9);
     g.strokeRect(px + 0.5, py + 0.5, PORTRAIT - 1, PORTRAIT - 1);
+    tintFor(portrait, item);
     portrait.setTexture(item.icon).setDisplaySize(PORTRAIT - 6, PORTRAIT - 6).setPosition(px + PORTRAIT / 2, py + PORTRAIT / 2).setVisible(true);
     const tx = px + PORTRAIT + SPACE.md;
     title.setText(text?.title ?? '').setPosition(tx, py).setVisible(true);
@@ -107,6 +115,7 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
         more.setText(`+${overflow + 1}`).setPosition(r.x + r.width / 2, r.y + r.height / 2).setVisible(true);
         return;
       }
+      tintFor(cellIcons[i]!, item);
       cellIcons[i]!.setTexture(item.icon).setDisplaySize(CELL_ICON, CELL_ICON).setPosition(r.x + r.width / 2, r.y + 19).setVisible(true);
       if (item.hp) drawGauge(r.x + 4, r.y + r.height - 8, r.width - 8, 5, item.hp);
     });

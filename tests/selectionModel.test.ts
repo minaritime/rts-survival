@@ -16,6 +16,17 @@ describe('선택 정보 그림 (11/25 사용자 요청: 체력을 막대로)', (
     expect(items[2]!.foe).toBe(true);
     expect(items[3]!.hp).toBeNull();
     expect(items[3]!.icon).toBe('icon_mineral_0');
+    // 붉은 아이콘은 거울 적만 (괴물은 제 그림)
+    expect(items.map((i) => i.enemy)).toEqual([false, false, false, false]);
+  });
+
+  test('거울 적 유닛은 enemy (아이콘을 붉게)', () => {
+    const world = newWorld();
+    const foe = createTrainedUnit(world.nextId++, 'rifleman', { x: 14, y: 25 }, 'enemy');
+    world.units.push(foe);
+    const [item] = pickedItems(world, new Set([foe.id]));
+    expect(item!.foe).toBe(true);
+    expect(item!.enemy).toBe(true);
   });
 
   test('막대 비율·색: 60% 넘으면 초록, 30% 넘으면 노랑, 그 아래 빨강. 음수·넘침은 자름', () => {

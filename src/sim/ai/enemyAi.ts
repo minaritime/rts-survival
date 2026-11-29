@@ -1,9 +1,9 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../../data/buildings.ts';
-import { ENEMY, ENEMY_EXPAND, ENEMY_GROW } from '../../data/enemy.ts';
+import { ENEMY, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '../../data/enemy.ts';
 import { UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
 import { canPlace, commandBuild, commandGather, commandMove, commandTrain, orderBuild } from '../commands.ts';
-import { createBuilding, createTrainedUnit, type ResourceNode, type Unit } from '../entities.ts';
+import { createBuilding, createTrainedUnit, type Building, type ResourceNode, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
 import { between } from '../random.ts';
@@ -16,8 +16,9 @@ import { allUnitIds, enemyBuildings, enemyUnits } from './enemyQuery.ts';
  * 1. 일꾼: 사령부마다 16기(최대 40)까지 뽑고, 쉬는 일꾼은 미네랄로. 일꾼이 8기를 넘으면 2기는 덤불 열매를 따 나른다 (내 식량 수급 방해)
  * 2. 건설: 맵 대본(buildOrder)의 시각이 되면 정해진 자리에. 보급이 모자라면 보급고를 더 짓는다
  * 3. 확장: 일꾼이 찼으면 맵의 확장 자리에 사령부 (시작 시각·간격은 시드 난수)
- * 4. 발전: 미네랄이 쌓이면 병영을 더 (최대 3)
- * 5. 병력·공격·수비: enemyArmy.ts. 적은 내 병력을 모른다 (스스로 정한 규모가 모이면 공격)
+ * 4. 기지 포탑: 다 지은 사령부마다 곁에 하나는 꼭 (확장 기지 포함)
+ * 5. 발전: 미네랄이 쌓이면 병영을 더 (최대 3), 기지마다 포탑을 더 (최대 3)
+ * 6. 병력·공격·수비: enemyArmy.ts. 적은 내 병력을 모른다 (스스로 정한 규모가 모이면 공격)
  */
 /** 쉬는 일꾼에게 줄 미네랄은 사령부에서 이 칸 안 */
 const MINERAL_RADIUS = 10;
@@ -151,7 +152,14 @@ function planBuilding(world: World, enemy: EnemyState, now: number): number {
   const waiting = followBuildOrder(world, enemy, now);
   if (waiting > 0) return waiting;
   const saving = planExpansion(world, enemy, now);
-  return saving > 0 ? saving : planGrowth(world, enemy);
+  if (saving > 0) return saving;
+  const guarding = planBaseTurret(world, enemy, false);
+  if (guarding > 0) return guarding;
+  const growing = planGrowth(world, enemy);
+  if (growing > 0) return growing;
+  // 남는 미네랄로 포탑을 더: 모자라 기다리는 동안 미네랄을 묶지 않는다 (남는 것만 쓰므로)
+  if (enemy.stock.mineral >= ENEMY_SURPLUS.reserve) planBaseTurret(world, enemy, true);
+  return 0;
 }
 
 /** 대본 한 줄을 시도한다. 미네랄을 모으며 기다리는 중이면 그 값 */
@@ -202,6 +210,36 @@ function planGrowth(world: World, enemy: EnemyState): number {
   if (barracks.length >= ENEMY_GROW.maxBarracks || barracks.some((b) => !b.complete)) return 0;
   const slot = spotNearBase(world, 'barracks');
   return slot ? Math.max(0, attempt(world, enemy, 'barracks', slot)) : 0;
+}
+
+/**
+ * 기지 포탑: 다 지은 사령부 곁에 포탑이 없으면 하나 (extra 면 perBase 개까지 더). 내 시작 자리 쪽에 놓는다.
+ * 짓는 중인 포탑이 있으면 다 지을 때까지 기다린다. 미네랄을 모으며 기다리는 중이면 그 값
+ */
+function planBaseTurret(world: World, enemy: EnemyState, extra: boolean): number {
+  const turrets = enemyBuildings(world).filter((b) => b.kind === 'turret');
+  if (turrets.some((t) => !t.complete)) return 0;
+  const limit = extra ? ENEMY_TURRETS.perBase : 1;
+  const base = enemyBuildings(world)
+    .filter((b) => b.kind === 'commandCenter' && b.complete)
+    .find((cc) => turrets.filter((t) => rectDistance(cc, t.x, t.y) <= ENEMY_TURRETS.radius).length < limit);
+  if (!base) return 0;
+  const slot = turretSpot(world, base);
+  return slot ? Math.max(0, attempt(world, enemy, 'turret', slot)) : 0;
+}
+
+/** 사령부 둘레 2~4칸 고리에서 내 시작 자리에 가장 가까운 빈 자리 (자원 덤불·미네랄 칸은 canPlace 가 막음) */
+function turretSpot(world: World, base: Building): Point | undefined {
+  const start = world.map.features.start;
+  const spots: Point[] = [];
+  for (let y = base.y - 4; y <= base.y + base.height + 4; y++) {
+    for (let x = base.x - 4; x <= base.x + base.width + 4; x++) {
+      const ring = rectDistance(base, x, y);
+      if (ring < 2 || ring > 4) continue;
+      if (canPlace(world, 'turret', { x, y }, allUnitIds(world))) spots.push({ x, y });
+    }
+  }
+  return spots.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y))[0];
 }
 
 /** 다 지은 사령부 수에 맞춘 일꾼 목표 */

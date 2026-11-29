@@ -90,6 +90,8 @@ export interface EnemyState {
   stepWaitSince: number | null;
   /** 다음 공격 규모: 집 병력 힘이 이만큼 모이면 간다 (data/enemy.ts ENEMY_ATTACK) */
   waveSize: number;
+  /** 수비 병력: 공격에 안 보내고 집에 남겨 두는 힘 (남는 미네랄로 는다, data/enemy.ts ENEMY_SURPLUS) */
+  guardSize: number;
   /** 공격대가 찾아갈 곳(지도에서 아는 곳) 차례 */
   scoutIndex: number;
   /** 이 시각이 지나면 최소 병력만 돼도 간다 */
@@ -256,6 +258,7 @@ function createEnemyState(plan: EnemyPlan): EnemyState {
     stepWaitSince: null,
     // 공격·확장 시각과 공격 규모는 setupEnemy 가 시드 난수로 정한다
     waveSize: Infinity,
+    guardSize: 0,
     scoutIndex: 0,
     patienceUntil: Infinity,
     attackSize: 0,
