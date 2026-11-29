@@ -234,6 +234,15 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - 그림: `models.geyser`(갈라진 둔덕 + 초록 빛 틈과 가스), `models.refinery`(탱크 + 초록 띠 + 굴뚝). 새 재질 `gas`·`gas_mist`·`crust`. 위 줄 가스 아이콘은 분출구 그림
 - 점검: `tests/gas.test.ts`, `tests/research.test.ts`, `node scripts/shot-gas.mjs`(개발 서버 필요, 2장)
 
+## 치료병·화염병 + 집결 지점·포탑 고침 (2026-11-29)
+- **치료병** `medic` (50+가스 25, 24초, 체력 60 경장, 병영 G, 보병 연구소 필요): 공격 없음(`attackOf` 가 undefined, `UNIT_ATTACK` 은 `ArmedKind`). 가만히 있거나 공격하며 이동 중 곁(알아챔 7칸)의 다친 생물 아군에게 가서 사거리 4 안에서 초당 4 (`systems/heal.ts`, 대상은 `engageId`). 이동 명령 중엔 안 고침. 공격 명령이면 그쪽으로 공격하며 이동. 생물 = `isBiological`(지금은 모든 유닛, 차량이 생기면 빠짐)
+- **화염병** `flamer` (75+가스 25, 24초, 체력 70 경장, 병영 F): 공격 8 대경장, 사거리 2, **범위 1칸(기획서에 없어 임시)**: 맞은 곳 1칸 안 다른 적(괴물·다른 편 유닛)도 같은 피해, 같은 편은 안 다침 (`AttackSpec.splash`, `combat.splash`)
+- 둘 다 보병(`isSoldier`) → 보병 업그레이드를 받고 적 병력으로 셈. 적: 연구소가 있으면 가스가 될 때 집 병력 5마다 치료병 하나, 20% 화염병 (`ENEMY_ATTACK.flamerChance`·`soldiersPerMedic`, 난수는 여전히 한 번만), `POWER` 화염병 1.3·치료병 0.8
+- 화면: `Shot.kind` 'flame'(주황 불덩이)·'heal'(초록 선 + 머리 위 빛). 그림 `models.medic`(흰 장갑 + 초록 빛, **적십자 표장은 쓰지 않음**)·`models.flamer`(그을린 장갑 + 연료통 둘 + 분사기)
+- **집결 지점은 유닛을 뽑는 건물(사령부·병영)만** (사용자 제보: 보급고 등에도 찍힘). `commandSmart`
+- **포탑이 적 건물도 쏜다** (사용자 요청): 움직이는 상대가 없을 때만, 사거리는 자리 사이 거리(`rectGap`). 적 포탑도 내 건물을 쏨
+- 점검: `tests/infantry2.test.ts`, `node scripts/shot-infantry.mjs`
+
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**
 - **main 에 push 하면 자동 배포** (`.github/workflows/pages.yml`: `npm run check` 통과해야 올라감)

@@ -54,6 +54,12 @@ def mat(name):
         # 가스: 분출구 틈과 정제소 빛 띠 (미네랄의 파랑, 괴물의 빨강과 겹치지 않는 초록)
         'gas': dict(color=(0.05, 0.4, 0.15), roughness=0.2, emission=(0.35, 1.0, 0.45), emission_strength=3.5),
         'crust': dict(color=(0.09, 0.08, 0.07), roughness=0.9),
+        # 치료병: 흰 장갑 + 초록 빛 (적십자 표장은 쓰지 않는다)
+        'medic_white': dict(color=(0.55, 0.57, 0.6), metallic=0.3, roughness=0.4),
+        'medic_light': dict(color=(0.75, 0.78, 0.8), metallic=0.3, roughness=0.35),
+        # 화염병: 그을린 붉은 갈색 장갑
+        'burnt': dict(color=(0.2, 0.07, 0.03), metallic=0.5, roughness=0.55),
+        'burnt_light': dict(color=(0.35, 0.14, 0.05), metallic=0.55, roughness=0.5),
         'gas_mist': dict(color=(0.02, 0.15, 0.06), roughness=0.4, emission=(0.2, 0.85, 0.35), emission_strength=1.1),
     }
     _MATS[name] = common.material(name, **specs[name])
@@ -278,6 +284,39 @@ def assault(root):
     part('cube', 'gun', loc=(0.13 * s, -0.2 * s, 0.4 * s), scale=(0.05 * s, 0.035 * s, 0.04 * s), parent=root)
     part('cube', 'steel_light', loc=(0.3 * s, -0.2 * s, 0.4 * s), scale=(0.13 * s, 0.012 * s, 0.035 * s), parent=root)
     part('cube', 'visor_orange', loc=(0.3 * s, -0.2 * s, 0.37 * s), scale=(0.12 * s, 0.014 * s, 0.008 * s), parent=root)
+    return rig
+
+
+def medic(root):
+    """치료병: 흰 장갑 + 초록 바이저 + 등에 약품 통 + 왼팔 초록 빛 치료기 + 어깨 초록 띠"""
+    rig = _humanoid(root, 'medic_white', 'medic_light', 'suit', 'gas')
+    pack = part('cube', 'medic_light', loc=(-0.14, 0, 0.56), scale=(0.05, 0.11, 0.12), parent=root)
+    common.bevel(pack, 0.015, 1)
+    part('cube', 'gas', loc=(-0.195, 0, 0.6), scale=(0.006, 0.07, 0.02), parent=root)
+    for side in (1, -1):
+        part('cube', 'gas', loc=(0, 0.19 * side, 0.69), scale=(0.05, 0.02, 0.012), parent=root)
+    # 치료기: 짧은 통 + 빛나는 끝
+    part('cyl', 'medic_light', vertices=8, loc=(0.12, 0.19, 0.44), scale=(0.035, 0.035, 0.09), rot=(0, math.pi / 2, 0), parent=root)
+    part('uv', 'gas', segments=8, ring_count=5, loc=(0.22, 0.19, 0.44), scale=(0.03, 0.03, 0.03), parent=root)
+    return rig
+
+
+def flamer(root):
+    """화염병: 그을린 붉은 갈색 장갑 + 등에 연료통 둘 + 굵은 화염 분사기(끝이 주황 불씨) + 관"""
+    s = 1.04
+    rig = _humanoid(root, 'burnt', 'burnt_light', 'suit', 'visor_orange', scale=s)
+    for y in (0.065, -0.065):
+        tank = part('cyl', 'hazard', vertices=10, loc=(-0.16 * s, y * s, 0.56 * s), scale=(0.05 * s, 0.05 * s, 0.14 * s), parent=root)
+        common.bevel(tank, 0.01, 1)
+        part('uv', 'hazard_light', segments=8, ring_count=5, loc=(-0.16 * s, y * s, 0.7 * s), scale=(0.05 * s, 0.05 * s, 0.03 * s), parent=root)
+    # 분사기 (오른손, 앞으로)
+    part('cyl', 'gun', vertices=10, loc=(0.2 * s, -0.18 * s, 0.44 * s), scale=(0.045 * s, 0.045 * s, 0.17 * s),
+         rot=(0, math.pi / 2, 0), parent=root)
+    part('cyl', 'ember', vertices=10, loc=(0.38 * s, -0.18 * s, 0.44 * s), scale=(0.035 * s, 0.035 * s, 0.015 * s),
+         rot=(0, math.pi / 2, 0), parent=root)
+    # 연료관: 등에서 분사기로
+    part('cyl', 'rust', vertices=6, loc=(-0.02 * s, -0.16 * s, 0.5 * s), scale=(0.015 * s, 0.015 * s, 0.16 * s),
+         rot=(0, math.pi / 2.6, 0), parent=root)
     return rig
 
 

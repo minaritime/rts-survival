@@ -3,7 +3,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
 import { GAS } from '../data/resources.ts';
-import type { World } from '../sim/world.ts';
+import type { Shot, World } from '../sim/world.ts';
 import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
@@ -34,12 +34,46 @@ function drawHpBar(g: Phaser.GameObjects.Graphics, cx: number, y: number, width:
   g.fillRect(x, y, width * ratio, 4);
 }
 
-/** 총알 선(노랑) / 근접 타격(빨간 불꽃). 0.2초 동안 흐려지며 사라짐 */
+/** 화염: 쏜 쪽에서 맞은 곳으로 퍼지는 주황 불덩이 + 맞은 곳 둘레 불꽃 */
+function drawFlame(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
+  const fx = tileToPx(s.fromX);
+  const fy = tileToPx(s.fromY) - 18;
+  const tx = tileToPx(s.toX);
+  const ty = tileToPx(s.toY) - 14;
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 4;
+    g.fillStyle(i % 2 === 0 ? 0xff7a1a : 0xffc53d, 0.75 * fade);
+    g.fillCircle(fx + (tx - fx) * t, fy + (ty - fy) * t, 4 + 9 * t * fade);
+  }
+  g.fillStyle(0xff4d0a, 0.35 * fade);
+  g.fillCircle(tx, ty, TILE_SIZE * 0.9);
+}
+
+/** 치료: 치료병에서 아군으로 초록 선 + 아군 머리 위 작은 십자 빛 */
+function drawHeal(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
+  const tx = tileToPx(s.toX);
+  const ty = tileToPx(s.toY) - 26;
+  g.lineStyle(2, 0x73d13d, 0.8 * fade);
+  g.lineBetween(tileToPx(s.fromX), tileToPx(s.fromY) - 22, tx, ty + 6);
+  g.fillStyle(0xb7eb8f, fade);
+  g.fillRect(tx - 6, ty - 2, 12, 4);
+  g.fillRect(tx - 2, ty - 6, 4, 12);
+}
+
+/** 총알 선(노랑) / 근접 타격(빨간 불꽃) / 화염 / 치료. 0.2초 동안 흐려지며 사라짐 */
 function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
   for (const s of world.shots) {
     const fade = 1 - (world.tick - s.tick) / 4;
     const tx = tileToPx(s.toX);
     const ty = tileToPx(s.toY) - 16;
+    if (s.kind === 'flame') {
+      drawFlame(g, s, fade);
+      continue;
+    }
+    if (s.kind === 'heal') {
+      drawHeal(g, s, fade);
+      continue;
+    }
     if (s.melee) {
       g.fillStyle(0xff5a36, 0.8 * fade);
       g.fillCircle(tx, ty, 7 * fade + 3);

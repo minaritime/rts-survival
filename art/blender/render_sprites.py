@@ -127,6 +127,10 @@ JOBS = {
                                         frames=1 + WALK_FRAMES, scale=NORMAL),
     'assault': lambda out: directional(out, 'assault', models.assault, pose=models.pose_walk,
                                        frames=1 + WALK_FRAMES, scale=NORMAL),
+    'medic': lambda out: directional(out, 'medic', models.medic, pose=models.pose_walk,
+                                     frames=1 + WALK_FRAMES, scale=NORMAL),
+    'flamer': lambda out: directional(out, 'flamer', models.flamer, pose=models.pose_walk,
+                                      frames=1 + WALK_FRAMES, scale=NORMAL),
 }
 
 

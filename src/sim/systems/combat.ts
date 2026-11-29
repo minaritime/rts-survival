@@ -10,7 +10,7 @@ import {
   LEASH_EXTRA,
   RANGE_SLACK,
   UNIT_ARMOR,
-  UNIT_ATTACK,
+  attackOf,
   damageMultiplier,
   type ArmorType,
   type AttackSpec,
@@ -22,6 +22,8 @@ import { pathToward } from '../navigation.ts';
 import { findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { refundResearch } from '../research.ts';
+import { stepMedic } from './heal.ts';
+import { TICK_SECONDS } from '../../data/constants.ts';
 
 /**
  * 전투 (기획.md 3·5·6장 수치, data/combat.ts).
@@ -43,13 +45,29 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 
 /** 공격 한 번: 피해를 주고 화면 효과를 남긴다 */
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
+  hit(world, from, target, spec, isBuilding);
+  const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
+  const flame = spec.splash !== undefined;
+  world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(flame ? { kind: 'flame' as const } : {}) });
+  if (flame && isUnit(from)) splash(world, from, to, target, spec);
+}
+
+/** 한 대: 공격 유형·업그레이드를 셈해 체력을 깎는다 */
+function hit(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   const factor = isBuilding ? (spec.buildingFactor ?? 1) : 1;
   const raw = (spec.damage + attackBonus(world, from)) * factor * damageMultiplier(spec.type ?? 'normal', armorOf(target));
   const armor = armorBonus(world, target);
   // 방어 업그레이드로 깎일 때만 최소 피해를 둔다
   target.hp -= armor > 0 ? Math.max(MIN_DAMAGE, raw - armor) : raw;
-  const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
-  world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 });
+}
+
+/** 범위 공격 (화염병): 맞은 곳 spec.splash 칸 안의 다른 적(괴물·다른 편 유닛)도 같은 피해. 같은 편은 안 다침 */
+function splash(world: World, attacker: Unit, at: Point, main: Unit | Building | Creature, spec: AttackSpec): void {
+  const radius = spec.splash ?? 0;
+  for (const m of hostileMobiles(world, attacker.owner)) {
+    if (m === main || Math.hypot(m.x - at.x, m.y - at.y) > radius) continue;
+    hit(world, attacker, m, spec, false);
+  }
 }
 
 /** 보병 공격 업그레이드: 때리는 쪽이 보병이면 그 편의 단계만큼 (포탑·괴물은 0) */
@@ -140,7 +158,8 @@ function isBuilding(t: Mobile | Building): t is Building {
  * 쫓아갈 길이 없으면 false (상대를 놓아 줌).
  */
 function engage(world: World, unit: Unit, target: Mobile): boolean {
-  const spec = UNIT_ATTACK[unit.kind];
+  const spec = attackOf(unit.kind);
+  if (!spec) return false;
   const d = Math.hypot(target.x - unit.x, target.y - unit.y);
   if (withinRange(spec, d)) {
     // 걷던 칸 한가운데까지는 마저 간다 (칸 사이에 멈추지 않게)
@@ -181,7 +200,8 @@ export function stepAttackOrder(world: World, unit: Unit, targetId: number): voi
 
 /** 건물 곁(사거리 안)으로 가서 친다. 갈 길이 없으면 false */
 function engageBuilding(world: World, unit: Unit, b: Building): boolean {
-  const spec = UNIT_ATTACK[unit.kind];
+  const spec = attackOf(unit.kind);
+  if (!spec) return false;
   if (withinRange(spec, distanceToBuilding(b, unit.x, unit.y))) {
     if (unit.path.length > 1) unit.path = unit.path.slice(0, 1);
     if (unit.cooldown <= 0) {
@@ -205,7 +225,8 @@ function distanceTo(unit: Unit, target: Mobile | Building): number {
 function keepEngaged(world: World, unit: Unit): boolean {
   if (unit.engageId === null) return false;
   const target = findTarget(world, unit.engageId);
-  const spec = UNIT_ATTACK[unit.kind];
+  const spec = attackOf(unit.kind);
+  if (!spec) return false;
   const retreating = target !== undefined && 'retreating' in target && target.retreating;
   const tooFar = !target || distanceTo(unit, target) > spec.range + LEASH_EXTRA;
   if (!target || target.hp <= 0 || retreating || tooFar || !engageAny(world, unit, target)) {
@@ -218,7 +239,8 @@ function keepEngaged(world: World, unit: Unit): boolean {
 
 /** 사거리 + 2 안의 상대(괴물·다른 편)를 알아챈다 */
 function acquire(world: World, unit: Unit): boolean {
-  const spec = UNIT_ATTACK[unit.kind];
+  const spec = attackOf(unit.kind);
+  if (!spec) return false;
   const skip = world.tick < unit.unreachableUntil ? unit.unreachableId : null;
   const found = nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + AUTO_ACQUIRE_EXTRA, skip);
   if (!found) return false;
@@ -229,12 +251,17 @@ function acquire(world: World, unit: Unit): boolean {
 /** 가만히 있는 유닛: 가까이 온 괴물과 싸운다 (일꾼은 일하는 유닛이라 알아서 싸우지 않음) */
 export function stepIdleGuard(world: World, unit: Unit): void {
   if (unit.kind === 'worker') return;
+  if (unit.kind === 'medic') {
+    stepMedic(world, unit, TICK_SECONDS);
+    return;
+  }
   if (!keepEngaged(world, unit)) acquire(world, unit);
 }
 
 /** 공격하며 이동: 괴물을 만나면 싸우고, 다 잡으면 다시 목적지로. 도착하면 선다 */
 export function stepAttackMove(world: World, unit: Unit, target: Point): void {
-  if (keepEngaged(world, unit) || acquire(world, unit)) return;
+  // 치료병: 가는 길에 다친 아군을 고치고, 없으면 목적지로
+  if (unit.kind === 'medic' ? stepMedic(world, unit, TICK_SECONDS) : keepEngaged(world, unit) || acquire(world, unit)) return;
   if (unit.path.length > 0) return;
   const here = unitTile(unit);
   if (here.x === target.x && here.y === target.y) {
@@ -262,10 +289,39 @@ export function stepTurrets(world: World, dt: number): void {
         bestD = d;
       }
     }
-    if (!best) continue;
-    strike(world, { x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 }, best, spec, false);
+    const from = { x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
     b.cooldown = spec.cooldown;
+    if (best) {
+      strike(world, from, best, spec, false);
+      continue;
+    }
+    // 움직이는 상대가 없으면 사거리 안 다른 편 건물을 쏜다 (11/29 사용자 요청)
+    const site = nearestFoeBuilding(world, b, spec);
+    if (site) strike(world, from, site, spec, true);
+    else b.cooldown = 0;
   }
+}
+
+/** 포탑 사거리 안(칸 사이 거리)의 다른 편 건물 중 가장 가까운 것 */
+function nearestFoeBuilding(world: World, turret: Building, spec: AttackSpec): Building | undefined {
+  let best: Building | undefined;
+  let bestD = Infinity;
+  for (const o of world.buildings) {
+    if (o.owner === turret.owner || o.hp <= 0) continue;
+    const d = rectGap(turret, o);
+    if (withinRange(spec, d) && d < bestD) {
+      best = o;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** 두 건물 자리 사이 거리 (칸 한가운데 기준, 붙어 있으면 1) */
+function rectGap(a: Building, b: Building): number {
+  const dx = Math.max(0, a.x - (b.x + b.width - 1), b.x - (a.x + a.width - 1));
+  const dy = Math.max(0, a.y - (b.y + b.height - 1), b.y - (a.y + a.height - 1));
+  return Math.hypot(dx, dy);
 }
 
 /** 식량 한도 다시 셈: 사령부 전 주머니 30, 다 지은 내 건물이 주는 한도 중 가장 큰 것 */

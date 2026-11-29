@@ -4,6 +4,7 @@ import { commandAttackMove, commandMove, commandTrain, missingUnitRequirement } 
 import type { Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { between, nextRandom } from '../random.ts';
+import { costOf } from '../cost.ts';
 import { distanceToBuilding } from '../systems/combat.ts';
 import type { EnemyState, World } from '../world.ts';
 import { enemyBuildings } from './enemyQuery.ts';
@@ -65,7 +66,7 @@ export function trainSoldiers(world: World, enemy: EnemyState, spare: number): v
   for (const b of enemyBuildings(world)) {
     if (power >= want) return;
     if (b.kind !== 'barracks' || !b.complete || b.trainQueue.length > 0) continue;
-    const kind = pickSoldier(world, spare);
+    const kind = pickSoldier(world, enemy, spare);
     if (kind && commandTrain(world, b.id, kind)) {
       spare -= UNITS[kind].mineral;
       power += powerOf(kind);
@@ -84,12 +85,34 @@ function growTarget(enemy: EnemyState): void {
   else if (enemy.waveSize < ENEMY_ATTACK.maxArmy) enemy.waveSize += 1;
 }
 
-/** 돌격병을 섞어 뽑는다. 보병 연구소가 없거나 돌격병 값이 모자라면 소총병 */
-function pickSoldier(world: World, spare: number): TrainableKind | null {
-  const wantsAssault = nextRandom(world) < ENEMY_ATTACK.assaultChance;
-  const kind: TrainableKind = wantsAssault && missingUnitRequirement(world, 'assault', 'enemy') === null ? 'assault' : 'rifleman';
-  if (spare >= UNITS[kind].mineral) return kind;
+/**
+ * 병사 고르기 (난수는 늘 한 번만 뽑는다: 같은 시드면 같은 판).
+ * 보병 연구소가 있으면 돌격병·화염병을 섞고, 집 병력 soldiersPerMedic 마다 치료병 하나. 가스·미네랄이 모자라면 소총병
+ */
+function pickSoldier(world: World, enemy: EnemyState, spare: number): TrainableKind | null {
+  const r = nextRandom(world);
+  const teched = missingUnitRequirement(world, 'assault', 'enemy') === null;
+  const hasGas = (k: TrainableKind): boolean => enemy.stock.gas >= costOf(UNITS[k]).gas;
+  const kind: TrainableKind = !teched
+    ? 'rifleman'
+    : hasGas('medic') && wantsMedic(world, enemy)
+      ? 'medic'
+      : r < ENEMY_ATTACK.assaultChance
+        ? 'assault'
+        : r < ENEMY_ATTACK.assaultChance + ENEMY_ATTACK.flamerChance && hasGas('flamer')
+          ? 'flamer'
+          : 'rifleman';
+  const cost = costOf(UNITS[kind]);
+  if (spare >= cost.mineral && enemy.stock.gas >= cost.gas) return kind;
   return spare >= UNITS.rifleman.mineral ? 'rifleman' : null;
+}
+
+/** 치료병이 집 병력 soldiersPerMedic 마다 하나보다 적으면 true (뽑는 중인 것 포함) */
+function wantsMedic(world: World, enemy: EnemyState): boolean {
+  const home = homeArmy(world, enemy);
+  let medics = home.filter((u) => u.kind === 'medic').length;
+  for (const b of enemyBuildings(world)) medics += b.trainQueue.filter((k) => k === 'medic').length;
+  return medics < Math.floor(home.length / ENEMY_ATTACK.soldiersPerMedic);
 }
 
 export function controlArmy(world: World, enemy: EnemyState, now: number): void {

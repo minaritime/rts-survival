@@ -75,7 +75,7 @@ export function buildingRole(kind: BuildingKind): string {
     case 'supplyDepot':
       return `보급 +${BUILDINGS.supplyDepot.supply}`;
     case 'barracks':
-      return '소총병·돌격병을 뽑습니다';
+      return '보병(소총병·돌격병·화염병·치료병)을 뽑습니다';
     case 'infantryLab':
       return '보병 공격·방어를 연구합니다. 다 지으면 병영에서 돌격병을 뽑을 수 있습니다';
     case 'refinery':

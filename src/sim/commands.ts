@@ -2,6 +2,7 @@ import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../data/build
 import { PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
 import { canBuild, canGather, createBuilding, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
 import { findTarget } from './systems/combat.ts';
+import { attackOf } from '../data/combat.ts';
 import { canTrain } from './systems/production.ts';
 import { inBounds, type Point } from './grid.ts';
 import { pathToward, walkableFrom } from './navigation.ts';
@@ -309,8 +310,11 @@ export function commandCancelTrain(world: World, buildingId: number, index?: num
 /** 오른쪽 클릭: 자원이면 채집, 짓다 만 건물이면 이어서 짓기, 아니면 이동 (시제품.md 3장) */
 export function commandSmart(world: World, unitIds: readonly number[], tile: Point): boolean {
   if (world.outcome !== 'playing') return false;
-  // 고른 건물은 집결 지점을 정한다 (자원을 찍으면 일꾼이 나오자마자 캐러 감)
-  const buildings = world.buildings.filter((b) => unitIds.includes(b.id) && b.owner === 'player');
+  // 유닛을 뽑는 건물(사령부·병영)만 집결 지점을 정한다 (자원을 찍으면 일꾼이 나오자마자 캐러 감).
+  // 보급고·포탑·연구소처럼 뽑지 않는 건물은 우클릭해도 아무 일 없음 (11/29 사용자 제보)
+  const buildings = world.buildings.filter(
+    (b) => unitIds.includes(b.id) && b.owner === 'player' && (BUILDINGS[b.kind].trains?.length ?? 0) > 0,
+  );
   if (buildings.length > 0) {
     const n = nodeAt(world, tile.x, tile.y);
     const rally: Rally = n ? { kind: 'node', nodeId: n.id } : { kind: 'point', x: tile.x, y: tile.y };
@@ -373,7 +377,9 @@ export function commandAttack(world: World, unitIds: readonly number[], targetId
   const target = findTarget(world, targetId);
   if (!target || target.hp <= 0) return false;
   const units = liveUnits(world, unitIds).filter((u) => u.id !== targetId);
-  for (const u of units) reorder(u, { type: 'attack', targetId });
+  // 공격이 없는 치료병은 그쪽으로 공격하며 이동 (따라가며 아군을 고침)
+  const at = 'width' in target ? { x: target.x, y: target.y } : { x: Math.round(target.x), y: Math.round(target.y) };
+  for (const u of units) reorder(u, attackOf(u.kind) ? { type: 'attack', targetId } : { type: 'attackMove', target: at });
   return units.length > 0;
 }
 

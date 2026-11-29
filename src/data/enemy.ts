@@ -51,12 +51,18 @@ export const ENEMY_ATTACK = {
   arriveRadius: 4,
   /** 새로 뽑는 병사가 돌격병일 확률 */
   assaultChance: 0.35,
+  /** 화염병일 확률 (가스 25 가 있을 때) */
+  flamerChance: 0.2,
+  /** 치료병은 집 병력 이만큼마다 하나까지 (가스 25 가 있을 때) */
+  soldiersPerMedic: 5,
 } as const;
 
 /** 적 자기 병력의 힘 점수 (보급 1 = 소총병 1) */
 export const POWER: Readonly<Record<string, number>> = {
   rifleman: 1,
   assault: 1.5,
+  flamer: 1.3,
+  medic: 0.8,
 };
 
 /** 발전: 쓸 미네랄이 쌓이면 병영을 더 짓는다 (최대 maxBarracks) */

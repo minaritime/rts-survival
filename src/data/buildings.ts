@@ -76,7 +76,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     buildSeconds: 45,
     maxHp: 800,
     requires: ['commandCenter'],
-    trains: ['rifleman', 'assault'],
+    trains: ['rifleman', 'assault', 'flamer', 'medic'],
   },
   turret: { name: '포탑', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 300, requires: ['commandCenter'] },
   /** 테크 건물 (기획.md 6장). 다 지어야 병영에서 돌격병이 나온다 (2026-11-28 사용자 확정) */

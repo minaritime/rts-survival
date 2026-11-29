@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BUILD_CANCEL_REFUND, BUILDINGS, FIRST_COMMAND_CENTER, type BuildingKind } from '../../data/buildings.ts';
-import { UNITS, PRODUCTION_QUEUE_MAX, type TrainableKind } from '../../data/units.ts';
+import { HEAL, UNITS, PRODUCTION_QUEUE_MAX, type TrainableKind } from '../../data/units.ts';
 import {
   commandCancelBuild,
   commandCancelTrain,
@@ -77,12 +77,16 @@ const TRAIN_BUTTONS: Readonly<Record<TrainableKind, { readonly row: number; read
   worker: { row: 1, col: 1 },
   rifleman: { row: 1, col: 0 },
   assault: { row: 1, col: 2 },
+  flamer: { row: 1, col: 3 },
+  medic: { row: 1, col: 4 },
 };
 
 const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   worker: '미네랄을 캐서 사령부로 나르고, 건물을 짓습니다',
   rifleman: `기본 보병. 공격 ${UNIT_ATTACK.rifleman.damage}, 사거리 ${UNIT_ATTACK.rifleman.range}`,
   assault: `근접 탱커. 체력 ${UNITS.assault.maxHp}, 공격 ${UNIT_ATTACK.assault.damage}, 붙어서 싸웁니다`,
+  flamer: `가까이 불을 뿜어 곁의 적까지 태웁니다. 공격 ${UNIT_ATTACK.flamer.damage} 대경장(떼거리·경장에 1.5배), 사거리 ${UNIT_ATTACK.flamer.range}`,
+  medic: `곁의 다친 아군을 초당 ${HEAL.perSecond} 고칩니다 (사거리 ${HEAL.range}). 공격은 못 합니다`,
 };
 
 const ATTACK: CommandButton = {

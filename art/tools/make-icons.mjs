@@ -24,6 +24,8 @@ const SHEETS = [
   ['worker', 96, 5],
   ['rifleman', 96, 5],
   ['assault', 96, 5],
+  ['medic', 96, 5],
+  ['flamer', 96, 5],
   ['commander', 96, 5],
   ['swarm', 96, 5],
   ['charger', 96, 5],

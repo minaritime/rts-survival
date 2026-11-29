@@ -26,6 +26,8 @@ export interface AttackSpec {
   readonly cooldown: number;
   readonly buildingFactor?: number;
   readonly type?: DamageType;
+  /** 범위 공격: 맞은 곳 이 칸 안의 다른 적(움직이는 것)도 같은 피해 (화염병) */
+  readonly splash?: number;
 }
 
 /** 유닛 장갑 (기획.md 5-1 표. 지휘관은 표에 없어 경장) */
@@ -34,6 +36,8 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   worker: 'light',
   rifleman: 'light',
   assault: 'heavy',
+  medic: 'light',
+  flamer: 'light',
 };
 
 /** 괴물·사냥감 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
@@ -46,13 +50,22 @@ export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
 /** 건물은 모두 중장 (스타처럼) */
 export const BUILDING_ARMOR: ArmorType = 'heavy';
 
-/** 내 유닛 공격 (기획.md 3장 지휘관, 5-1 유닛표). 지금 유닛은 모두 보통 공격 */
-export const UNIT_ATTACK: Readonly<Record<UnitKind, AttackSpec>> = {
+/** 공격하는 유닛 (치료병 빼고 모두) */
+export type ArmedKind = Exclude<UnitKind, 'medic'>;
+
+/** 내 유닛 공격 (기획.md 3장 지휘관, 5-1 유닛표). 화염병 범위는 기획서에 없어 1칸 (2026-11-29 임시) */
+export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   commander: { damage: 10, range: 4, cooldown: 1 },
   worker: { damage: 5, range: 1, cooldown: 1 },
   rifleman: { damage: 6, range: 5, cooldown: 1 },
   assault: { damage: 10, range: 1, cooldown: 1 },
+  flamer: { damage: 8, range: 2, cooldown: 1, type: 'antiLight', splash: 1 },
 };
+
+/** 이 유닛의 공격. 치료병처럼 공격이 없으면 undefined */
+export function attackOf(kind: UnitKind): AttackSpec | undefined {
+  return kind === 'medic' ? undefined : UNIT_ATTACK[kind];
+}
 
 /** 공격하는 건물 (기획.md 6장) */
 export const BUILDING_ATTACK: Readonly<Partial<Record<BuildingKind, AttackSpec>>> = {
