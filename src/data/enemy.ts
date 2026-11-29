@@ -13,6 +13,9 @@ export const ENEMY = {
   foragersFromWorkers: 8,
   /** 열매를 한 번에 이만큼까지 들고 사령부로 간다 */
   foodPerTrip: 10,
+  /** 다 지은 정제소마다 가스 일꾼 수 (일꾼이 gasFromWorkers 이상일 때부터) */
+  gasWorkers: 3,
+  gasFromWorkers: 10,
   /** 생각하는 간격 (매 틱 하지 않음) */
   thinkSeconds: 1,
   /** 공격 중 병력이 처음의 이 비율 이하로 줄면 물러난다 */

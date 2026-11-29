@@ -1,9 +1,12 @@
 import { BUILDINGS, FEEDER, type BuildingKind } from '../../data/buildings.ts';
 import { COMMANDER } from '../../data/commander.ts';
-import { UNITS, type UnitKind } from '../../data/units.ts';
+import { isSoldier, UNITS, type UnitKind } from '../../data/units.ts';
+import { GAS } from '../../data/resources.ts';
+import { UPGRADES } from '../../data/upgrades.ts';
+import { researchRatio } from '../../sim/research.ts';
 import { CREATURES } from '../../data/monsters.ts';
 import { ARMOR_NAME, BUILDING_ARMOR, BUILDING_ATTACK, CREATURE_ARMOR, UNIT_ARMOR, type ArmorType } from '../../data/combat.ts';
-import type { Building, Creature, ResourceNode, Unit } from '../../sim/entities.ts';
+import type { Building, Creature, Owner, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
 import { berryMaxAt } from '../../sim/systems/berries.ts';
@@ -36,8 +39,9 @@ export function describeOrder(world: World, unit: Unit): string {
     const name = BUILDINGS[b.kind].name;
     return going ? `${name} 지으러 가는 중` : `${name} 짓는 중 ${Math.floor(b.progress * 100)}%`;
   }
+  if (unit.carry > 0) return CARRY_TEXT[unit.carryKind];
+  if (order.type === 'gatherGas') return going ? '가스 뜨러 가는 중' : '가스 뜨는 중';
   const node = world.nodes.find((n) => n.id === order.nodeId);
-  if (unit.carry > 0) return unit.carryKind === 'food' ? '열매 나르는 중' : '미네랄 나르는 중';
   switch (node?.kind) {
     case 'mineral':
       return going ? '미네랄 캐러 가는 중' : '미네랄 캐는 중';
@@ -73,7 +77,9 @@ export function buildingRole(kind: BuildingKind): string {
     case 'barracks':
       return '소총병·돌격병을 뽑습니다';
     case 'infantryLab':
-      return '다 지으면 병영에서 돌격병을 뽑을 수 있습니다';
+      return '보병 공격·방어를 연구합니다. 다 지으면 병영에서 돌격병을 뽑을 수 있습니다';
+    case 'refinery':
+      return `가스 분출구 위에 짓습니다. 일꾼을 보내면 가스를 ${GAS.perTrip}씩 떠 옵니다 (한 번에 한 명)`;
     case 'turret':
       return `괴물을 쏘는 포탑. 공격 ${BUILDING_ATTACK.turret!.damage}, 사거리 ${BUILDING_ATTACK.turret!.range}`;
   }
@@ -119,6 +125,9 @@ export function describeTile(world: World, tile: Point): SelectionText | null {
     return { title: '식량 배급처', status };
   }
   if (at(f.entrances.north) || at(f.entrances.east)) return { title: '괴물 입구', status: '괴물이 이쪽으로 들어옵니다' };
+  if (f.geysers.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
+    return { title: '가스 분출구', status: '위에 정제소를 지으면 일꾼이 가스를 떠 올 수 있습니다' };
+  }
   if (!isPassable(world.map.grid, tile.x, tile.y)) return { title: '절벽', status: '지나갈 수도, 지을 수도 없습니다' };
   return null;
 }
@@ -162,15 +171,35 @@ export function describeSelection(world: World, selected: ReadonlySet<number>): 
   const unit = units[0];
   if (unit) {
     const title = unit.owner === 'enemy' ? `적 ${unitName(unit.kind)}` : unitName(unit.kind);
-    return { title: withArmor(title, UNIT_ARMOR[unit.kind]), status: describeOrder(world, unit) };
+    const upgrades = isSoldier(unit.kind) ? upgradeLine(world, unit.owner) : '';
+    return { title: withArmor(title, UNIT_ARMOR[unit.kind]), status: describeOrder(world, unit) + upgrades };
   }
   const b = buildings[0]!;
   const name = b.owner === 'enemy' ? `적 ${BUILDINGS[b.kind].name}` : BUILDINGS[b.kind].name;
   const state = b.complete
-    ? (describeProduction(world, b) ?? buildingRole(b.kind))
+    ? (describeResearch(b) ?? describeProduction(world, b) ?? buildingRole(b.kind))
     : `짓는 중 ${Math.floor(b.progress * 100)}%`;
   return { title: withArmor(name, BUILDING_ARMOR), status: state };
 }
+
+/** 연구 중이면 "보병 공격 2단계 연구 중 40%" */
+function describeResearch(b: Building): string | null {
+  if (!b.research) return null;
+  return `${UPGRADES[b.research.kind].name} ${b.research.level}단계 연구 중 ${Math.floor(researchRatio(b) * 100)}%`;
+}
+
+/** 보병 업그레이드 단계 줄. 하나도 안 했으면 빈 글 */
+function upgradeLine(world: World, owner: Owner): string {
+  const done = world.upgrades[owner];
+  if (done.infantryAttack === 0 && done.infantryArmor === 0) return '';
+  return `\n공격 +${done.infantryAttack} · 방어 +${done.infantryArmor}`;
+}
+
+const CARRY_TEXT: Readonly<Record<Unit['carryKind'], string>> = {
+  mineral: '미네랄 나르는 중',
+  food: '열매 나르는 중',
+  gas: '가스 나르는 중',
+};
 
 /** 제목 옆 장갑 표시. 예: "소총병 · 경장" */
 function withArmor(title: string, armor: ArmorType): string {

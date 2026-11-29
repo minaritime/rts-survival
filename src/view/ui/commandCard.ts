@@ -19,6 +19,8 @@ import { buildingRole, type SelectionText } from './describe.ts';
 import { COMMAND_GRID, COMMAND_HOTKEYS, commandCellRect, contains, type HudLayout, type Rect } from './layout.ts';
 import { COLOR, FONT, RADIUS, SPACE, textStyle } from './tokens.ts';
 import { hotkeyBadge, makeFixer } from './widgets.ts';
+import { costLine, researchButtons, shortLine } from './researchButtons.ts';
+import { costOf } from '../../sim/cost.ts';
 
 /** 명령 버튼이 쓰는 것: 게임 상태 + 화면 쪽 동작(건물 자리 고르기 시작) */
 export interface CommandContext {
@@ -39,13 +41,17 @@ export interface CommandButton {
   readonly row: number;
   readonly col: number;
   readonly icon?: string;
-  readonly symbol?: 'stop' | 'cancel' | 'attack';
+  readonly symbol?: CommandSymbol;
+  /** 연구 버튼: 이미 마친 단계 (기호 아래 점으로) */
+  readonly level?: number;
   /** false 면 흐리게 (미네랄이 모자라도 자리 고르기는 시작함: 스타처럼 놓을 때 막힘) */
   readonly enabled: boolean;
   /** 마우스를 올리면 버튼 위 말풍선 */
   readonly tooltip: SelectionText;
   run(ctx: CommandContext): void;
 }
+
+type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'weapon' | 'shield';
 
 const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[row]![col]!;
 
@@ -62,6 +68,8 @@ const BUILD_BUTTONS: readonly { readonly row: number; readonly col: number; read
   { row: 2, col: 3, kind: 'supplyDepot' },
   { row: 2, col: 4, kind: 'barracks' },
   { row: 2, col: 1, kind: 'infantryLab' },
+  // 가스 분출구가 있는 맵에서만 보인다 (기획.md 10장: 2맵부터)
+  { row: 2, col: 0, kind: 'refinery' },
 ];
 
 /** 건물이 뽑는 유닛의 버튼 자리 (스타처럼 일꾼 S, 소총병 A, 돌격병 D) */
@@ -101,17 +109,18 @@ const STOP: CommandButton = {
 function buildButton(row: number, col: number, kind: BuildingKind, world: World): CommandButton {
   const spec = BUILDINGS[kind];
   const missing = missingRequirement(world, kind);
-  const short = spec.mineral - world.stock.mineral;
+  const cost = costOf(spec);
+  const short = shortLine(world, cost);
   const lines = isFirstCommandCenter(world, kind)
-    ? [`미네랄 ${spec.mineral}, 짓는 시간 ${FIRST_COMMAND_CENTER.buildSeconds}초`, '첫 사령부는 놓으면 혼자 지어집니다. 그동안 지휘관은 자유롭게 움직입니다', buildingRole(kind)]
-    : [`미네랄 ${spec.mineral}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(kind)];
+    ? [`${costLine(cost)}, 짓는 시간 ${FIRST_COMMAND_CENTER.buildSeconds}초`, '첫 사령부는 놓으면 혼자 지어집니다. 그동안 지휘관은 자유롭게 움직입니다', buildingRole(kind)]
+    : [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(kind)];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 지을 수 있습니다`);
-  else if (short > 0) lines.push(`미네랄이 ${short} 모자랍니다`);
+  else if (short) lines.push(short);
   return {
     row,
     col,
     icon: iconKey(kind),
-    enabled: missing === null && short <= 0,
+    enabled: missing === null && short === null,
     tooltip: { title: `${spec.name} (${hotkeyOf(row, col)})`, status: lines.join('\n') },
     run: (ctx) => {
       if (missingRequirement(ctx.world, kind) === null) ctx.startPlacement(kind);
@@ -122,19 +131,20 @@ function buildButton(row: number, col: number, kind: BuildingKind, world: World)
 function trainButton(kind: TrainableKind, buildings: readonly Building[], world: World): CommandButton {
   const spec = UNITS[kind];
   const { row, col } = TRAIN_BUTTONS[kind];
-  const short = spec.mineral - world.stock.mineral;
+  const cost = costOf(spec);
+  const short = shortLine(world, cost);
   const full = buildings.every((b) => b.trainQueue.length >= PRODUCTION_QUEUE_MAX);
   const missing = missingUnitRequirement(world, kind);
-  const lines = [`미네랄 ${spec.mineral}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
+  const lines = [`${costLine(cost)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
 장갑 ${ARMOR_NAME[UNIT_ARMOR[kind]]}`];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 뽑을 수 있습니다`);
   else if (full) lines.push(`예약은 ${PRODUCTION_QUEUE_MAX}개까지입니다`);
-  else if (short > 0) lines.push(`미네랄이 ${short} 모자랍니다`);
+  else if (short) lines.push(short);
   return {
     row,
     col,
     icon: iconKey(kind),
-    enabled: missing === null && !full && short <= 0,
+    enabled: missing === null && !full && short === null,
     tooltip: { title: `${spec.name} (${hotkeyOf(row, col)})`, status: lines.join('\n') },
     // 여러 건물을 골랐으면 줄이 가장 짧은 곳에 (스타처럼 나눠 뽑기)
     run: (ctx) => {
@@ -150,7 +160,7 @@ function cancelButton(buildings: readonly Building[]): CommandButton {
     col: 4,
     symbol: 'cancel',
     enabled: buildings.some((b) => b.trainQueue.length > 0),
-    tooltip: { title: '취소 (B)', status: '마지막 예약을 취소하고 미네랄을 돌려받습니다' },
+    tooltip: { title: '취소 (B)', status: '마지막 예약을 취소하고 값을 돌려받습니다' },
     run: (ctx) => {
       const target = [...buildings].sort((a, b) => b.trainQueue.length - a.trainQueue.length)[0];
       if (target) commandCancelTrain(ctx.world, target.id);
@@ -161,12 +171,13 @@ function cancelButton(buildings: readonly Building[]): CommandButton {
 /** 짓는 중인 건물 취소 (B). 여럿 골랐으면 모두 */
 function cancelBuildButton(buildings: readonly Building[]): CommandButton {
   const refund = buildings.reduce((sum, b) => sum + Math.floor(BUILDINGS[b.kind].mineral * BUILD_CANCEL_REFUND), 0);
+  const refundGas = buildings.reduce((sum, b) => sum + Math.floor((BUILDINGS[b.kind].gas ?? 0) * BUILD_CANCEL_REFUND), 0);
   return {
     row: 2,
     col: 4,
     symbol: 'cancel',
     enabled: true,
-    tooltip: { title: '짓기 취소 (B)', status: `짓기를 멈추고 미네랄 ${refund}을 돌려받습니다 (${Math.round(BUILD_CANCEL_REFUND * 100)}%)` },
+    tooltip: { title: '짓기 취소 (B)', status: `짓기를 멈추고 ${costLine({ mineral: refund, gas: refundGas })}을 돌려받습니다 (${Math.round(BUILD_CANCEL_REFUND * 100)}%)` },
     run: (ctx) => {
       for (const b of buildings) commandCancelBuild(ctx.world, b.id);
     },
@@ -182,7 +193,11 @@ function cancelBuildButton(buildings: readonly Building[]): CommandButton {
  */
 export function commandsFor(world: World, selected: ReadonlySet<number>): readonly CommandButton[] {
   const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0 && u.owner === 'player');
-  if (units.some(canBuild)) return [ATTACK, STOP, ...BUILD_BUTTONS.map((b) => buildButton(b.row, b.col, b.kind, world))];
+  if (units.some(canBuild)) {
+    const hasGeysers = world.map.features.geysers.length > 0;
+    const shown = BUILD_BUTTONS.filter((b) => hasGeysers || !BUILDINGS[b.kind].onGeyser);
+    return [ATTACK, STOP, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
+  }
   if (units.length > 0) return [ATTACK, STOP];
   const unfinished = world.buildings.filter((b) => selected.has(b.id) && !b.complete && b.owner === 'player');
   if (unfinished.length > 0) return [cancelBuildButton(unfinished)];
@@ -190,7 +205,7 @@ export function commandsFor(world: World, selected: ReadonlySet<number>): readon
   if (!first) return [];
   const same = world.buildings.filter((b) => selected.has(b.id) && b.complete && b.kind === first.kind && b.owner === 'player');
   const trains = BUILDINGS[first.kind].trains ?? [];
-  if (trains.length === 0) return [];
+  if (trains.length === 0) return researchButtons(world, first);
   return [...trains.map((k) => trainButton(k, same, world)), cancelButton(same)];
 }
 
@@ -210,11 +225,47 @@ export interface CommandCard {
 const ICON_SIZE = 44;
 const BUBBLE_WIDTH = 280;
 
-/** 기호: 정지(네모), 취소(X), 공격(조준경) */
-function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: 'stop' | 'cancel' | 'attack', cell: Rect, enabled: boolean): void {
+/** 연구 기호 아래 단계 점 (마친 단계는 채움) */
+function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, done: number, alpha: number): void {
+  for (let i = 0; i < 3; i++) {
+    const x = cx - 10 + i * 10;
+    if (i < done) {
+      g.fillStyle(COLOR.quest, alpha);
+      g.fillCircle(x, y, 3);
+    } else {
+      g.lineStyle(1, COLOR.border, alpha);
+      g.strokeCircle(x, y, 3);
+    }
+  }
+}
+
+/** 보병 공격 연구: 위로 선 총신 둘 / 보병 방어 연구: 방패 */
+function drawUpgradeSymbol(g: Phaser.GameObjects.Graphics, symbol: 'weapon' | 'shield', cx: number, cy: number, alpha: number): void {
+  if (symbol === 'weapon') {
+    g.fillStyle(0xff7a45, alpha);
+    for (const dx of [-6, 6]) {
+      g.fillRect(cx + dx - 2, cy - 15, 4, 20);
+      g.fillRect(cx + dx - 4, cy + 3, 8, 6);
+    }
+    return;
+  }
+  g.fillStyle(0x69b1ff, alpha);
+  g.fillTriangle(cx - 12, cy - 2, cx + 12, cy - 2, cx, cy + 14);
+  g.fillRect(cx - 12, cy - 14, 24, 12);
+  g.lineStyle(2, 0xe6f4ff, alpha);
+  g.lineBetween(cx, cy - 12, cx, cy + 10);
+}
+
+/** 기호: 정지(네모), 취소(X), 공격(조준경), 연구(총신·방패 + 단계 점) */
+function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell: Rect, enabled: boolean, level = 0): void {
   const cx = cell.x + cell.width / 2;
   const cy = cell.y + cell.height / 2 + 4;
   const alpha = enabled ? 1 : 0.35;
+  if (symbol === 'weapon' || symbol === 'shield') {
+    drawUpgradeSymbol(g, symbol, cx, cy - 4, alpha);
+    drawLevelPips(g, cx, cell.y + cell.height - 7, level, alpha);
+    return;
+  }
   if (symbol === 'attack') {
     g.lineStyle(3, 0xff7a45, alpha);
     g.strokeCircle(cx, cy, 11);
@@ -318,7 +369,7 @@ export function createCommandCard(
       const card = current.commandCard;
       const buttons = commandsFor(world, selected);
       const hovered = isActive() ? buttonAt(world, selected, cursor) : undefined;
-      const key = `${buttons.map((b) => `${b.row}${b.col}${b.icon ?? b.symbol}${b.enabled}`).join(',')}|${hovered?.tooltip.title ?? ''}|${hovered?.tooltip.status ?? ''}`;
+      const key = `${buttons.map((b) => `${b.row}${b.col}${b.icon ?? b.symbol}${b.enabled}${b.level ?? ''}`).join(',')}|${hovered?.tooltip.title ?? ''}|${hovered?.tooltip.status ?? ''}`;
       if (key === drawnKey) return;
       drawnKey = key;
       bg.clear();
@@ -341,7 +392,7 @@ export function createCommandCard(
               .setAlpha(button.enabled ? 1 : 0.35)
               .setVisible(true);
           } else icon.setVisible(false);
-          if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled);
+          if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled, button.level);
           badges[r]![c]!.setVisible(button !== undefined).setPosition(cell.x + 2, cell.y + 1);
         }
       }

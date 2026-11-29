@@ -13,6 +13,8 @@ export type Order =
   | { readonly type: 'idle' }
   | { readonly type: 'move'; readonly target: Point }
   | { readonly type: 'gather'; readonly nodeId: number }
+  /** 다 지은 내 정제소에서 가스를 떠 나른다 (일꾼만) */
+  | { readonly type: 'gatherGas'; readonly buildingId: number }
   | { readonly type: 'build'; readonly buildingId: number }
   /** 괴물·사냥감 하나를 쫓아가 공격 */
   | { readonly type: 'attack'; readonly targetId: number }
@@ -50,6 +52,8 @@ export interface Building {
   readonly selfBuild: boolean;
   /** 공격하는 건물(포탑)이 다시 쏘기까지 남은 초 */
   cooldown: number;
+  /** 연구 중인 업그레이드 (한 건물에 하나씩). seconds = 지금까지 한 시간 */
+  research: { readonly kind: UpgradeKind; readonly level: number; seconds: number } | null;
 }
 
 export type Rally = { readonly kind: 'point'; readonly x: number; readonly y: number } | { readonly kind: 'node'; readonly nodeId: number };
@@ -77,10 +81,12 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBu
     rally: null,
     selfBuild,
     cooldown: 0,
+    research: null,
   };
 }
 
 export type { UnitKind } from '../data/units.ts';
+import type { UpgradeKind } from '../data/upgrades.ts';
 
 /**
  * 움직이는 것. 위치는 칸 좌표(정수 = 칸 한가운데)를 소수로 가진다.
@@ -106,7 +112,7 @@ export interface Unit {
   /** 일꾼이 들고 있는 양 (사령부에 내려놓으면 0) */
   carry: number;
   /** 들고 있는 것: 미네랄, 또는 적 일꾼이 덤불에서 딴 식량 */
-  carryKind: 'mineral' | 'food';
+  carryKind: 'mineral' | 'food' | 'gas';
   /** 다시 쏘기까지 남은 초 */
   cooldown: number;
   /**
@@ -178,6 +184,11 @@ export function canBuild(unit: Unit): boolean {
  * 이 자원을 캘 수 있는지: 지휘관은 손으로 전부, 일꾼은 미네랄만(사령부로 나름), 전투 유닛은 못 캠.
  * 적 일꾼은 열매도 따서 나른다 (기획.md 8-3: 적은 내 식량 수급을 방해하려고 덤불을 비운다)
  */
+/** 채집 중(미네랄·열매·가스). 유닛끼리·괴물과 밀어내기에서 빠진다 (스타처럼, 채집이 느려지지 않게) */
+export function isHarvesting(unit: Unit): boolean {
+  return unit.order.type === 'gather' || unit.order.type === 'gatherGas';
+}
+
 export function canGather(unit: Unit, kind: NodeKind): boolean {
   if (unit.kind === 'commander') return true;
   if (unit.kind !== 'worker') return false;

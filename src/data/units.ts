@@ -11,6 +11,8 @@ export type UnitKind = 'commander' | TrainableKind;
 export interface UnitSpec {
   readonly name: string;
   readonly mineral: number;
+  /** 가스 값 (2맵부터) */
+  readonly gas?: number;
   /** 뽑는 데 걸리는 시간 (초) */
   readonly trainSeconds: number;
   readonly supply: number;

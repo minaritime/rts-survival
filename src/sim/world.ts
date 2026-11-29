@@ -23,6 +23,8 @@ import { inBounds, isPassable, tileIndex, type Point } from './grid.ts';
 import type { MapDef } from './mapLoader.ts';
 import { stepBerries } from './systems/berries.ts';
 import { stepProduction } from './systems/production.ts';
+import { stepResearch } from './research.ts';
+import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepSelfBuild } from './systems/construction.ts';
 import { stepFeeders, stepHealing } from './systems/support.ts';
 import { stepHunger } from './systems/hunger.ts';
@@ -46,6 +48,8 @@ export interface Feeder {
 export interface Stock {
   mineral: number;
   food: number;
+  /** 가스 (2맵부터, 정제소) */
+  gas: number;
 }
 
 /** 한 판 동안 쌓이는 기록. 튜토리얼 목표·추가 목표 판정에 쓴다 */
@@ -188,6 +192,8 @@ export interface World {
   commandCenterPlaced: boolean;
   /** 자원·건물이 막고 있는 칸 (tileIndex). 지형 절벽은 map.grid 가 따로 막음 */
   readonly occupied: Set<number>;
+  /** 편마다 다 마친 업그레이드 단계 (0 = 안 함) */
+  readonly upgrades: Record<Owner, Record<UpgradeKind, number>>;
   nextId: number;
 }
 
@@ -196,6 +202,10 @@ function addNodes(world: World, kind: NodeKind, points: readonly Point[]): void 
     world.nodes.push(createNode(world.nextId++, kind, p));
     world.occupied.add(tileIndex(world.map.grid, p.x, p.y));
   }
+}
+
+function noUpgrades(): Record<UpgradeKind, number> {
+  return Object.fromEntries(UPGRADE_KINDS.map((k) => [k, 0])) as Record<UpgradeKind, number>;
 }
 
 export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null = null): World {
@@ -208,7 +218,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     nodes: [],
     buildings: [],
     feeders: map.features.feeders.map((p) => ({ x: p.x, y: p.y, active: false, blocked: false, owner: null })),
-    stock: { mineral: START.mineral, food: START.food },
+    stock: { mineral: START.mineral, food: START.food, gas: 0 },
     stats: {
       mineralMined: 0,
       berriesPicked: 0,
@@ -236,7 +246,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     shots: [],
     raids: [],
     commandCenterPlaced: false,
-    occupied: new Set(map.features.feeders.map((p) => tileIndex(map.grid, p.x, p.y))),
+    occupied: new Set([...map.features.feeders, ...geyserTiles(map)].map((p) => tileIndex(map.grid, p.x, p.y))),
+    upgrades: { player: noUpgrades(), enemy: noUpgrades() },
     nextId: 2,
   };
   addNodes(world, 'mineral', map.features.minerals);
@@ -252,7 +263,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
 function createEnemyState(plan: EnemyPlan): EnemyState {
   return {
     plan,
-    stock: { mineral: ENEMY.startMineral, food: 0 },
+    stock: { mineral: ENEMY.startMineral, food: 0, gas: 0 },
     nextThinkAt: 0,
     buildIndex: 0,
     stepWaitSince: null,
@@ -370,13 +381,27 @@ export function addBuilding(world: World, building: Building): void {
   }
 }
 
-/** 건물을 없애고 그 칸들을 다시 연다 */
+/** 건물을 없애고 그 칸들을 다시 연다 (정제소 밑 분출구는 그대로 막힘) */
 export function removeBuilding(world: World, building: Building): void {
   const i = world.buildings.indexOf(building);
   if (i >= 0) world.buildings.splice(i, 1);
+  const geysers = new Set(geyserTiles(world.map).map((p) => tileIndex(world.map.grid, p.x, p.y)));
   for (let y = building.y; y < building.y + building.height; y++) {
-    for (let x = building.x; x < building.x + building.width; x++) world.occupied.delete(tileIndex(world.map.grid, x, y));
+    for (let x = building.x; x < building.x + building.width; x++) {
+      const tile = tileIndex(world.map.grid, x, y);
+      if (!geysers.has(tile)) world.occupied.delete(tile);
+    }
   }
+}
+
+/** 가스 분출구가 차지한 칸 전부 (2x2 씩) */
+export function geyserTiles(map: MapDef): Point[] {
+  return map.features.geysers.flatMap((g) => [g, { x: g.x + 1, y: g.y }, { x: g.x, y: g.y + 1 }, { x: g.x + 1, y: g.y + 1 }]);
+}
+
+/** 이 자리(왼쪽 위)의 가스 분출구 */
+export function geyserAt(world: World, at: Point): Point | undefined {
+  return world.map.features.geysers.find((g) => g.x === at.x && g.y === at.y);
 }
 
 export function removeNode(world: World, node: ResourceNode): void {
@@ -392,6 +417,7 @@ export function stepWorld(world: World): void {
   const now = elapsedSeconds(world);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
+  stepResearch(world, TICK_SECONDS);
   stepSelfBuild(world, TICK_SECONDS);
   stepUnits(world, TICK_SECONDS, now);
   stepTurrets(world, TICK_SECONDS);

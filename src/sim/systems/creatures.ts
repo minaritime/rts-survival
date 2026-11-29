@@ -1,5 +1,5 @@
 import { CREATURES, GRAZER } from '../../data/monsters.ts';
-import { isMonster, type Building, type Creature, type Unit } from '../entities.ts';
+import { isHarvesting, isMonster, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, type Walkable } from '../path.ts';
 import { nextRandom } from '../random.ts';
@@ -227,7 +227,7 @@ function spreadMonsters(world: World, dt: number): void {
   spreadApart(world, monsters, dt);
   collideUnitsWithMonsters(
     world,
-    world.units.filter((u) => u.hp > 0 && u.order.type !== 'gather'),
+    world.units.filter((u) => u.hp > 0 && !isHarvesting(u)),
     monsters.filter((c) => !c.retreating),
   );
 }

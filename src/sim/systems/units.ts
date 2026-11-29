@@ -2,7 +2,8 @@ import { COMMANDER } from '../../data/commander.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { UNITS } from '../../data/units.ts';
 import { pathToFreeSide, stepHarvest, yieldIfMineralBusy } from './harvest.ts';
-import { canGather, goIdle, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
+import { canGather, goIdle, isHarvesting, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
+import { stepGasHarvest } from './gasHarvest.ts';
 import { pathToward, walkableFrom } from '../navigation.ts';
 import { isWalkable, removeNode, type World } from '../world.ts';
 import { markBerryEmptied } from './berries.ts';
@@ -168,6 +169,9 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
       case 'gather':
         stepGather(world, unit, order.nodeId, dt, nowSeconds);
         break;
+      case 'gatherGas':
+        stepGasHarvest(world, unit, order.buildingId, dt);
+        break;
       case 'build':
         stepBuild(world, unit, order.buildingId, dt);
         break;
@@ -183,5 +187,5 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
     }
   }
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
-  collideUnits(world, world.units.filter((u) => u.hp > 0 && u.order.type !== 'gather'), dt);
+  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt);
 }

@@ -4,6 +4,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import { canPlace, commandBuild, tooCloseToResource } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
 import { isWalkable, type World } from '../sim/world.ts';
+import { canAfford, costOf } from '../sim/cost.ts';
 import type { ScreenPoint } from './coords.ts';
 import { DEPTH } from './palette.ts';
 
@@ -18,6 +19,7 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   barracks: { done: 'barracks', frame: 'frame_3' },
   turret: { done: 'turret', frame: 'frame_2' },
   infantryLab: { done: 'infantry_lab', frame: 'frame_2' },
+  refinery: { done: 'refinery', frame: 'frame_2' },
 };
 
 export interface Placement {
@@ -63,6 +65,13 @@ export function createPlacement(scene: Phaser.Scene, deps: PlacementDeps): Place
     if (!kind) return null;
     const c = deps.cursorAt();
     const w = main.getWorldPoint(c.x, c.y);
+    if (BUILDINGS[kind].onGeyser) {
+      // 정제소: 커서가 분출구 위면 그 분출구에 딱 맞춘다
+      const tx = Math.floor(w.x / T);
+      const ty = Math.floor(w.y / T);
+      const geyser = deps.getWorld().map.features.geysers.find((g) => tx >= g.x && tx <= g.x + 1 && ty >= g.y && ty <= g.y + 1);
+      if (geyser) return { x: geyser.x, y: geyser.y };
+    }
     return footprintAt(w.x, w.y, kind);
   };
 
@@ -106,11 +115,12 @@ export function createPlacement(scene: Phaser.Scene, deps: PlacementDeps): Place
       const spec = BUILDINGS[kind];
       const world = deps.getWorld();
       const builders = deps.getBuilders();
-      const affordable = world.stock.mineral >= spec.mineral;
+      const affordable = canAfford(world.stock, costOf(spec));
       const ok = affordable && canPlace(world, kind, at, builders);
       for (let y = at.y; y < at.y + spec.height; y++) {
         for (let x = at.x; x < at.x + spec.width; x++) {
-          const tileOk = affordable && isWalkable(world, x, y) && !tooCloseToResource(world, kind, x, y);
+          // 정제소는 분출구 위인지로만 (분출구 칸은 늘 막혀 있음)
+          const tileOk = spec.onGeyser ? ok : affordable && isWalkable(world, x, y) && !tooCloseToResource(world, kind, x, y);
           tiles.fillStyle(tileOk ? 0x52c41a : 0xff4d4f, 0.28);
           tiles.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
         }

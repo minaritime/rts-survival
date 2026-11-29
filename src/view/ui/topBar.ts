@@ -23,6 +23,10 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
   const fix = makeFixer(minimapCamera);
   const mineralIcon = fix(scene.add.image(0, 0, 'mineral_0').setDisplaySize(ICON * 1.4, ICON * 1.4));
   const mineral = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
+  // 가스: 분출구가 있는 맵에서만 (기획.md 10장, 2맵부터)
+  const gasIcon = fix(scene.add.image(0, 0, 'geyser').setDisplaySize(ICON * 1.3, ICON * 1.7).setVisible(false));
+  const gas = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
+  let hasGas = false;
   const foodIcon = fix(scene.add.image(0, 0, 'berry_full').setDisplaySize(ICON * 1.4, ICON * 1.4));
   const supply = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
   const food = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
@@ -43,9 +47,33 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     menuBg.strokeRoundedRect(r.x + 0.5, r.y + 0.5, r.width - 1, r.height - 1, RADIUS.button);
   };
 
+  /** 자원 칸을 왼쪽부터 차례로 놓는다 (가스가 없는 맵은 가스 칸을 빼고 당김) */
+  const place = (): void => {
+    if (!current) return;
+    const r = current.topBar;
+    const mid = r.y + r.height / 2;
+    let x = SPACE.lg + ICON / 2;
+    mineralIcon.setPosition(x, mid);
+    mineral.setPosition(x + ICON / 2 + SPACE.xs, mid);
+    x += 120;
+    gasIcon.setPosition(x, mid).setVisible(hasGas);
+    gas.setPosition(x + ICON / 2 + SPACE.xs, mid).setVisible(hasGas);
+    if (hasGas) x += 110;
+    foodIcon.setPosition(x, mid);
+    food.setPosition(x + ICON / 2 + SPACE.xs, mid);
+    x += 130;
+    supply.setPosition(x - ICON / 2, mid);
+  };
+
   return {
     update(world, cursor) {
+      const withGas = world.map.features.geysers.length > 0;
+      if (withGas !== hasGas) {
+        hasGas = withGas;
+        place();
+      }
       mineral.setText(String(Math.floor(world.stock.mineral)));
+      gas.setText(String(Math.floor(world.stock.gas)));
       const foodFull = world.stock.food >= world.foodCap;
       food.setText(`${Math.floor(world.stock.food)} / ${world.foodCap}`).setColor(foodFull ? COLOR.warning : COLOR.text);
       // 보급: 쓰는 양(생산 유닛, 지휘관은 안 씀) / 상한. 꽉 차면 경고색
@@ -57,17 +85,7 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     },
     layout(layout) {
       current = layout;
-      const r = layout.topBar;
-      const mid = r.y + r.height / 2;
-
-      let x = SPACE.lg + ICON / 2;
-      mineralIcon.setPosition(x, mid);
-      mineral.setPosition(x + ICON / 2 + SPACE.xs, mid);
-      x += 120;
-      foodIcon.setPosition(x, mid);
-      food.setPosition(x + ICON / 2 + SPACE.xs, mid);
-      x += 130;
-      supply.setPosition(x - ICON / 2, mid);
+      place();
 
       const menu = layout.menuButton;
       menuText.setPosition(menu.x + menu.width / 2, menu.y + menu.height / 2);

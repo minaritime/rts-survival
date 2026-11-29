@@ -27,6 +27,7 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   supplyDepot: 'supply_depot',
   barracks: 'barracks',
   infantryLab: 'infantry_lab',
+  refinery: 'refinery',
   worker: 'worker',
   rifleman: 'rifleman',
   assault: 'assault',
@@ -66,6 +67,9 @@ export const IMAGES = [
   'barracks',
   'turret',
   'infantry_lab',
+  'refinery',
+  // 가스 분출구 (2x2, 그림 144x192)
+  'geyser',
   // 짓는 중 (크기 공용 비계): 1칸, 2x2, 3x3
   'frame_1',
   'frame_2',

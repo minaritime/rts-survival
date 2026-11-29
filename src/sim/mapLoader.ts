@@ -10,6 +10,7 @@ export type TileKind =
   | 'berry'
   | 'debris'
   | 'hunt'
+  | 'geyser'
   | 'entranceNorth'
   | 'entranceEast';
 
@@ -22,6 +23,7 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   B: 'berry',
   D: 'debris',
   H: 'hunt',
+  G: 'geyser',
   N: 'entranceNorth',
   E: 'entranceEast',
 };
@@ -33,6 +35,8 @@ export interface MapFeatures {
   readonly berries: readonly Point[];
   readonly debris: readonly Point[];
   readonly hunts: readonly Point[];
+  /** 가스 분출구 (2x2, 왼쪽 위 칸). 정제소를 그 위에 짓는다 */
+  readonly geysers: readonly Point[];
   readonly entrances: {
     readonly north: readonly Point[];
     readonly east: readonly Point[];
@@ -71,6 +75,18 @@ function collect(kinds: readonly TileKind[][], wanted: TileKind): Point[] {
   return found;
 }
 
+/** G 글자는 2x2 덩어리로만: 덩어리마다 왼쪽 위 칸 */
+function collectGeysers(kinds: readonly TileKind[][]): Point[] {
+  const isGeyser = (x: number, y: number): boolean => kinds[y]?.[x] === 'geyser';
+  const corners = collect(kinds, 'geyser').filter((p) => !isGeyser(p.x - 1, p.y) && !isGeyser(p.x, p.y - 1));
+  for (const c of corners) {
+    const block = [isGeyser(c.x + 1, c.y), isGeyser(c.x, c.y + 1), isGeyser(c.x + 1, c.y + 1)];
+    if (block.includes(false)) throw new Error(`가스 분출구 (${c.x}, ${c.y})가 2x2 가 아님`);
+  }
+  if (corners.length * 4 !== collect(kinds, 'geyser').length) throw new Error('가스 분출구 G 는 떨어진 2x2 덩어리여야 함');
+  return corners;
+}
+
 export function parseMap(rows: readonly string[]): MapDef {
   const kinds = readKinds(rows);
   const starts = collect(kinds, 'start');
@@ -87,6 +103,7 @@ export function parseMap(rows: readonly string[]): MapDef {
       berries: collect(kinds, 'berry'),
       debris: collect(kinds, 'debris'),
       hunts: collect(kinds, 'hunt'),
+      geysers: collectGeysers(kinds),
       entrances: {
         north: collect(kinds, 'entranceNorth'),
         east: collect(kinds, 'entranceEast'),

@@ -6,7 +6,8 @@ import { canTrain } from './systems/production.ts';
 import { inBounds, type Point } from './grid.ts';
 import { pathToward, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
-import { addBuilding, buildingAt, removeBuilding, creatureAt, findUnit, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
+import { addBuilding, buildingAt, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
+import { canAfford, costOf, pay, refund } from './cost.ts';
 
 /**
  * 플레이어 명령. 화면은 마우스·키보드를 이 함수들로만 sim 에 전한다.
@@ -94,6 +95,24 @@ export function commandGather(world: World, unitIds: readonly number[], nodeId: 
   return any;
 }
 
+/** 가스 채집: 다 지은 자기 편 정제소로 일꾼을 보낸다 (지휘관·병사는 안 감) */
+export function commandGatherGas(world: World, unitIds: readonly number[], refineryId: number): boolean {
+  const refinery = world.buildings.find((b) => b.id === refineryId);
+  if (!refinery || !refinery.complete || !BUILDINGS[refinery.kind].onGeyser) return false;
+  let any = false;
+  for (const id of unitIds) {
+    const unit = findUnit(world, id);
+    if (!unit || unit.hp <= 0 || unit.kind !== 'worker' || unit.owner !== refinery.owner) continue;
+    const current = stepInProgress(unit);
+    unit.order = { type: 'gatherGas', buildingId: refinery.id };
+    unit.path = current ? [current] : [];
+    unit.buildQueue = [];
+    unit.workSeconds = 0;
+    any = true;
+  }
+  return any;
+}
+
 /** 정지: 하던 일을 멈춘다. 걷던 중이면 지금 밟아 가는 칸까지만 가서 선다 */
 export function commandStop(world: World, unitIds: readonly number[]): boolean {
   if (world.outcome !== 'playing') return false;
@@ -133,7 +152,8 @@ function firstMissing(world: World, need: readonly BuildingKind[], owner: Owner)
 export function tooCloseToResource(world: World, kind: BuildingKind, x: number, y: number): boolean {
   const min = BUILDINGS[kind].minResourceDistance;
   if (min === undefined) return false;
-  return world.nodes.some((n) => n.kind === 'mineral' && Math.max(Math.abs(n.x - x), Math.abs(n.y - y)) < min);
+  const near = (p: Point): boolean => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < min;
+  return world.nodes.some((n) => n.kind === 'mineral' && near(n)) || geyserTiles(world.map).some(near);
 }
 
 /**
@@ -143,6 +163,8 @@ export function tooCloseToResource(world: World, kind: BuildingKind, x: number, 
 export function canPlace(world: World, kind: BuildingKind, at: Point, builderIds: readonly number[] = []): boolean {
   const spec = BUILDINGS[kind];
   const rect = { x: at.x, y: at.y, width: spec.width, height: spec.height };
+  // 정제소는 빈 분출구 위에만 (분출구 칸은 늘 막혀 있어 아래 땅 검사를 건너뜀)
+  if (spec.onGeyser) return geyserAt(world, at) !== undefined && buildingAt(world, at.x, at.y) === undefined;
   for (let y = at.y; y < at.y + spec.height; y++) {
     for (let x = at.x; x < at.x + spec.width; x++) {
       if (!isWalkable(world, x, y) || tooCloseToResource(world, kind, x, y)) return false;
@@ -215,10 +237,10 @@ export function commandBuild(
   if (world.outcome !== 'playing' || unitIds.length === 0 || missingRequirement(world, kind, owner) !== null) return null;
   const spec = BUILDINGS[kind];
   const stock = stockOf(world, owner);
-  if (stock.mineral < spec.mineral || !canPlace(world, kind, at, unitIds)) return null;
+  if (!canAfford(stock, costOf(spec)) || !canPlace(world, kind, at, unitIds)) return null;
   // 둘레까지 갈 길이 없으면 미네랄만 나가고 영영 못 짓는다
   if (!canReachFootprint(world, unitIds, { x: at.x, y: at.y, width: spec.width, height: spec.height })) return null;
-  stock.mineral -= spec.mineral;
+  pay(stock, costOf(spec));
   // 첫 사령부 혼자 짓기는 나만 (적은 처음부터 기지가 있다)
   const selfBuild = owner === 'player' && isFirstCommandCenter(world, kind);
   if (kind === 'commandCenter' && owner === 'player') world.commandCenterPlaced = true;
@@ -246,7 +268,7 @@ export function commandCancelBuild(world: World, buildingId: number): boolean {
   const b = world.buildings.find((x) => x.id === buildingId);
   if (!b || b.complete || b.owner !== 'player') return false;
   removeBuilding(world, b);
-  stockOf(world, b.owner).mineral += Math.floor(BUILDINGS[b.kind].mineral * BUILD_CANCEL_REFUND);
+  refund(stockOf(world, b.owner), costOf(BUILDINGS[b.kind]), BUILD_CANCEL_REFUND);
   if (b.selfBuild && !world.buildings.some((x) => x.kind === 'commandCenter' && x.owner === 'player')) world.commandCenterPlaced = false;
   return true;
 }
@@ -260,12 +282,9 @@ export function isFirstCommandCenter(world: World, kind: BuildingKind): boolean 
 export function commandTrain(world: World, buildingId: number, kind: TrainableKind): boolean {
   if (world.outcome !== 'playing') return false;
   const b = world.buildings.find((x) => x.id === buildingId);
-  const cost = UNITS[kind].mineral;
   if (!b || !b.complete || !canTrain(b, kind) || b.trainQueue.length >= PRODUCTION_QUEUE_MAX) return false;
   if (missingUnitRequirement(world, kind, b.owner) !== null) return false;
-  const stock = stockOf(world, b.owner);
-  if (stock.mineral < cost) return false;
-  stock.mineral -= cost;
+  if (!pay(stockOf(world, b.owner), costOf(UNITS[kind]))) return false;
   b.trainQueue.push(kind);
   return true;
 }
@@ -278,7 +297,7 @@ export function commandCancelTrain(world: World, buildingId: number, index?: num
   const kind = b.trainQueue[at];
   if (kind === undefined) return false;
   b.trainQueue.splice(at, 1);
-  stockOf(world, b.owner).mineral += UNITS[kind].mineral;
+  refund(stockOf(world, b.owner), costOf(UNITS[kind]));
   // 만들던 맨 앞을 취소하면 진행을 버리고 다음 것을 처음부터
   if (at === 0) {
     b.trainProgress = 0;
@@ -309,12 +328,21 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   const there = node ? undefined : buildingAt(world, tile.x, tile.y);
   const site = there && !there.complete ? there : undefined;
   const damaged = there && there.complete && there.hp < there.maxHp ? there : undefined;
-  const doers = node ? units.filter((u) => canGather(u, node.kind)) : site || damaged ? units.filter(canBuild) : [];
+  // 다 지은 성한 내 정제소: 일꾼은 가스를 뜬다 (다쳤으면 먼저 고치고, 다 고치면 가스로: construction.stepRepair)
+  const refinery = !damaged && there && there.complete && there.owner === 'player' && BUILDINGS[there.kind].onGeyser ? there : undefined;
+  const doers = node
+    ? units.filter((u) => canGather(u, node.kind))
+    : refinery
+      ? units.filter((u) => u.kind === 'worker')
+      : site || damaged
+        ? units.filter(canBuild)
+        : [];
   const walkers = units.filter((u) => !doers.includes(u)).map((u) => u.id);
   const doerIds = doers.map((u) => u.id);
   let any = walkers.length > 0 && commandMove(world, walkers, tile);
   if (node && doerIds.length > 0) any = commandGather(world, doerIds, node.id) || any;
   if (site && doerIds.length > 0) any = orderBuild(world, doerIds, site) || any;
+  if (refinery && doerIds.length > 0) any = commandGatherGas(world, doerIds, refinery.id) || any;
   if (damaged && doerIds.length > 0) any = commandRepair(world, doerIds, damaged.id) || any;
   return any || buildings.length > 0;
 }

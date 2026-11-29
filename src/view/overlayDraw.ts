@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
 import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
+import { GAS } from '../data/resources.ts';
 import type { World } from '../sim/world.ts';
 import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
@@ -53,10 +54,14 @@ function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
 
 function drawProgress(g: Phaser.GameObjects.Graphics, world: World, unit: Unit, x: number, y: number): void {
   const order = unit.order;
-  if (order.type !== 'gather' || unit.workSeconds <= 0) return;
-  const node = world.nodes.find((n) => n.id === order.nodeId);
-  if (!node) return;
-  const ratio = Math.min(1, unit.workSeconds / workSecondsFor(world, node.kind));
+  if (unit.workSeconds <= 0) return;
+  let ratio: number;
+  if (order.type === 'gatherGas') ratio = Math.min(1, unit.workSeconds / GAS.workSeconds);
+  else if (order.type === 'gather') {
+    const node = world.nodes.find((n) => n.id === order.nodeId);
+    if (!node) return;
+    ratio = Math.min(1, unit.workSeconds / workSecondsFor(world, node.kind));
+  } else return;
   g.fillStyle(PALETTE.barBack, 0.6);
   g.fillRect(x - 16, y - 44, 32, 5);
   g.fillStyle(PALETTE.progress, 1);

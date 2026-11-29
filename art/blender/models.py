@@ -51,6 +51,10 @@ def mat(name):
         'monster_glow': dict(color=(0.4, 0.02, 0.0), emission=(1.0, 0.07, 0.02), emission_strength=4.0),
         'bone': dict(color=(0.55, 0.5, 0.42), roughness=0.6),
         'flesh': dict(color=(0.35, 0.05, 0.06), roughness=0.55),
+        # 가스: 분출구 틈과 정제소 빛 띠 (미네랄의 파랑, 괴물의 빨강과 겹치지 않는 초록)
+        'gas': dict(color=(0.05, 0.4, 0.15), roughness=0.2, emission=(0.35, 1.0, 0.45), emission_strength=3.5),
+        'crust': dict(color=(0.09, 0.08, 0.07), roughness=0.9),
+        'gas_mist': dict(color=(0.02, 0.15, 0.06), roughness=0.4, emission=(0.2, 0.85, 0.35), emission_strength=1.1),
     }
     _MATS[name] = common.material(name, **specs[name])
     return _MATS[name]
@@ -453,6 +457,48 @@ def infantry_lab(root):
     # 지붕 환기구
     for x in (-0.4, -0.1):
         part('cyl', 'gun', vertices=8, loc=(x, 0.45, 0.78), scale=(0.07, 0.07, 0.06), parent=root)
+
+
+def geyser(root):
+    """가스 분출구 (2x2): 갈라진 바위 둔덕 + 가운데 빛나는 틈 + 피어오르는 초록 가스"""
+    random.seed(21)
+    mound = part('ico', 'crust', subdivisions=2, loc=(0, 0, 0.0), scale=(0.88, 0.8, 0.22), parent=root)
+    common.flat_shading(mound)
+    for i in range(7):
+        a = i / 7 * math.tau + random.uniform(-0.2, 0.2)
+        r = random.uniform(0.55, 0.75)
+        s = part('ico', 'rock', subdivisions=1, loc=(math.cos(a) * r, math.sin(a) * r, 0.12),
+                 scale=(0.16, 0.13, random.uniform(0.08, 0.14)), rot=(0, 0, random.uniform(0, 3)), parent=root)
+        common.flat_shading(s)
+    part('cyl', 'gas', vertices=12, loc=(0, 0, 0.2), scale=(0.3, 0.26, 0.03), parent=root)
+    for i in range(4):
+        a = i / 4 * math.tau + 0.4
+        part('cube', 'gas', loc=(math.cos(a) * 0.38, math.sin(a) * 0.34, 0.19), scale=(0.16, 0.02, 0.01),
+             rot=(0, 0, a), parent=root)
+    # 가스 기둥: 위로 갈수록 작아지는 빛 덩이
+    for (dx, dy, z, r) in ((0, 0, 0.36, 0.17), (0.05, 0.03, 0.56, 0.13), (-0.03, 0.06, 0.74, 0.09), (0.02, 0.1, 0.9, 0.06)):
+        part('uv', 'gas_mist', segments=10, ring_count=6, loc=(dx, dy, z), scale=(r, r, r * 0.8), parent=root)
+
+
+def refinery(root):
+    """정제소 (2x2, 분출구 위): 강철 받침 + 가운데 큰 저장 탱크(초록 빛 띠) + 옆 관 + 굴뚝"""
+    _pad(root, 2.0)
+    tank = part('cyl', 'steel', vertices=20, loc=(0.05, 0.12, 0.42), scale=(0.52, 0.52, 0.36), parent=root)
+    common.bevel(tank, 0.03, 2)
+    part('cyl', 'steel_light', vertices=20, loc=(0.05, 0.12, 0.8), scale=(0.47, 0.47, 0.03), parent=root)
+    part('uv', 'hull', segments=16, ring_count=8, loc=(0.05, 0.12, 0.82), scale=(0.42, 0.42, 0.14), parent=root)
+    for z in (0.3, 0.58):
+        part('cyl', 'gas', vertices=20, loc=(0.05, 0.12, z), scale=(0.535, 0.535, 0.025), parent=root)
+    # 옆 관: 받침에서 탱크로
+    for (x, y) in ((-0.72, -0.55), (0.72, -0.55)):
+        part('cyl', 'gun', vertices=8, loc=(x, y, 0.3), scale=(0.07, 0.07, 0.24), parent=root)
+        part('cyl', 'gun', vertices=8, loc=(x * 0.7, y, 0.52), scale=(0.05, 0.05, 0.25), rot=(0, math.pi / 2, 0), parent=root)
+    # 굴뚝 + 빛나는 끝
+    part('cyl', 'hull', vertices=10, loc=(-0.62, 0.55, 0.62), scale=(0.1, 0.1, 0.56), parent=root)
+    part('cyl', 'gas', vertices=10, loc=(-0.62, 0.55, 1.2), scale=(0.11, 0.11, 0.03), parent=root)
+    # 앞 문과 경고등
+    part('cube', 'pad', loc=(0.05, -0.42, 0.24), scale=(0.2, 0.03, 0.16), parent=root)
+    part('cube', 'feed_on', loc=(0.05, -0.45, 0.43), scale=(0.08, 0.01, 0.02), parent=root)
 
 
 def construction_frame(root, size):

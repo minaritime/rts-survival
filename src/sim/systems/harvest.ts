@@ -97,7 +97,7 @@ export function pathToFreeSide(world: World, me: Unit, node: ResourceNode): Poin
 }
 
 /** 미네랄을 내려놓을 곳: 자기 편의 다 지은 사령부 중 가장 가까운 것 */
-function nearestDepot(world: World, unit: Unit, from: Point): Building | undefined {
+export function nearestDepot(world: World, unit: Unit, from: Point): Building | undefined {
   return world.buildings
     .filter((b) => b.kind === 'commandCenter' && b.complete && b.owner === unit.owner)
     .sort((a, b) => rectDistance(a, from.x, from.y) - rectDistance(b, from.x, from.y))[0];
@@ -108,9 +108,10 @@ function mineSeconds(world: World): number {
 }
 
 /** 들고 온 것을 사령부에 내려놓는다 */
-function deposit(world: World, unit: Unit): void {
+export function deposit(world: World, unit: Unit): void {
   const stock = stockOf(world, unit.owner);
   if (unit.carryKind === 'food') stock.food += unit.carry;
+  else if (unit.carryKind === 'gas') stock.gas += unit.carry;
   else {
     stock.mineral += unit.carry;
     if (unit.owner === 'player') world.stats.workerMineral += unit.carry;
@@ -130,7 +131,7 @@ export function stepHarvest(world: World, unit: Unit, node: ResourceNode, dt: nu
   // 들고 있으면 사령부로 (열매는 다 찼거나 덤불이 비었을 때)
   const foodDone = unit.carryKind === 'food' && (unit.carry >= ENEMY.foodPerTrip || node.amount <= 0);
   // 다른 것을 들고 있으면(열매를 들고 미네랄로 보냄 등) 먼저 내려놓는다
-  const mismatch = (unit.carryKind === 'food') !== (node.kind === 'berry');
+  const mismatch = unit.carryKind === 'gas' || (unit.carryKind === 'food') !== (node.kind === 'berry');
   if (unit.carry > 0 && (unit.carryKind === 'mineral' || foodDone || mismatch)) {
     const depot = nearestDepot(world, unit, here);
     if (!depot) {

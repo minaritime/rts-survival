@@ -9,7 +9,8 @@ export type BuildingKind =
   | 'supplyDepot'
   | 'barracks'
   | 'turret'
-  | 'infantryLab';
+  | 'infantryLab'
+  | 'refinery';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -17,6 +18,8 @@ export interface BuildingSpec {
   readonly width: number;
   readonly height: number;
   readonly mineral: number;
+  /** 가스 값 (2맵부터) */
+  readonly gas?: number;
   readonly buildSeconds: number;
   readonly maxHp: number;
   /** 다 지으면 식량 저장 한도가 이 값 이상이 된다 */
@@ -32,6 +35,8 @@ export interface BuildingSpec {
   readonly requires?: readonly BuildingKind[];
   /** 이 칸 거리 안에 있는 지휘관의 체력을 회복한다 */
   readonly healRadius?: number;
+  /** 가스 분출구 위에만 지을 수 있다 (정제소) */
+  readonly onGeyser?: boolean;
   /** 이 건물에서 뽑는 유닛 */
   readonly trains?: readonly TrainableKind[];
 }
@@ -75,6 +80,8 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   },
   turret: { name: '포탑', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 300, requires: ['commandCenter'] },
   /** 테크 건물 (기획.md 6장). 다 지어야 병영에서 돌격병이 나온다 (2026-11-28 사용자 확정) */
+  /** 가스 분출구 위에만 (기획.md 6장, 2맵부터) */
+  refinery: { name: '정제소', width: 2, height: 2, mineral: 75, buildSeconds: 25, maxHp: 300, requires: ['commandCenter'], onGeyser: true },
   infantryLab: { name: '보병 연구소', width: 2, height: 2, mineral: 125, buildSeconds: 40, maxHp: 600, requires: ['barracks'] },
 };
 

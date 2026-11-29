@@ -5,6 +5,7 @@ import { BUILD_START_HP_RATIO, goIdle, unitTile, type Building, type Unit } from
 import { walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
 import { removeBuilding, stockOf, type World } from '../world.ts';
+import { costOf, refund } from '../cost.ts';
 
 /** 다 지었을 때: 체력을 채우고, 건물이 주는 것(식량 한도 등)을 준다 */
 function complete(world: World, building: Building): void {
@@ -40,7 +41,7 @@ function nextInQueue(world: World, unit: Unit): void {
 function giveUp(world: World, building: Building): void {
   if (building.progress > 0) return;
   removeBuilding(world, building);
-  stockOf(world, building.owner).mineral += BUILDINGS[building.kind].mineral;
+  refund(stockOf(world, building.owner), costOf(BUILDINGS[building.kind]));
 }
 
 /**
@@ -72,7 +73,12 @@ export function stepBuild(world: World, unit: Unit, buildingId: number, dt: numb
     nextInQueue(world, unit);
     return;
   }
-  if (advance(world, building, dt)) nextInQueue(world, unit);
+  if (!advance(world, building, dt)) return;
+  nextInQueue(world, unit);
+  // 정제소를 다 지은 일꾼은 줄이 비었으면 바로 가스를 뜬다 (스타처럼)
+  if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker' && unit.order.type === 'idle') {
+    unit.order = { type: 'gatherGas', buildingId: building.id };
+  }
 }
 
 function buildSecondsOf(world: World, building: Building): number {
@@ -129,5 +135,7 @@ export function stepRepair(world: World, unit: Unit, buildingId: number, dt: num
   if (building.hp >= building.maxHp - 1e-9) {
     building.hp = building.maxHp;
     goIdle(unit);
+    // 정제소를 다 고친 일꾼은 바로 가스를 뜬다 (우클릭 한 번으로 고치고 이어서 채집)
+    if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker') unit.order = { type: 'gatherGas', buildingId: building.id };
   }
 }

@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../../data/buildings.ts';
-import { UNITS } from '../../data/units.ts';
+import { isSoldier, UNITS } from '../../data/units.ts';
+import { MIN_DAMAGE } from '../../data/upgrades.ts';
 import { START } from '../../data/commander.ts';
 import {
   AUTO_ACQUIRE_EXTRA,
@@ -19,6 +20,8 @@ import { createNode, goIdle, isMonster, unitTile, type Building, type Creature, 
 import { tileIndex, type Point } from '../grid.ts';
 import { pathToward } from '../navigation.ts';
 import { findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
+import { costOf, refund } from '../cost.ts';
+import { refundResearch } from '../research.ts';
 
 /**
  * 전투 (기획.md 3·5·6장 수치, data/combat.ts).
@@ -41,9 +44,28 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 /** 공격 한 번: 피해를 주고 화면 효과를 남긴다 */
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   const factor = isBuilding ? (spec.buildingFactor ?? 1) : 1;
-  target.hp -= spec.damage * factor * damageMultiplier(spec.type ?? 'normal', armorOf(target));
+  const raw = (spec.damage + attackBonus(world, from)) * factor * damageMultiplier(spec.type ?? 'normal', armorOf(target));
+  const armor = armorBonus(world, target);
+  // 방어 업그레이드로 깎일 때만 최소 피해를 둔다
+  target.hp -= armor > 0 ? Math.max(MIN_DAMAGE, raw - armor) : raw;
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
   world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 });
+}
+
+/** 보병 공격 업그레이드: 때리는 쪽이 보병이면 그 편의 단계만큼 (포탑·괴물은 0) */
+function attackBonus(world: World, from: Point): number {
+  if (!isUnit(from) || !isSoldier(from.kind)) return 0;
+  return world.upgrades[from.owner].infantryAttack;
+}
+
+/** 보병 방어 업그레이드: 맞는 쪽이 보병이면 그 편의 단계만큼 피해를 줄인다 */
+function armorBonus(world: World, target: Unit | Building | Creature): number {
+  if (!isUnit(target) || !isSoldier(target.kind)) return 0;
+  return world.upgrades[target.owner].infantryArmor;
+}
+
+function isUnit(x: Point | Unit | Building | Creature): x is Unit {
+  return 'owner' in x && 'order' in x;
 }
 
 /** 맞는 쪽 장갑 */
@@ -304,7 +326,8 @@ export function removeDead(world: World): void {
   let lostBuilding = false;
   for (const b of [...world.buildings]) {
     if (b.hp > 0) continue;
-    for (const kind of b.trainQueue) stockOf(world, b.owner).mineral += UNITS[kind].mineral;
+    for (const kind of b.trainQueue) refund(stockOf(world, b.owner), costOf(UNITS[kind]));
+    refundResearch(world, b);
     if (b.owner === 'player') raid(world, b);
     removeBuilding(world, b);
     if (b.owner === 'player') {

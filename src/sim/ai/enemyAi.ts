@@ -2,7 +2,7 @@ import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../../data/buildings.t
 import { ENEMY, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '../../data/enemy.ts';
 import { UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
-import { canPlace, commandBuild, commandGather, commandMove, commandTrain, orderBuild } from '../commands.ts';
+import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
 import { createBuilding, createTrainedUnit, type Building, type ResourceNode, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
@@ -10,13 +10,14 @@ import { between } from '../random.ts';
 import { addBuilding, isWalkable, supplyCap, supplyUsed, type EnemyState, type World } from '../world.ts';
 import { controlArmy, planFirstAttack, trainSoldiers } from './enemyArmy.ts';
 import { allUnitIds, enemyBuildings, enemyUnits } from './enemyQuery.ts';
+import { planResearch } from './enemyResearch.ts';
 
 /**
  * 거울 적 기지의 머리 (기획.md 8-2). 대본 + 상태 기계, 1초마다 생각한다.
  * 1. 일꾼: 사령부마다 16기(최대 40)까지 뽑고, 쉬는 일꾼은 미네랄로. 일꾼이 8기를 넘으면 2기는 덤불 열매를 따 나른다 (내 식량 수급 방해)
  * 2. 건설: 맵 대본(buildOrder)의 시각이 되면 정해진 자리에. 보급이 모자라면 보급고를 더 짓는다
  * 3. 확장: 일꾼이 찼으면 맵의 확장 자리에 사령부 (시작 시각·간격은 시드 난수)
- * 4. 기지 포탑: 다 지은 사령부마다 곁에 하나는 꼭 (확장 기지 포함)
+ * 4. 기지 포탑: 다 지은 사령부마다 곁에 하나는 꼭 (확장 기지 포함). 그다음 업그레이드 연구 (enemyResearch.ts, 가스는 정제소 일꾼 3기)
  * 5. 발전: 미네랄이 쌓이면 병영을 더 (최대 3), 기지마다 포탑을 더 (최대 3)
  * 6. 병력·공격·수비: enemyArmy.ts. 적은 내 병력을 모른다 (스스로 정한 규모가 모이면 공격)
  */
@@ -82,6 +83,7 @@ function manageWorkers(world: World): void {
   const workers = enemyUnits(world, 'worker');
   const foraging = workers.filter((u) => isForaging(world, u)).length;
   let wantForagers = workers.length >= ENEMY.foragersFromWorkers ? ENEMY.foragers - foraging : 0;
+  if (workers.length >= ENEMY.gasFromWorkers) staffRefineries(world, workers);
   for (const w of workers) {
     if (w.order.type !== 'idle') continue;
     if (wantForagers > 0) {
@@ -93,6 +95,18 @@ function manageWorkers(world: World): void {
     }
     const mineral = nearestMineral(world, w);
     if (mineral) commandGather(world, [w.id], mineral.id);
+  }
+}
+
+/** 다 지은 정제소마다 가스 일꾼을 채운다 (미네랄 캐던 빈손 일꾼 중 가까운 것부터) */
+function staffRefineries(world: World, workers: readonly Unit[]): void {
+  for (const r of enemyBuildings(world).filter((b) => b.kind === 'refinery' && b.complete)) {
+    const staffed = workers.filter((u) => u.order.type === 'gatherGas' && u.order.buildingId === r.id).length;
+    const spare = workers
+      .filter((u) => u.carry === 0 && (u.order.type === 'idle' || (u.order.type === 'gather' && !isForaging(world, u))))
+      .sort((a, b) => rectDistance(r, Math.round(a.x), Math.round(a.y)) - rectDistance(r, Math.round(b.x), Math.round(b.y)))
+      .slice(0, Math.max(0, ENEMY.gasWorkers - staffed));
+    if (spare.length > 0) commandGatherGas(world, spare.map((u) => u.id), r.id);
   }
 }
 
@@ -155,6 +169,8 @@ function planBuilding(world: World, enemy: EnemyState, now: number): number {
   if (saving > 0) return saving;
   const guarding = planBaseTurret(world, enemy, false);
   if (guarding > 0) return guarding;
+  const researching = planResearch(world, enemy);
+  if (researching > 0) return researching;
   const growing = planGrowth(world, enemy);
   if (growing > 0) return growing;
   // 남는 미네랄로 포탑을 더: 모자라 기다리는 동안 미네랄을 묶지 않는다 (남는 것만 쓰므로)

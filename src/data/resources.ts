@@ -15,3 +15,12 @@ export const BERRY = {
   shrinkEverySeconds: 600,
   shrinkAmount: 3,
 } as const;
+
+/**
+ * 가스 (기획.md 4-1, 2맵부터): 분출구 위 정제소에서 일꾼이 한 번에 4 를 떠서 사령부로 나른다.
+ * 정제소 하나는 한 번에 한 명만 뜬다(그동안 다른 일꾼은 곁에서 기다림) → 정제소 1개 최대 분당 약 120 (일꾼 3기면 거의 참)
+ */
+export const GAS = {
+  perTrip: 4,
+  workSeconds: 2,
+} as const;

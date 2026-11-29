@@ -61,6 +61,9 @@ export function createMinimap(
       dots.fillStyle(0xff4d4f, 0.4 + 0.6 * Math.abs(Math.sin(timeMs / 250)));
       for (const g of world.map.features.entrances[warning.direction]) dots.fillRect((g.x - 1) * T, (g.y - 1) * T, 3 * T, 3 * T);
     }
+    // 가스 분출구 (정제소가 서면 건물 색이 덮음)
+    dots.fillStyle(0x36cfc9, 1);
+    for (const g of world.map.features.geysers) dots.fillRect(g.x * T, g.y * T, 2 * T, 2 * T);
     for (const b of world.buildings) {
       dots.fillStyle(b.owner === 'enemy' ? 0xcf1322 : 0x4096ff, 1);
       dots.fillRect(b.x * T, b.y * T, b.width * T, b.height * T);
