@@ -4,7 +4,9 @@ import { MAP3_ROWS } from '../src/maps/map3.ts';
 import { commandHold, commandMove } from '../src/sim/commands.ts';
 import { createTrainedUnit } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
-import { createWorld, type World } from '../src/sim/world.ts';
+import { createWorld, stepWorld, type World } from '../src/sim/world.ts';
+import { PERSONAL_SPACE } from '../src/sim/systems/spacing.ts';
+import { TICKS_PER_SECOND } from '../src/data/constants.ts';
 import { run } from './helpers.ts';
 
 function world(): World {
@@ -49,16 +51,46 @@ describe('위치 지키기 (11/29 사용자 요청)', () => {
     expect(idle.foe.hp).toBeLessThan(idle.foe.maxHp);
   });
 
-  it('지나가는 아군에게 밀리지 않는다', () => {
+  it('지나가는 아군에게 밀리지 않고, 아군은 겹치지 않고 돌아간다 (12/03 사용자 요청)', () => {
     const w = world();
     const holder = createTrainedUnit(w.nextId++, 'rifleman', { x: 14, y: 30 });
     const walker = createTrainedUnit(w.nextId++, 'rifleman', { x: 11, y: 30 });
     w.units.push(holder, walker);
     commandHold(w, [holder.id]);
     commandMove(w, [walker.id], { x: 17, y: 30 });
-    run(w, 4);
+    let closest = Infinity;
+    for (let t = 0; t < 6 * TICKS_PER_SECOND; t++) {
+      stepWorld(w);
+      closest = Math.min(closest, Math.hypot(walker.x - holder.x, walker.y - holder.y));
+    }
     expect(holder.x).toBe(14);
     expect(holder.y).toBe(30);
+    expect(closest).toBeGreaterThan(PERSONAL_SPACE * 0.6);
+    expect(Math.hypot(walker.x - 17, walker.y - 30)).toBeLessThan(0.5);
+  });
+
+  it('서 있는 아군과 겹치면 아군이 비켜난다', () => {
+    const w = world();
+    const holder = createTrainedUnit(w.nextId++, 'rifleman', { x: 14, y: 30 });
+    const idle = createTrainedUnit(w.nextId++, 'rifleman', { x: 14.2, y: 30 });
+    w.units.push(holder, idle);
+    commandHold(w, [holder.id]);
+    run(w, 0.5);
+    expect(holder.x).toBe(14);
+    expect(Math.hypot(idle.x - holder.x, idle.y - holder.y)).toBeGreaterThanOrEqual(PERSONAL_SPACE - 1e-6);
+  });
+
+  it('지키는 자리로 보낸 아군은 곁에서 멈춘다 (영영 밀지 않음)', () => {
+    const w = world();
+    const holder = createTrainedUnit(w.nextId++, 'rifleman', { x: 14, y: 30 });
+    const walker = createTrainedUnit(w.nextId++, 'rifleman', { x: 11, y: 30 });
+    w.units.push(holder, walker);
+    commandHold(w, [holder.id]);
+    commandMove(w, [walker.id], { x: 14, y: 30 });
+    run(w, 4);
+    expect(walker.order.type).toBe('idle');
+    expect(holder.x).toBe(14);
+    expect(Math.hypot(walker.x - holder.x, walker.y - holder.y)).toBeGreaterThanOrEqual(PERSONAL_SPACE - 1e-6);
   });
 
   it('치료병은 사거리 안 아군만 고치고 멀리 있는 아군에게 가지 않는다', () => {

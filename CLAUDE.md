@@ -246,7 +246,9 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - 점검: `tests/infantry2.test.ts`, `node scripts/shot-infantry.mjs`
 
 ## 위치 지키기·장갑 아이콘 (2026-12-03, 11/29 사용자 요청)
-- **위치 지키기** (order `hold`, `commandHold`, `combat.stepHold`): 명령 칸 D(말뚝 기호). 걷던 칸까지만 가서 서고, 사거리 안 상대만 친다(쫓지 않음). 치료병은 사거리 4 안 아군만 고침(`heal.healInPlace`). 유닛 충돌에서 빠짐 → 밀리지 않고, 걷는 아군은 겹쳐 지나감. 내 유닛에만
+- **위치 지키기** (order `hold`, `commandHold`, `combat.stepHold`): 명령 칸 D 자리, **단축키 H**(말뚝 기호, 사용자 요청 12/03). 걷던 칸까지만 가서 서고, 사거리 안 상대만 친다(쫓지 않음). 치료병은 사거리 4 안 아군만 고침(`heal.healInPlace`). 내 유닛에만
+- 자리 글자(QWERT…)와 다른 단축키는 `CommandButton.hotkey` + `commandCard.CUSTOM_HOTKEYS` 에 같이 넣는다. 그 버튼은 자리 글자로는 안 눌림
+- **충돌** (12/03 사용자 요청: 겹쳐 지나가지 말고 멈춰 있어도 충돌, 밀리지 않음은 그대로): `collideUnits(..., isAnchored)` 가 지키는 유닛을 움직이지 않는 몸으로 본다(`spacing.blockBy`). 걷는 아군은 옆으로 미끄러져 돌아가고, 서 있는 아군은 비켜나고, 지키는 자리로 보낸 아군은 곁에서 멈춘다. 지키는 유닛끼리는 그대로. 길 찾기는 지키는 유닛을 모르므로 한 칸 길목을 막으면 다른 유닛은 지나가지 못한다(스타와 같음)
 - **장갑은 이름 뒤 글 대신 정보 칸 체력 막대 아래 방패 아이콘 + 짧은 이름** (`PickedItem.armor`, `selectionCard.drawArmor`). 경장 = 파란 테두리 방패, 중장 = 회색 두 겹 채운 방패. 자원은 없음
 - 점검: `tests/hold.test.ts`, `node scripts/shot-hold.mjs`(개발 서버 필요, 2장)
 

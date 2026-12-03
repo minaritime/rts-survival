@@ -190,6 +190,6 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
     }
   }
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
-  // 위치 지키는 유닛도 빠진다 (밀려나지 않음. 걷는 유닛은 겹쳐 지나감)
-  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u) && u.order.type !== 'hold'), dt);
+  // 위치 지키는 유닛은 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
+  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold');
 }

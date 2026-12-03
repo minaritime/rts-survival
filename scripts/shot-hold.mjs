@@ -27,7 +27,7 @@ await page.mouse.click(button.x, button.y);
 await page.mouse.move(640, 400);
 await page.waitForTimeout(500);
 
-// 소총병을 고르고 D(위치 지키기) → 정보 칸에 "위치 지키는 중" + 경장 아이콘, 명령 칸에 말뚝 버튼
+// 소총병을 고르고 H(위치 지키기) → 정보 칸에 "위치 지키는 중" + 경장 아이콘, 명령 칸에 말뚝 버튼
 await page.evaluate(async () => {
   const s = window.__rtsGame.scene.getScene('game');
   const { createTrainedUnit } = await import('/src/sim/entities.ts');
@@ -39,14 +39,14 @@ await page.evaluate(async () => {
   s.unitInput.selected.add(u.id);
 });
 await page.waitForTimeout(300);
-await page.keyboard.press('d');
+await page.keyboard.press('h');
 await page.waitForTimeout(400);
 const order = await page.evaluate(() => {
   const s = window.__rtsGame.scene.getScene('game');
   const id = [...s.unitInput.selected][0];
   return s.world.units.find((u) => u.id === id)?.order.type;
 });
-if (order !== 'hold') errors.push(`D 를 눌렀는데 명령이 ${order}`);
+if (order !== 'hold') errors.push(`H 를 눌렀는데 명령이 ${order}`);
 await shot('1-rifleman-hold.png');
 
 // 사령부를 고름 → 중장 아이콘

@@ -41,15 +41,29 @@ export interface UnitBody extends Body {
  * 유닛끼리 충돌 (2026-11-28 사용자 요청).
  * - 걷는 유닛이 서 있는 유닛에 부딪히면 서 있는 쪽이 한 번에 비켜난다 (스타2처럼 밀고 지나감)
  * - 걷는 유닛끼리·서 있는 유닛끼리는 살짝만 밀어낸다 (좁은 길에서 마주 걷다가 서로 막혀 멈추지 않게)
+ * - 붙박인 유닛(isAnchored, 위치 지키기 12/03 사용자 요청)은 밀리지 않고 다른 유닛을 막는다.
+ *   걷는 쪽은 옆으로 미끄러져 돌아가고, 서 있는 쪽은 겹친 만큼 비켜난다. 붙박인 유닛끼리는 그대로
  * 밀린 자리가 절벽·건물이면 밀지 않는다 (그때는 겹쳐 지나간다)
  */
-export function collideUnits(world: World, bodies: readonly UnitBody[], dt: number): void {
+export function collideUnits<B extends WalkerBody>(
+  world: World,
+  bodies: readonly B[],
+  dt: number,
+  isAnchored: (body: B) => boolean = () => false,
+): void {
   for (let i = 0; i < bodies.length; i++) {
     for (let j = i + 1; j < bodies.length; j++) {
       const a = bodies[i]!;
       const b = bodies[j]!;
       const gap = Math.hypot(b.x - a.x, b.y - a.y);
       if (gap >= PERSONAL_SPACE) continue;
+      const aFixed = isAnchored(a);
+      const bFixed = isAnchored(b);
+      if (aFixed || bFixed) {
+        if (aFixed && !bFixed) blockBy(world, b, a);
+        else if (bFixed && !aFixed) blockBy(world, a, b);
+        continue;
+      }
       const { ux, uy } = pushDirection(a, b, gap);
       const overlap = PERSONAL_SPACE - gap;
       const aWalks = a.path.length > 0;
@@ -65,6 +79,27 @@ export function collideUnits(world: World, bodies: readonly UnitBody[], dt: numb
       nudge(world, b, ux * push, uy * push);
     }
   }
+}
+
+/**
+ * 움직이지 않는 몸(anchor)에 막힌 mover. 걷는 중이면 물러나며 옆으로 미끄러져 돌아가고,
+ * 도착할 자리를 anchor 가 차지했으면 거기서 멈춘다 (그 자리를 향해 영영 밀지 않게). 서 있으면 겹친 만큼 비켜난다
+ */
+function blockBy(world: World, mover: WalkerBody, anchor: Body): void {
+  const gap = Math.hypot(anchor.x - mover.x, anchor.y - mover.y);
+  const { ux, uy } = pushDirection(mover, anchor, gap);
+  const overlap = PERSONAL_SPACE - gap;
+  const last = mover.path[mover.path.length - 1];
+  if (last && mover.path.length === 1 && Math.hypot(last.x - anchor.x, last.y - anchor.y) < PERSONAL_SPACE) {
+    mover.path.length = 0;
+  }
+  if (mover.path.length === 0) {
+    nudge(world, mover, -ux * overlap, -uy * overlap);
+    return;
+  }
+  skipBlockedWaypoint(mover, anchor);
+  const { tx, ty } = slideDirection(mover, ux, uy);
+  nudge(world, mover, (-ux + tx) * overlap, (-uy + ty) * overlap);
 }
 
 /** a 에서 b 쪽 단위 벡터. 딱 겹쳤으면 id 로 정한 방향 (같은 판은 늘 같게) */

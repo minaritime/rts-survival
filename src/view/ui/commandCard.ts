@@ -49,12 +49,17 @@ export interface CommandButton {
   readonly enabled: boolean;
   /** 마우스를 올리면 버튼 위 말풍선 */
   readonly tooltip: SelectionText;
+  /** 자리 글자(QWERT…) 대신 쓸 단축키. 예: 위치 지키기 H (스타식) */
+  readonly hotkey?: string;
   run(ctx: CommandContext): void;
 }
 
 type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | 'weapon' | 'shield';
 
 const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[row]![col]!;
+
+/** 자리 글자가 아닌 단축키 목록 (CommandButton.hotkey 에 쓰는 글자를 여기에도 넣을 것) */
+const CUSTOM_HOTKEYS: readonly string[] = ['H'];
 
 /**
  * 짓는 유닛(지휘관·일꾼)의 건물 버튼 자리.
@@ -178,7 +183,8 @@ const HOLD: CommandButton = {
   col: 2,
   symbol: 'hold',
   enabled: true,
-  tooltip: { title: '위치 지키기 (D)', status: '그 자리에 서서 움직이지 않습니다\n사거리 안에 들어온 적만 공격합니다' },
+  hotkey: 'H',
+  tooltip: { title: '위치 지키기 (H)', status: '그 자리에 서서 움직이지 않습니다\n사거리 안에 들어온 적만 공격합니다' },
   run: (ctx) => commandHold(ctx.world, [...ctx.selected]),
 };
 
@@ -379,11 +385,20 @@ export function createCommandCard(
       keyboard?.addKey(letter, false).on('down', (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
         if (!isActive() || event.ctrlKey || event.altKey || event.metaKey) return;
         const ctx = getContext();
-        const button = commandsFor(ctx.world, ctx.selected).find((b) => b.row === r && b.col === c);
+        const button = commandsFor(ctx.world, ctx.selected).find((b) => b.row === r && b.col === c && b.hotkey === undefined);
         if (button) runButton(button, ctx);
       });
     }),
   );
+  // 자기 단축키가 따로 있는 버튼 (자리 글자와 겹치지 않는 글자만)
+  for (const letter of CUSTOM_HOTKEYS) {
+    keyboard?.addKey(letter, false).on('down', (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
+      if (!isActive() || event.ctrlKey || event.altKey || event.metaKey) return;
+      const ctx = getContext();
+      const button = commandsFor(ctx.world, ctx.selected).find((b) => b.hotkey === letter);
+      if (button) runButton(button, ctx);
+    });
+  }
 
   return {
     update(world, selected, cursor) {
@@ -415,7 +430,10 @@ export function createCommandCard(
               .setVisible(true);
           } else icon.setVisible(false);
           if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled, button.level);
-          badges[r]![c]!.setVisible(button !== undefined).setPosition(cell.x + 2, cell.y + 1);
+          badges[r]![c]!
+            .setText(button?.hotkey ?? hotkeyOf(r, c))
+            .setVisible(button !== undefined)
+            .setPosition(cell.x + 2, cell.y + 1);
         }
       }
       drawBubble(hovered);
