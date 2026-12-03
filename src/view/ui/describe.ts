@@ -5,7 +5,7 @@ import { GAS } from '../../data/resources.ts';
 import { UPGRADES } from '../../data/upgrades.ts';
 import { researchRatio } from '../../sim/research.ts';
 import { CREATURES } from '../../data/monsters.ts';
-import { ARMOR_NAME, BUILDING_ARMOR, BUILDING_ATTACK, CREATURE_ARMOR, UNIT_ARMOR, type ArmorType } from '../../data/combat.ts';
+import { BUILDING_ATTACK } from '../../data/combat.ts';
 import type { Building, Creature, Owner, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
@@ -22,6 +22,7 @@ export function describeOrder(world: World, unit: Unit): string {
   const order = unit.order;
   if (order.type === 'idle') return unit.engageId !== null ? '싸우는 중' : '대기 중';
   if (order.type === 'move') return '이동 중';
+  if (order.type === 'hold') return unit.engageId !== null ? (unit.kind === 'medic' ? '제자리에서 고치는 중' : '제자리에서 싸우는 중') : '위치 지키는 중';
   if (order.type === 'attack') {
     const b = world.buildings.find((x) => x.id === order.targetId);
     return b ? `${BUILDINGS[b.kind].name} 부수는 중` : '공격 중';
@@ -172,14 +173,14 @@ export function describeSelection(world: World, selected: ReadonlySet<number>): 
   if (unit) {
     const title = unit.owner === 'enemy' ? `적 ${unitName(unit.kind)}` : unitName(unit.kind);
     const upgrades = isSoldier(unit.kind) ? upgradeLine(world, unit.owner) : '';
-    return { title: withArmor(title, UNIT_ARMOR[unit.kind]), status: describeOrder(world, unit) + upgrades };
+    return { title, status: describeOrder(world, unit) + upgrades };
   }
   const b = buildings[0]!;
   const name = b.owner === 'enemy' ? `적 ${BUILDINGS[b.kind].name}` : BUILDINGS[b.kind].name;
   const state = b.complete
     ? (describeResearch(b) ?? describeProduction(world, b) ?? buildingRole(b.kind))
     : `짓는 중 ${Math.floor(b.progress * 100)}%`;
-  return { title: withArmor(name, BUILDING_ARMOR), status: state };
+  return { title: name, status: state };
 }
 
 /** 연구 중이면 "보병 공격 2단계 연구 중 40%" */
@@ -201,11 +202,6 @@ const CARRY_TEXT: Readonly<Record<Unit['carryKind'], string>> = {
   gas: '가스 나르는 중',
 };
 
-/** 제목 옆 장갑 표시. 예: "소총병 · 경장" */
-function withArmor(title: string, armor: ArmorType): string {
-  return `${title} · ${ARMOR_NAME[armor]}`;
-}
-
 /** 지정한 부대 번호 줄. 예: "부대  1(1)  3(2)". 없으면 빈 글 */
 export function describeGroups(groups: ControlGroups): string {
   const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -217,5 +213,5 @@ export function describeGroups(groups: ControlGroups): string {
 export function describeCreature(c: Creature): SelectionText {
   const spec = CREATURES[c.kind];
   const attack = spec.attack ? `\n공격 ${spec.attack.damage}` + (spec.attack.buildingFactor ? `, 건물에 ${spec.attack.buildingFactor}배` : '') : '';
-  return { title: withArmor(spec.name, CREATURE_ARMOR[c.kind]), status: `${spec.role}${attack}` };
+  return { title: spec.name, status: `${spec.role}${attack}` };
 }

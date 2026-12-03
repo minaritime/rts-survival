@@ -4,6 +4,7 @@ import { HEAL, UNITS, PRODUCTION_QUEUE_MAX, type TrainableKind } from '../../dat
 import {
   commandCancelBuild,
   commandCancelTrain,
+  commandHold,
   commandStop,
   commandTrain,
   isFirstCommandCenter,
@@ -51,7 +52,7 @@ export interface CommandButton {
   run(ctx: CommandContext): void;
 }
 
-type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'weapon' | 'shield';
+type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | 'weapon' | 'shield';
 
 const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[row]![col]!;
 
@@ -172,6 +173,15 @@ function cancelButton(buildings: readonly Building[]): CommandButton {
   };
 }
 
+const HOLD: CommandButton = {
+  row: 1,
+  col: 2,
+  symbol: 'hold',
+  enabled: true,
+  tooltip: { title: '위치 지키기 (D)', status: '그 자리에 서서 움직이지 않습니다\n사거리 안에 들어온 적만 공격합니다' },
+  run: (ctx) => commandHold(ctx.world, [...ctx.selected]),
+};
+
 /** 짓는 중인 건물 취소 (B). 여럿 골랐으면 모두 */
 function cancelBuildButton(buildings: readonly Building[]): CommandButton {
   const refund = buildings.reduce((sum, b) => sum + Math.floor(BUILDINGS[b.kind].mineral * BUILD_CANCEL_REFUND), 0);
@@ -200,9 +210,9 @@ export function commandsFor(world: World, selected: ReadonlySet<number>): readon
   if (units.some(canBuild)) {
     const hasGeysers = world.map.features.geysers.length > 0;
     const shown = BUILD_BUTTONS.filter((b) => hasGeysers || !BUILDINGS[b.kind].onGeyser);
-    return [ATTACK, STOP, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
+    return [ATTACK, STOP, HOLD, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
   }
-  if (units.length > 0) return [ATTACK, STOP];
+  if (units.length > 0) return [ATTACK, STOP, HOLD];
   const unfinished = world.buildings.filter((b) => selected.has(b.id) && !b.complete && b.owner === 'player');
   if (unfinished.length > 0) return [cancelBuildButton(unfinished)];
   const first = world.buildings.find((b) => selected.has(b.id) && b.complete && b.owner === 'player');
@@ -277,6 +287,14 @@ function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell:
     g.lineBetween(cx + 6, cy, cx + 17, cy);
     g.lineBetween(cx, cy - 17, cx, cy - 6);
     g.lineBetween(cx, cy + 6, cx, cy + 17);
+    return;
+  }
+  if (symbol === 'hold') {
+    // 땅에 박은 말뚝: 세로 기둥 + 가로대 + 바닥판
+    g.fillStyle(0x69b1ff, alpha);
+    g.fillRect(cx - 2, cy - 15, 4, 24);
+    g.fillRect(cx - 9, cy - 9, 18, 4);
+    g.fillRect(cx - 13, cy + 9, 26, 5);
     return;
   }
   if (symbol === 'stop') {

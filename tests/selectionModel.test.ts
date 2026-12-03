@@ -18,6 +18,8 @@ describe('선택 정보 그림 (11/25 사용자 요청: 체력을 막대로)', (
     expect(items[3]!.icon).toBe('icon_mineral_0');
     // 붉은 아이콘은 거울 적만 (괴물은 제 그림)
     expect(items.map((i) => i.enemy)).toEqual([false, false, false, false]);
+    // 장갑은 글 대신 정보 칸 아이콘 (11/29 사용자 요청). 자원은 없음
+    expect(items.map((i) => i.armor)).toEqual(['light', 'light', 'light', null]);
   });
 
   test('거울 적 유닛은 enemy (아이콘을 붉게)', () => {

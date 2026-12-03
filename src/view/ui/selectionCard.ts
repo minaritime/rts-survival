@@ -8,6 +8,7 @@ import { gaugeColor, gaugeRatio, pickedItems, type Gauge, type PickedItem } from
 import { COLOR, FONT, RADIUS, SPACE, textStyle } from './tokens.ts';
 import { makeFixer } from './widgets.ts';
 import { PALETTE } from '../palette.ts';
+import { ARMOR_NAME, type ArmorType } from '../../data/combat.ts';
 
 /**
  * 아래 판 가운데 선택 정보 (사용자 요청 11/25: 체력을 그림으로).
@@ -37,6 +38,7 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
   const title = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.title), fontStyle: 'bold' }));
   const hpText = fix(scene.add.text(0, 0, '', textStyle(FONT.body)).setOrigin(0, 0.5));
   const status = fix(scene.add.text(0, 0, '', textStyle(FONT.body, COLOR.textSecondary)).setLineSpacing(6));
+  const armorText = fix(scene.add.text(0, 0, '', textStyle(FONT.body, COLOR.textSecondary)).setOrigin(0, 0.5));
   const empty = fix(scene.add.text(0, 0, '선택한 것 없음', textStyle(FONT.body, COLOR.textSecondary)).setOrigin(0.5));
   const more = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.body), fontStyle: 'bold' }).setOrigin(0.5));
   const cellIcons = Array.from({ length: MAX_CELLS }, () =>
@@ -73,7 +75,7 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
   };
 
   const hideAll = (): void => {
-    for (const o of [portrait, title, hpText, status, empty, more, ...cellIcons]) o.setVisible(false);
+    for (const o of [portrait, title, hpText, armorText, status, empty, more, ...cellIcons]) o.setVisible(false);
   };
 
   const drawSingle = (world: World, selected: ReadonlySet<number>, item: PickedItem): void => {
@@ -96,7 +98,29 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
         .setPosition(tx + barW + SPACE.sm, py + 34 + BAR.height / 2)
         .setVisible(true);
     }
+    if (item.armor) drawArmor(tx, py + 54, item.armor);
     status.setText(text?.status ?? '').setPosition(px, py + PORTRAIT + SPACE.sm).setVisible(true);
+  };
+
+  /** 장갑 아이콘 (11/29 사용자 요청: 이름 뒤 글 대신): 경장 = 얇은 방패 테두리, 중장 = 두 겹 채운 방패 + 짧은 이름 */
+  const drawArmor = (x: number, y: number, armor: ArmorType): void => {
+    const cx = x + 8;
+    const shield = (inset: number): void => {
+      g.fillTriangle(cx - 7 + inset, y - 2, cx + 7 - inset, y - 2, cx, y + 9 - inset);
+      g.fillRect(cx - 7 + inset, y - 8 + inset, 14 - inset * 2, 7);
+    };
+    if (armor === 'heavy') {
+      g.fillStyle(0x8c8c8c, 1);
+      shield(0);
+      g.fillStyle(0xd9d9d9, 1);
+      shield(2.5);
+    } else {
+      g.fillStyle(0x69b1ff, 1);
+      shield(0);
+      g.fillStyle(COLOR.panel, 1);
+      shield(2);
+    }
+    armorText.setText(ARMOR_NAME[armor]).setPosition(x + 20, y).setVisible(true);
   };
 
   const drawGrid = (items: readonly PickedItem[], cursor: ScreenPoint, active: boolean): void => {

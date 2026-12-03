@@ -96,6 +96,24 @@ export function commandGather(world: World, unitIds: readonly number[], nodeId: 
   return any;
 }
 
+/** 위치 지키기: 걷던 칸까지만 가서 서고, 그 뒤로는 명령 없이 움직이지 않는다 (공격은 사거리 안만) */
+export function commandHold(world: World, unitIds: readonly number[]): boolean {
+  if (world.outcome !== 'playing') return false;
+  let any = false;
+  for (const id of unitIds) {
+    const unit = findUnit(world, id);
+    if (!unit || unit.hp <= 0 || unit.owner !== 'player') continue;
+    const current = stepInProgress(unit);
+    unit.order = { type: 'hold' };
+    unit.path = current ? [current] : [];
+    unit.buildQueue = [];
+    unit.workSeconds = 0;
+    unit.engageId = null;
+    any = true;
+  }
+  return any;
+}
+
 /** 가스 채집: 다 지은 자기 편 정제소로 일꾼을 보낸다 (지휘관·병사는 안 감) */
 export function commandGatherGas(world: World, unitIds: readonly number[], refineryId: number): boolean {
   const refinery = world.buildings.find((b) => b.id === refineryId);

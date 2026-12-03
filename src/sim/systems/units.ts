@@ -8,7 +8,7 @@ import { pathToward, walkableFrom } from '../navigation.ts';
 import { isWalkable, removeNode, type World } from '../world.ts';
 import { markBerryEmptied } from './berries.ts';
 import { stepBuild, stepRepair } from './construction.ts';
-import { stepAttackMove, stepAttackOrder, stepIdleGuard } from './combat.ts';
+import { stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
 import { isStarving } from './hunger.ts';
 import { collideUnits } from './spacing.ts';
 
@@ -184,8 +184,12 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
       case 'attackMove':
         stepAttackMove(world, unit, order.target);
         break;
+      case 'hold':
+        stepHold(world, unit);
+        break;
     }
   }
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
-  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt);
+  // 위치 지키는 유닛도 빠진다 (밀려나지 않음. 걷는 유닛은 겹쳐 지나감)
+  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u) && u.order.type !== 'hold'), dt);
 }

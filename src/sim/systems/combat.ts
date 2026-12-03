@@ -22,7 +22,7 @@ import { pathToward } from '../navigation.ts';
 import { findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { refundResearch } from '../research.ts';
-import { stepMedic } from './heal.ts';
+import { healInPlace, stepMedic } from './heal.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
 
 /**
@@ -256,6 +256,26 @@ export function stepIdleGuard(world: World, unit: Unit): void {
     return;
   }
   if (!keepEngaged(world, unit)) acquire(world, unit);
+}
+
+/**
+ * 위치 지키기: 움직이지 않고 사거리 안 상대만 친다 (쫓아가지 않음). 치료병은 사거리 안 아군만 고친다.
+ * 걷던 칸(명령을 받을 때 밟아 가던 칸)까지는 마저 간다
+ */
+export function stepHold(world: World, unit: Unit): void {
+  if (unit.kind === 'medic') {
+    healInPlace(world, unit, TICK_SECONDS);
+    return;
+  }
+  const spec = attackOf(unit.kind);
+  if (!spec) return;
+  const kept = unit.engageId === null ? undefined : findTarget(world, unit.engageId);
+  const inRange = (t: Mobile | Building): boolean => t.hp > 0 && withinRange(spec, distanceTo(unit, t));
+  const target = kept && kept !== unit && inRange(kept) ? kept : nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + RANGE_SLACK);
+  unit.engageId = target?.id ?? null;
+  if (!target || unit.cooldown > 0) return;
+  strike(world, unit, target, spec, isBuilding(target));
+  unit.cooldown = spec.cooldown;
 }
 
 /** 공격하며 이동: 괴물을 만나면 싸우고, 다 잡으면 다시 목적지로. 도착하면 선다 */

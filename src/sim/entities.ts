@@ -20,6 +20,8 @@ export type Order =
   | { readonly type: 'attack'; readonly targetId: number }
   /** 공격하며 이동: 가는 길에 괴물을 만나면 싸우고, 다 잡으면 다시 간다 */
   | { readonly type: 'attackMove'; readonly target: Point }
+  /** 위치 지키기 (스타의 Hold): 제자리에서 사거리 안 상대만 친다. 쫓아가지 않고 밀려나지도 않음 */
+  | { readonly type: 'hold' }
   /** 다 지은 내 건물을 미네랄을 써서 고친다 */
   | { readonly type: 'repair'; readonly buildingId: number };
 
