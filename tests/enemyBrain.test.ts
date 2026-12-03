@@ -120,6 +120,8 @@ describe('적 확장·발전', () => {
     e.buildIndex = MAP3_ENEMY.buildOrder.length; // 대본은 끝난 것으로
     e.stock.mineral = 2000;
     addUnits(w, 'worker', 'enemy', ENEMY_EXPAND.workersPerBase, 56, 14);
+    // 자리 고르기만 본다: 관문벽은 이미 열린 것으로 (벽을 여는 일은 tests/enemyGate.test.ts)
+    for (const b of w.buildings) if (b.owner === 'enemy' && b.kind === 'barricade') b.hp = 0;
   }
 
   it('일꾼이 찼으면 남동 확장 자리에 사령부를 짓는다', () => {

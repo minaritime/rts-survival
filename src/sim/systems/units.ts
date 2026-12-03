@@ -4,11 +4,11 @@ import { UNITS } from '../../data/units.ts';
 import { pathToFreeSide, stepHarvest, yieldIfMineralBusy } from './harvest.ts';
 import { canGather, goIdle, isHarvesting, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
 import { stepGasHarvest } from './gasHarvest.ts';
-import { pathToward, walkableFrom } from '../navigation.ts';
-import { isWalkable, removeNode, type World } from '../world.ts';
+import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
+import { isWalkable, ownGateAt, removeNode, type World } from '../world.ts';
 import { markBerryEmptied } from './berries.ts';
 import { stepBuild, stepRepair } from './construction.ts';
-import { stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
+import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
 import { isStarving } from './hunger.ts';
 import { collideUnits } from './spacing.ts';
 
@@ -26,7 +26,7 @@ function speedOf(world: World, unit: Unit): number {
 function handleBlockedPath(world: World, unit: Unit): void {
   unit.path = [];
   if (unit.order.type !== 'move') return; // 공격하며 이동은 다음 틱에 전투 처리가 다시 찾음
-  const repath = pathToward(world, unitTile(unit), unit.order.target);
+  const repath = pathToward(world, unitTile(unit), unit.order.target, gateBreaker(unit));
   if (repath === null || repath.length === 0) goIdle(unit);
   else unit.path = repath;
 }
@@ -40,6 +40,12 @@ function walk(world: World, unit: Unit, distance: number): void {
     const here = unitTile(unit);
     const escaping = !isWalkable(world, here.x, here.y);
     const canStep = escaping ? walkableFrom(world, here)(next.x, next.y) : isWalkable(world, next.x, next.y);
+    const gate = canStep ? undefined : ownGateAt(world, next.x, next.y, gateBreaker(unit));
+    if (gate) {
+      // 적이 나갈 때: 길을 막은 자기 관문벽을 부순다 (길은 그대로 두고, 무너지면 이어서 걷는다)
+      breakGate(world, unit, gate);
+      return;
+    }
     if (!canStep) {
       handleBlockedPath(world, unit);
       if (unit.path.length === 0 || !isWalkable(world, unit.path[0]!.x, unit.path[0]!.y)) return;

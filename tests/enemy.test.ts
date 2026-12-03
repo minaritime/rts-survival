@@ -21,10 +21,14 @@ function placeMine(world: World, kind: 'commandCenter' | 'barracks', x: number, 
 }
 
 describe('거울 적 기지 (섬멸형)', () => {
-  it('처음 상태: 3맵은 사령부 + 곁 포탑 + 일꾼 하나, 병력 없음', () => {
+  it('처음 상태: 3맵은 사령부 + 곁 포탑 + 입구 포탑 둘·관문벽 여섯 + 일꾼 하나, 병력 없음', () => {
     const w = newEnemyWorld();
     expect(w.objective).toBe('annihilate');
-    expect(w.buildings.filter((b) => b.owner === 'enemy').map((b) => b.kind)).toEqual(['commandCenter', 'turret']);
+    const kinds = w.buildings.filter((b) => b.owner === 'enemy').map((b) => b.kind);
+    expect(kinds.filter((k) => k === 'commandCenter')).toHaveLength(1);
+    expect(kinds.filter((k) => k === 'turret')).toHaveLength(3);
+    expect(kinds.filter((k) => k === 'barricade')).toHaveLength(6);
+    expect(kinds).toHaveLength(10);
     expect(w.units.filter((u) => u.owner === 'enemy').map((u) => u.kind)).toEqual(['worker']);
     run(w, 3);
     expect(w.units.find((u) => u.owner === 'enemy')!.order.type).toBe('gather');
@@ -82,15 +86,15 @@ describe('거울 적 기지 (섬멸형)', () => {
   it('적 병력이 지을 자리에 서 있으면 비키고 짓는다 (건설 대본이 멈추지 않음)', () => {
     const w = newEnemyWorld();
     const e = w.enemy!;
-    e.buildIndex = MAP3_ENEMY.buildOrder.findIndex((s) => s.kind === 'turret' && s.at.x === 43 && s.at.y === 15);
+    e.buildIndex = MAP3_ENEMY.buildOrder.findIndex((s) => s.kind === 'barracks' && s.at.x === 46 && s.at.y === 6);
     e.stock.mineral = 1000;
-    w.tick = 300 * 20;
+    w.tick = 240 * 20;
     w.units.push(createTrainedUnit(w.nextId++, 'worker', { x: 50, y: 12 }, 'enemy'));
-    for (const [x, y] of [[43, 15], [44, 15], [43, 16], [44, 16]] as const) {
+    for (const [x, y] of [[46, 6], [47, 7], [48, 8], [46, 8]] as const) {
       w.units.push(createTrainedUnit(w.nextId++, 'rifleman', { x, y }, 'enemy'));
     }
     run(w, 40);
-    expect(w.buildings.some((b) => b.owner === 'enemy' && b.kind === 'turret' && b.x === 43 && b.y === 15)).toBe(true);
+    expect(w.buildings.some((b) => b.owner === 'enemy' && b.kind === 'barracks' && b.x === 46 && b.y === 6)).toBe(true);
   });
 
   it('8분 동안: 일꾼을 늘리고, 대본대로 짓고, 열매를 나르고, 내 건물로 공격하러 온다', () => {

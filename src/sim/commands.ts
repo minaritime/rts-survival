@@ -5,7 +5,7 @@ import { findTarget } from './systems/combat.ts';
 import { attackOf } from '../data/combat.ts';
 import { canTrain } from './systems/production.ts';
 import { inBounds, type Point } from './grid.ts';
-import { pathToward, walkableFrom } from './navigation.ts';
+import { gateBreaker, pathToward, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
 import { addBuilding, buildingAt, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
@@ -68,7 +68,7 @@ function assignSpots(world: World, units: readonly Unit[], target: Point): [Unit
 function moveOne(world: World, unit: Unit, target: Point): boolean {
   {
     const current = stepInProgress(unit);
-    const rest = pathToward(world, current ?? unitTile(unit), target);
+    const rest = pathToward(world, current ?? unitTile(unit), target, gateBreaker(unit));
     if (rest === null) return false;
     unit.order = { type: 'move', target };
     unit.path = current ? [current, ...rest] : rest;
@@ -228,7 +228,7 @@ function canReachFootprint(world: World, builderIds: readonly number[], rect: Ti
     const unit = findUnit(world, id);
     if (!unit) return false;
     const here = unitTile(unit);
-    const base = walkableFrom(world, here);
+    const base = walkableFrom(world, here, gateBreaker(unit));
     const startsInside = inRect(rect, here.x, here.y);
     const walkable = (x: number, y: number): boolean => (inRect(rect, x, y) ? startsInside : base(x, y));
     return findPathNextToRect(walkable, here, rect) !== null;
@@ -407,7 +407,7 @@ export function commandAttackMove(world: World, unitIds: readonly number[], targ
   const units = liveUnits(world, unitIds);
   // 이동처럼 도착 칸을 나눠 준다 (한 점에 몰리지 않게, 11/26 사용자 제보). 나눠 준 칸에 못 가면 찍은 곳으로
   for (const [u, spot] of assignSpots(world, units, target)) {
-    const reachable = spot !== undefined && pathToward(world, unitTile(u), spot) !== null;
+    const reachable = spot !== undefined && pathToward(world, unitTile(u), spot, gateBreaker(u)) !== null;
     reorder(u, { type: 'attackMove', target: reachable ? spot : target });
   }
   return units.length > 0;

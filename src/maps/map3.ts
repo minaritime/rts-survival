@@ -81,11 +81,27 @@ export interface EnemyPlan {
   readonly expansions: readonly { readonly x: number; readonly y: number }[];
 }
 
-/** 3맵은 초반 스테이지: 사령부 + 곁 포탑 하나 (미네랄은 나와 같은 200). 포탑은 지휘관 초반 러시를 막는다 (2026-11-28) */
+/**
+ * 적 고원 입구 두 곳(서쪽 문 x40~41 y14~17, 남쪽 틈 x56~57 y23~24)의 관문벽.
+ * 내 시작 자리에서 적 본진으로 가는 길은 모두 이 둘 중 하나를 지난다 (2026-12-03 사용자 요청: 초반 러시 막기).
+ * 적은 나갈 때 부수고 나온다 (units.walk → combat.breakGate)
+ */
+const MAP3_GATES: EnemyPlan['start'] = [
+  ...[14, 15, 16, 17].map((y) => ({ kind: 'barricade' as const, at: { x: 41, y } })),
+  ...[56, 57].map((x) => ({ kind: 'barricade' as const, at: { x, y: 23 } })),
+];
+
+/**
+ * 3맵은 초반 스테이지: 사령부 + 곁 포탑 하나 (미네랄은 나와 같은 200). 포탑은 지휘관 초반 러시를 막는다 (2026-11-28).
+ * 고원 입구 두 곳은 관문벽으로 막혀 있고 바로 안쪽에 포탑이 하나씩 있다 (12/03. 전에는 5:00·7:00 에 짓던 포탑)
+ */
 export const MAP3_ENEMY: EnemyPlan = {
   start: [
     { kind: 'commandCenter', at: { x: 55, y: 6 } },
     { kind: 'turret', at: { x: 55, y: 10 } },
+    { kind: 'turret', at: { x: 42, y: 15 } },
+    { kind: 'turret', at: { x: 55, y: 20 } },
+    ...MAP3_GATES,
   ],
   workers: 1,
   riflemen: 0,
@@ -97,12 +113,10 @@ export const MAP3_ENEMY: EnemyPlan = {
     // 본진 분출구 정제소: 가스는 업그레이드 연구에 쓴다 (2026-11-29)
     { kind: 'refinery', at: { x: 58, y: 1 }, afterSeconds: 200 },
     { kind: 'barracks', at: { x: 46, y: 6 }, afterSeconds: 240 },
-    { kind: 'turret', at: { x: 43, y: 15 }, afterSeconds: 300 },
     // 보병 연구소: 다 지으면 돌격병이 섞여 나온다 (5:30, 2026-11-28 사용자 확정)
     { kind: 'infantryLab', at: { x: 48, y: 2 }, afterSeconds: 330 },
     // 남동 배급처(46,35) 곁
     { kind: 'supplyDepot', at: { x: 48, y: 33 }, afterSeconds: 360 },
-    { kind: 'turret', at: { x: 55, y: 20 }, afterSeconds: 420 },
   ],
   depotSlots: [
     { x: 52, y: 2 },

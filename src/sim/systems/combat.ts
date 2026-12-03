@@ -18,8 +18,8 @@ import {
 import { RAID } from '../../data/enemy.ts';
 import { createNode, goIdle, isMonster, unitTile, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
 import { tileIndex, type Point } from '../grid.ts';
-import { pathToward } from '../navigation.ts';
-import { findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
+import { gateBreaker, pathToward } from '../navigation.ts';
+import { countsAsBase, findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { refundResearch } from '../research.ts';
 import { healInPlace, stepMedic } from './heal.ts';
@@ -46,10 +46,28 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 /** 공격 한 번: 피해를 주고 화면 효과를 남긴다 */
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   hit(world, from, target, spec, isBuilding);
+  noteEnemyHit(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
   const flame = spec.splash !== undefined;
   world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(flame ? { kind: 'flame' as const } : {}) });
   if (flame && isUnit(from)) splash(world, from, to, target, spec);
+}
+
+/** 내 쪽이 적 유닛·건물을 때렸으면 적 머리가 알게 적어 둔다 (enemyArmy.defend 가 반응) */
+function noteEnemyHit(world: World, from: Point, target: Unit | Building | Creature): void {
+  if (!world.enemy || !('owner' in target) || target.owner !== 'enemy') return;
+  const attacker = from as Partial<Unit | Building>;
+  if (attacker.owner !== 'player' || attacker.id === undefined) return;
+  const at = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
+  world.enemy.lastHit = { x: at.x, y: at.y, attackerId: attacker.id, second: world.tick * TICK_SECONDS };
+}
+
+/** 길을 막은 자기 관문벽을 친다 (적이 고원 밖으로 나갈 때, 12/03). 공격이 없는 유닛(치료병)은 무너질 때까지 기다린다 */
+export function breakGate(world: World, unit: Unit, gate: Building): void {
+  const spec = attackOf(unit.kind);
+  if (!spec || unit.cooldown > 0) return;
+  strike(world, unit, gate, spec, true);
+  unit.cooldown = spec.cooldown;
 }
 
 /** 한 대: 공격 유형·업그레이드를 셈해 체력을 깎는다 */
@@ -173,7 +191,7 @@ function engage(world: World, unit: Unit, target: Mobile): boolean {
   const goal = { x: Math.round(target.x), y: Math.round(target.y) };
   const end = unit.path.at(-1);
   if (end && Math.hypot(end.x - goal.x, end.y - goal.y) <= 1.5) return true; // 길이 아직 쓸 만함
-  const path = pathToward(world, unitTile(unit), goal);
+  const path = pathToward(world, unitTile(unit), goal, gateBreaker(unit));
   if (path === null) {
     // 벽 너머 등 갈 수 없는 상대: 잠시 잊는다 (안 그러면 다음 틱에 또 알아채서 길찾기를 되풀이)
     unit.unreachableId = target.id;
@@ -211,7 +229,7 @@ function engageBuilding(world: World, unit: Unit, b: Building): boolean {
     return true;
   }
   if (unit.path.length > 0) return true;
-  const path = pathToward(world, unitTile(unit), { x: b.x, y: b.y });
+  const path = pathToward(world, unitTile(unit), { x: b.x, y: b.y }, gateBreaker(unit));
   if (path === null || path.length === 0) return false;
   unit.path = path;
   return true;
@@ -288,7 +306,7 @@ export function stepAttackMove(world: World, unit: Unit, target: Point): void {
     goIdle(unit);
     return;
   }
-  const path = pathToward(world, here, target);
+  const path = pathToward(world, here, target, gateBreaker(unit));
   if (path === null || path.length === 0) goIdle(unit);
   else unit.path = path;
 }
@@ -412,7 +430,7 @@ export function removeDead(world: World): void {
     } else world.stats.enemyBuildingsDestroyed += 1;
   }
   if (lostBuilding) recomputeFoodCap(world);
-  if (world.objective === 'annihilate' && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'enemy')) {
+  if (world.objective === 'annihilate' && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'enemy' && countsAsBase(b))) {
     world.outcome = 'victory';
   }
   for (let i = world.creatures.length - 1; i >= 0; i--) {

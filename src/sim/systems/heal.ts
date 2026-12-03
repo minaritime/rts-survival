@@ -1,6 +1,6 @@
 import { HEAL, isBiological } from '../../data/units.ts';
 import { unitTile, type Unit } from '../entities.ts';
-import { pathToward } from '../navigation.ts';
+import { gateBreaker, pathToward } from '../navigation.ts';
 import { findUnit, type World } from '../world.ts';
 
 /**
@@ -66,7 +66,7 @@ export function stepMedic(world: World, medic: Unit, dt: number): boolean {
   const goal = { x: Math.round(patient.x), y: Math.round(patient.y) };
   const end = medic.path.at(-1);
   if (end && Math.hypot(end.x - goal.x, end.y - goal.y) <= 1.5) return true;
-  const path = pathToward(world, unitTile(medic), goal);
+  const path = pathToward(world, unitTile(medic), goal, gateBreaker(medic));
   if (path === null) {
     medic.engageId = null;
     return false;

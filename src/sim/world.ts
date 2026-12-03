@@ -110,6 +110,16 @@ export interface EnemyState {
   attacksLaunched: number;
   /** 이 시각부터 확장을 시도한다 */
   nextExpandAt: number;
+  /** 마지막으로 내 쪽에게 맞은 일 (맞으면 늘 반응한다, 2026-12-03 사용자 요청). 맞은 것의 자리 */
+  lastHit: EnemyHit | null;
+}
+
+/** 적이 맞은 일: 맞은 자리, 때린 내 유닛·건물 id, 맞은 시각(초) */
+export interface EnemyHit {
+  readonly x: number;
+  readonly y: number;
+  readonly attackerId: number;
+  readonly second: number;
 }
 
 /** 판의 목표: 생존형(시간 버티기) / 섬멸형(적 건물 전부 부수기) */
@@ -279,6 +289,7 @@ function createEnemyState(plan: EnemyPlan): EnemyState {
     nextAttackAt: Infinity,
     attacksLaunched: 0,
     nextExpandAt: Infinity,
+    lastHit: null,
   };
 }
 
@@ -298,6 +309,26 @@ export function entranceDirections(world: World): Direction[] {
 /** 유닛이 이 칸을 밟을 수 있는지 (지형 + 자원·건물) */
 export function isWalkable(world: World, x: number, y: number): boolean {
   return isPassable(world.map.grid, x, y) && !world.occupied.has(tileIndex(world.map.grid, x, y));
+}
+
+/**
+ * breaker 편이 부수고 지나갈 수 있는 자기 관문벽 (2026-12-03 사용자 요청: 적 고원 입구는 벽으로 막혀 있고, 적은 나갈 때 부수고 나온다).
+ * 적의 간이벽만 해당 (내 벽은 내 유닛도 막는다). breaker 는 navigation.gateBreaker 로 정한다 (적 병사만)
+ */
+export function ownGateAt(world: World, x: number, y: number, breaker: Owner | null): Building | undefined {
+  if (breaker !== 'enemy') return undefined;
+  const b = buildingAt(world, x, y);
+  return b && b.owner === breaker && b.kind === 'barricade' && b.hp > 0 ? b : undefined;
+}
+
+/** 길 찾기용: 밟을 수 있거나, breaker 편이 부수고 지나갈 자기 관문벽 */
+export function isWalkableFor(world: World, x: number, y: number, breaker: Owner | null): boolean {
+  return isWalkable(world, x, y) || ownGateAt(world, x, y, breaker) !== undefined;
+}
+
+/** 섬멸 승리·남은 적 건물 수에 세는 건물 (관문벽은 빼고 셈: 길목 벽까지 다 부숴야 이기면 번거로움) */
+export function countsAsBase(b: Building): boolean {
+  return b.kind !== 'barricade';
 }
 
 export function findUnit(world: World, id: number): Unit | undefined {

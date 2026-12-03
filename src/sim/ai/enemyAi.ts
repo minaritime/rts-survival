@@ -3,12 +3,13 @@ import { ENEMY, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '.
 import { UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
 import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
-import { createBuilding, createTrainedUnit, type Building, type ResourceNode, type Unit } from '../entities.ts';
+import { createBuilding, createTrainedUnit, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
+import { pathToward } from '../navigation.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
 import { between } from '../random.ts';
 import { addBuilding, isWalkable, supplyCap, supplyUsed, type EnemyState, type World } from '../world.ts';
-import { controlArmy, planFirstAttack, trainSoldiers } from './enemyArmy.ts';
+import { controlArmy, openWayTo, planFirstAttack, trainSoldiers } from './enemyArmy.ts';
 import { allUnitIds, enemyBuildings, enemyUnits } from './enemyQuery.ts';
 import { planResearch } from './enemyResearch.ts';
 
@@ -117,10 +118,12 @@ function isForaging(world: World, u: Unit): boolean {
 }
 
 /** 열매가 있는 덤불 중 가장 가까운 것 */
+/** 일꾼이 걸어 닿는 가장 가까운 열매 덤불 (관문벽이 서 있으면 고원 안 덤불만, 12/03) */
 function nearestBush(world: World, u: Unit): ResourceNode | undefined {
   return world.nodes
     .filter((n) => n.kind === 'berry' && n.amount > 0)
-    .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+    .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))
+    .find((n) => pathToward(world, unitTile(u), n) !== null);
 }
 
 /** 적 사령부 곁 미네랄 중 이 일꾼에게 가장 가까운 것 */
@@ -273,6 +276,8 @@ function attempt(world: World, enemy: EnemyState, kind: BuildingKind, at: Point)
   if (!canPlace(world, kind, at, allUnitIds(world))) return 0;
   const builder = pickBuilder(world, at);
   if (!builder) return 0;
+  // 관문벽 밖 자리: 일꾼은 벽을 못 부수니 병사가 먼저 나가 길을 연다 (12/03). 병사가 없으면 못 지음
+  if (pathToward(world, unitTile(builder), at) === null) return openWayTo(world, enemy, at) ? cost : 0;
   if (enemy.stock.mineral < cost) return cost;
   clearFootprint(world, kind, at, builder.id);
   return tryBuild(world, enemy, kind, at, builder) ? BUILT : 0;

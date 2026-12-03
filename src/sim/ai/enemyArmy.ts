@@ -1,12 +1,14 @@
 import { ENEMY, ENEMY_ATTACK, ENEMY_SURPLUS, POWER } from '../../data/enemy.ts';
 import { isSoldier, UNITS, type TrainableKind } from '../../data/units.ts';
-import { commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
-import type { Unit } from '../entities.ts';
+import { commandAttack, commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
+import { goIdle, unitTile, type Unit } from '../entities.ts';
+import { pathToward } from '../navigation.ts';
 import type { Point } from '../grid.ts';
 import { between, nextRandom } from '../random.ts';
 import { costOf } from '../cost.ts';
 import { distanceToBuilding } from '../systems/combat.ts';
-import type { EnemyState, World } from '../world.ts';
+import { attackOf } from '../../data/combat.ts';
+import { countsAsBase, findUnit, isWalkable, type EnemyState, type World } from '../world.ts';
 import { enemyBuildings } from './enemyQuery.ts';
 
 /**
@@ -16,11 +18,17 @@ import { enemyBuildings } from './enemyQuery.ts';
  * - 어디로: 공격대가 본(sightRadius 안) 내 것을 친다. 못 봤으면 지도에서 아는 곳(내 시작 자리, 확장 자리, 배급처)을 차례로 찾아간다
  * - 생산: 다음 공격 규모 + 수비 병력까지. 병사 일부는 돌격병. 미네랄이 남으면 수비 병력, 그다음 공격 규모를 키운다
  * - 수비 병력(guardSize): 공격에 안 보내고 집에 남긴다
- * - 수비: 적 건물 곁에 온 내 유닛은 적이 볼 수 있으니 막으러 나온다
+ * - 수비: 적 건물 곁에 온 내 유닛은 적이 볼 수 있으니 막으러 나온다. 맞으면 늘 반응한다(12/03), 병력이 없으면 일꾼이 맞선다
  */
 
 /** 내 유닛이 적 건물에 이만큼 가까우면 수비하러 나온다 */
 const DEFEND_RADIUS = 12;
+/** 맞은 일을 이 초 동안 기억하고 그 자리로 간다 */
+const HIT_MEMORY = 5;
+/** 병력이 없을 때 일꾼 수비: 때린 유닛 radius 칸 안 일꾼이 맞서고, 때린 것이 사령부에서 leash 칸 넘게 멀어지면 돌아간다 */
+const WORKER_DEFENSE = { radius: 8, leash: 10 } as const;
+/** 길 열러 가는 병력의 목적지가 지을 자리에서 이만큼 안이면 이미 가는 중으로 본다 (도착 칸을 나눠 줘서 조금 어긋남) */
+const OPEN_WAY_SLACK = 4;
 /** 집결지에서 이보다 멀리 쉬고 있는 병력은 집결지로 부른다 */
 const RALLY_SLACK = 4;
 
@@ -116,12 +124,15 @@ function wantsMedic(world: World, enemy: EnemyState): boolean {
 }
 
 export function controlArmy(world: World, enemy: EnemyState, now: number): void {
+  const army = homeArmy(world, enemy);
+  // 맞거나 집에 들어오면 늘 반응한다 (공격대가 나가 있어도 집 병력이, 병력이 없으면 일꾼이. 12/03 사용자 요청)
+  const defending = defend(world, enemy, army, now);
+  workersFightBack(world, enemy, army, now);
   if (enemy.attackers.length > 0) {
     stepAttack(world, enemy, now);
     return;
   }
-  const army = homeArmy(world, enemy);
-  if (defend(world, army)) return;
+  if (defending) return;
   if (readyToAttack(enemy, now, army)) {
     launch(world, enemy, army);
     return;
@@ -141,6 +152,21 @@ function launch(world: World, enemy: EnemyState, army: readonly Unit[]): void {
   enemy.scoutIndex = 0;
   enemy.waveSize = Math.min(ENEMY_ATTACK.maxArmy, Math.max(enemy.waveSize, armyPower(squad)) + between(world, ENEMY_ATTACK.waveGrowth));
   commandAttackMove(world, enemy.attackers, scoutPoints(world)[0]!);
+}
+
+/**
+ * 일꾼이 닿지 못하는(관문벽 밖) 자리로 쉬는 집 병력을 보내 길을 연다 (가는 길의 벽을 부숨, 12/03).
+ * 보낼 병력이 있거나 이미 가는 중이면 true
+ */
+export function openWayTo(world: World, enemy: EnemyState, at: Point): boolean {
+  const home = homeArmy(world, enemy).filter((u) => attackOf(u.kind) !== undefined);
+  // 병사도 못 가는 자리(벽 말고 다른 것에 막힘)면 열 길이 없다 → 대본이 그 줄을 건너뛰게 false
+  if (home.length === 0 || pathToward(world, unitTile(home[0]!), at, 'enemy') === null) return false;
+  const going = home.some((u) => u.order.type === 'attackMove' && Math.hypot(u.order.target.x - at.x, u.order.target.y - at.y) <= OPEN_WAY_SLACK);
+  if (going) return true;
+  const idle = home.filter((u) => u.order.type === 'idle' && u.engageId === null);
+  if (idle.length > 0) commandAttackMove(world, idle.map((u) => u.id), at);
+  return true;
 }
 
 /** 집결지에 가까운 병사부터 수비 병력(guardSize 힘)만큼 남기고 나머지 */
@@ -206,12 +232,85 @@ function scoutPoints(world: World): Point[] {
   return [start, ...others];
 }
 
-/** 내 유닛이 적 건물 곁에 오면 쉬는 병력이 그쪽으로. 보냈으면 true */
-function defend(world: World, army: readonly Unit[]): boolean {
-  const mine = world.units.filter((u) => u.owner === 'player' && u.hp > 0);
-  const intruder = mine.find((u) => enemyBuildings(world).some((b) => distanceToBuilding(b, u.x, u.y) <= DEFEND_RADIUS));
-  if (!intruder) return false;
+/**
+ * 수비. 보냈으면(지킬 곳이 있으면) true
+ * - 맞았으면(HIT_MEMORY 초 안) 맞은 자리로. 관문벽이 맞았으면 벽 안쪽에서 쏘게 된다 (때린 쪽으로 가면 벽을 스스로 부숨)
+ * - 아니면 집(관문벽을 안 부수고 갈 수 있는 곳) 안, 적 건물 곁에 들어온 내 유닛 쪽으로
+ */
+function defend(world: World, enemy: EnemyState, army: readonly Unit[], now: number): boolean {
+  const target = hitAtHome(world, enemy, now) ?? intruderAtHome(world);
+  if (!target) return false;
   const idle = army.filter((u) => u.order.type !== 'attackMove' && u.engageId === null);
-  if (idle.length > 0) commandAttackMove(world, idle.map((u) => u.id), { x: Math.round(intruder.x), y: Math.round(intruder.y) });
+  if (idle.length > 0) commandAttackMove(world, idle.map((u) => u.id), target);
   return true;
+}
+
+/** 집(적 건물 곁)에서 맞은 자리. 공격대가 밖에서 맞은 것에는 집 병력이 가지 않는다 */
+function hitAtHome(world: World, enemy: EnemyState, now: number): Point | undefined {
+  const at = recentHit(enemy, now);
+  return at && enemyBuildings(world).some((b) => distanceToBuilding(b, at.x, at.y) <= DEFEND_RADIUS) ? at : undefined;
+}
+
+function recentHit(enemy: EnemyState, now: number): Point | undefined {
+  const hit = enemy.lastHit;
+  if (!hit || now - hit.second > HIT_MEMORY) return undefined;
+  return { x: Math.round(hit.x), y: Math.round(hit.y) };
+}
+
+/** 집 안(관문벽을 안 부수고 닿는 곳)에서 적 건물 곁에 온 내 유닛. 관문벽 밖에 서 있는 것만으로는 나오지 않는다 */
+function intruderAtHome(world: World): Point | undefined {
+  const buildings = enemyBuildings(world).filter(countsAsBase);
+  const near = world.units.filter(
+    (u) => u.owner === 'player' && u.hp > 0 && buildings.some((b) => distanceToBuilding(b, u.x, u.y) <= DEFEND_RADIUS),
+  );
+  if (near.length === 0) return undefined;
+  const home = homeTiles(world);
+  const grid = world.map.grid;
+  const inside = near.find((u) => home.has(Math.round(u.y) * grid.width + Math.round(u.x)));
+  return inside ? { x: Math.round(inside.x), y: Math.round(inside.y) } : undefined;
+}
+
+/** 적 사령부에서 관문벽을 안 부수고 걸어 닿는 칸 (칸 번호 y*width+x) */
+function homeTiles(world: World): Set<number> {
+  const grid = world.map.grid;
+  const seen = new Set<number>();
+  const queue: Point[] = [];
+  for (const cc of enemyBuildings(world).filter((b) => b.kind === 'commandCenter')) {
+    for (let y = cc.y - 1; y <= cc.y + cc.height; y++) {
+      for (let x = cc.x - 1; x <= cc.x + cc.width; x++) queue.push({ x, y });
+    }
+  }
+  while (queue.length > 0) {
+    const { x, y } = queue.pop()!;
+    const key = y * grid.width + x;
+    if (seen.has(key) || !isWalkable(world, x, y)) continue;
+    seen.add(key);
+    queue.push({ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 });
+  }
+  return seen;
+}
+
+/**
+ * 집 병력이 없을 때 맞으면 곁 일꾼들이 때린 유닛에 맞선다. 때린 것이 사령부에서 멀어지면 일하러 돌아간다
+ */
+function workersFightBack(world: World, enemy: EnemyState, army: readonly Unit[], now: number): void {
+  const centers = enemyBuildings(world).filter((b) => b.kind === 'commandCenter');
+  const nearBase = (p: Point): boolean => centers.some((b) => distanceToBuilding(b, p.x, p.y) <= WORKER_DEFENSE.leash);
+  for (const w of world.units) {
+    if (w.owner !== 'enemy' || w.kind !== 'worker' || w.order.type !== 'attack') continue;
+    const target = findUnit(world, w.order.targetId);
+    if (!target || target.hp <= 0 || !nearBase(target)) goIdle(w);
+  }
+  if (army.length > 0 || !recentHit(enemy, now)) return;
+  const attacker = findUnit(world, enemy.lastHit!.attackerId);
+  if (!attacker || attacker.hp <= 0 || attacker.owner !== 'player' || !nearBase(attacker)) return;
+  const helpers = world.units.filter(
+    (u) =>
+      u.owner === 'enemy' &&
+      u.kind === 'worker' &&
+      u.hp > 0 &&
+      u.order.type !== 'attack' &&
+      Math.hypot(u.x - attacker.x, u.y - attacker.y) <= WORKER_DEFENSE.radius,
+  );
+  if (helpers.length > 0) commandAttack(world, helpers.map((u) => u.id), attacker.id);
 }
