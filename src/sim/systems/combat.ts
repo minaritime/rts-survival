@@ -49,7 +49,8 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
   noteEnemyHit(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
   const flame = spec.splash !== undefined;
-  world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(flame ? { kind: 'flame' as const } : {}) });
+  const kind = flame ? 'flame' : spec.projectile;
+  world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(kind ? { kind } : {}) });
   if (flame && isUnit(from)) splash(world, from, to, target, spec);
 }
 

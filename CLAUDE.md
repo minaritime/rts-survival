@@ -275,7 +275,8 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - **농장** (2x2, 100, 30초, 체력 200, 사령부 필요, 버튼 F): 다 지은 뒤 30초마다 식량 6 (`FARM`, `support.stepFarms`, `Building.growSeconds`). **저장고** (2x2, 75, 20초, 250, 버튼 G): 식량 한도 +100씩 합(`foodCapBonus`, `support.recomputeFoodCap` 이 한도를 다시 셈, 전에는 combat.ts 에 있었음)
 - **스테이지가 여는 건물** `STAGE_UNLOCKS`(농장·저장고) → `world.lockedBuildings`. 튜토리얼·1맵은 잠김(버튼 안 보이고 `commandBuild` 가 막음), 2·3맵은 열림. 적 AI 는 상관없음
 - 그림 `models.farm`(수경 재배 판 + 분홍 꼬투리)·`models.storage`(곡물 통 둘 + 노란 띠), 적판도 있음
-- 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 3장)
+- **침 뱉기** `spitter` (기획.md 5-2: 가치 2, 체력 50, 공격 8, 사거리 5, 속도 보통 2.6, 경장. **공격 간격 1.5초·공격 규모 비율 25%는 임시**): `WavePlan.spitterFromWave` (2맵 5번째부터, 1맵 null). 벽 너머 공격 = `CreatureSpec.overWalls`: 사거리 안에 벽(간이벽) 말고 다른 내 것이 있으면 그것을 먼저 쏨(`creatures.stepMonster` 끝에서 덮어씀). 화면은 `Shot.kind 'spit'`(연두 방울이 휘어 날아감, `AttackSpec.projectile`). 그림 `models.spitter`(키 큰 다리 넷 + 연두 산성 주머니)
+- 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `tests/spitter.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 4장)
 
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**

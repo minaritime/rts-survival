@@ -120,6 +120,8 @@ JOBS = {
                                      frames=1 + WALK_FRAMES, scale=NORMAL),
     'charger': lambda out, n: directional(out, n, models.charger, pose=models.pose_crawl,
                                        frames=1 + WALK_FRAMES, scale=1.15),
+    'spitter': lambda out, n: directional(out, n, models.spitter, pose=models.pose_crawl,
+                                          frames=1 + WALK_FRAMES, scale=NORMAL),
     'meat': lambda out, n: static(out, n, models.meat, scale=SMALL),
     'commander': lambda out, n: directional(out, n, models.commander, pose=models.pose_walk,
                                          frames=1 + WALK_FRAMES, scale=NORMAL),

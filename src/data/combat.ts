@@ -28,6 +28,8 @@ export interface AttackSpec {
   readonly type?: DamageType;
   /** 범위 공격: 맞은 곳 이 칸 안의 다른 적(움직이는 것)도 같은 피해 (화염병) */
   readonly splash?: number;
+  /** 화면에 그리는 날아가는 것 (침 뱉기: 산성 침). 없으면 총알·근접 */
+  readonly projectile?: 'spit';
 }
 
 /** 유닛 장갑 (기획.md 5-1 표. 지휘관은 표에 없어 경장) */
@@ -44,6 +46,7 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
 export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
   swarm: 'light',
   charger: 'heavy',
+  spitter: 'light',
   grazer: 'light',
 };
 

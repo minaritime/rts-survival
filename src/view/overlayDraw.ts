@@ -60,7 +60,24 @@ function drawHeal(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
   g.fillRect(tx - 2, ty - 6, 4, 12);
 }
 
-/** 총알 선(노랑) / 근접 타격(빨간 불꽃) / 화염 / 치료. 0.2초 동안 흐려지며 사라짐 */
+/** 침 뱉기: 위로 휘어 날아가는 산성 방울 셋 + 맞은 곳 튀김 (연두색, 괴물의 빨강과 다르게) */
+function drawSpit(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
+  const fx = tileToPx(s.fromX);
+  const fy = tileToPx(s.fromY) - 14;
+  const tx = tileToPx(s.toX);
+  const ty = tileToPx(s.toY) - 16;
+  const lift = Math.hypot(tx - fx, ty - fy) * 0.3;
+  g.fillStyle(0xbaff29, 0.85 * fade);
+  for (const t of [0.35, 0.6, 0.85]) {
+    const x = fx + (tx - fx) * t;
+    const y = fy + (ty - fy) * t - Math.sin(t * Math.PI) * lift;
+    g.fillCircle(x, y, 2 + t * 2);
+  }
+  g.fillStyle(0x7cb305, 0.7 * fade);
+  g.fillCircle(tx, ty, 6 * fade + 3);
+}
+
+/** 총알 선(노랑) / 근접 타격(빨간 불꽃) / 화염 / 치료 / 침. 0.2초 동안 흐려지며 사라짐 */
 function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
   for (const s of world.shots) {
     const fade = 1 - (world.tick - s.tick) / 4;
@@ -72,6 +89,10 @@ function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
     }
     if (s.kind === 'heal') {
       drawHeal(g, s, fade);
+      continue;
+    }
+    if (s.kind === 'spit') {
+      drawSpit(g, s, fade);
       continue;
     }
     if (s.melee) {

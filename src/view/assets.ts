@@ -17,6 +17,7 @@ export const SHEETS = {
   grazer: { frames: 1 },
   swarm: { frames: 5 },
   charger: { frames: 5 },
+  spitter: { frames: 5 },
 } as const;
 
 /** 명령 버튼 아이콘 (art/tools/make-icons.mjs). 게임 안 이름(BuildingKind·UnitKind) → 그림 파일 이름 */
@@ -40,6 +41,7 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   commander: 'commander',
   swarm: 'swarm',
   charger: 'charger',
+  spitter: 'spitter',
   grazer: 'grazer',
   mineral: 'mineral_0',
   berry: 'berry_full',

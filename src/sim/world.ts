@@ -158,7 +158,7 @@ export interface Shot {
   /** 근접 공격(괴물·일꾼)이면 true */
   readonly melee: boolean;
   /** 화염(화염병) / 치료(치료병). 없으면 총알·근접 */
-  readonly kind?: 'flame' | 'heal';
+  readonly kind?: 'flame' | 'heal' | 'spit';
 }
 
 /** 약탈 (화면에 잠깐 "-N" 을 띄움) */

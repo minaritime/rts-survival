@@ -51,6 +51,6 @@ describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
     expect(times.at(-1)!).toBeLessThan(STAGE2_WAVES.surviveSeconds);
     // 가치 8 x 1.18^(n-1): 11번째(16:00 무렵)는 약 42 (기획.md 8-1 "마지막 무렵 가치")
     const c11 = waveComposition(11, STAGE2_WAVES);
-    expect(c11.swarm + c11.charger * 3).toBeGreaterThanOrEqual(41);
+    expect(c11.swarm + c11.charger * 3 + c11.spitter * 2).toBeGreaterThanOrEqual(41);
   });
 });

@@ -29,8 +29,12 @@ export function waveComposition(n: number, plan: WavePlan = STAGE1_WAVES): Reado
   const value = waveValue(n, plan);
   const charger =
     n >= plan.chargerFromWave ? Math.max(1, Math.round((value * WAVES.chargerShare) / CREATURES.charger.value)) : 0;
-  const swarm = Math.max(1, Math.round(value - charger * CREATURES.charger.value));
-  return { swarm, charger };
+  const spitter =
+    plan.spitterFromWave !== null && n >= plan.spitterFromWave
+      ? Math.max(1, Math.round((value * WAVES.spitterShare) / CREATURES.spitter.value))
+      : 0;
+  const swarm = Math.max(1, Math.round(value - charger * CREATURES.charger.value - spitter * CREATURES.spitter.value));
+  return { swarm, charger, spitter };
 }
 
 /** 괴물을 그 방향 입구 칸들에 나눠 세운다 (겹치지 않게 조금씩 흩뜨림) */
@@ -38,7 +42,11 @@ export function spawnWave(world: World, n: number, direction: Direction): void {
   const gates = world.map.features.entrances[direction];
   if (gates.length === 0) return;
   const comp = waveComposition(n, world.waves.plan);
-  const kinds: MonsterKind[] = [...Array<MonsterKind>(comp.charger).fill('charger'), ...Array<MonsterKind>(comp.swarm).fill('swarm')];
+  const kinds: MonsterKind[] = [
+    ...Array<MonsterKind>(comp.charger).fill('charger'),
+    ...Array<MonsterKind>(comp.spitter).fill('spitter'),
+    ...Array<MonsterKind>(comp.swarm).fill('swarm'),
+  ];
   kinds.forEach((kind, i) => {
     const gate = gates[i % gates.length]!;
     const c = createCreature(world.nextId++, kind, gate);

@@ -78,6 +78,36 @@ await page.evaluate(async () => {
 await page.waitForTimeout(400);
 await shot('3-first-wave.png');
 
+// 5번째 공격(10:00)부터 침 뱉기: 본진 북쪽 틈에 간이벽과 소총병을 두고 다가올 때까지
+const spit = await page.evaluate(async () => {
+  const s = window.__rtsGame.scene.getScene('game');
+  const { createBuilding, createTrainedUnit } = await import('/src/sim/entities.ts');
+  const { addBuilding, stepWorld } = await import('/src/sim/world.ts');
+  const w = s.world;
+  for (const x of [13, 14, 15]) {
+    const b = createBuilding(w.nextId++, 'barricade', { x, y: 25 });
+    b.complete = true;
+    b.progress = 1;
+    b.hp = b.maxHp;
+    addBuilding(w, b);
+  }
+  for (const x of [13, 15]) w.units.push(createTrainedUnit(w.nextId++, 'rifleman', { x, y: 28 }));
+  const limit = 20 * 720;
+  let shots = 0;
+  while (w.tick < limit) {
+    w.satiety = 100;
+    stepWorld(w);
+    shots = w.shots.filter((x) => x.kind === 'spit').length;
+    if (w.tick > 20 * 600 && shots > 0) break;
+  }
+  const m = w.creatures.find((x) => x.kind === 'spitter');
+  if (m) s.cameras.main.centerOn(m.x * 48, m.y * 48);
+  return { spitters: w.creatures.filter((x) => x.kind === 'spitter').length, shots, at: Math.round(w.tick / 20) };
+});
+await page.waitForTimeout(100);
+await shot('4-spitter.png');
+if (spit.spitters === 0) errors.push('10:00 공격에 침 뱉기가 없음');
+
 await browser.close();
 if (errors.length > 0) {
   process.stderr.write(errors.join('\n') + '\n');

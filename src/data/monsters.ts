@@ -1,7 +1,7 @@
 import type { AttackSpec } from './combat.ts';
 
-/** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만 */
-export type MonsterKind = 'swarm' | 'charger';
+/** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터 */
+export type MonsterKind = 'swarm' | 'charger' | 'spitter';
 /** 맵에 사는 것: 괴물 + 사냥감 */
 export type CreatureKind = MonsterKind | 'grazer';
 
@@ -15,6 +15,8 @@ export interface CreatureSpec {
   readonly attack: AttackSpec | null;
   /** 이 거리 안의 내 유닛·건물을 먼저 친다 */
   readonly aggroRange: number;
+  /** 벽 너머 공격 (침 뱉기): 사거리 안에 벽 말고 다른 내 것이 있으면 그것을 먼저 친다 */
+  readonly overWalls?: boolean;
   readonly role: string;
 }
 
@@ -36,6 +38,17 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     attack: { damage: 20, range: 1, cooldown: 1.5, buildingFactor: 2 },
     aggroRange: 4,
     role: '튼튼한 괴물입니다. 건물에 두 배 피해를 주어 벽을 부숩니다',
+  },
+  /** 기획.md 5-2. 공격 간격은 표에 없어 임시 (12/07) */
+  spitter: {
+    name: '침 뱉기',
+    maxHp: 50,
+    speed: 2.6,
+    value: 2,
+    attack: { damage: 8, range: 5, cooldown: 1.5, projectile: 'spit' },
+    aggroRange: 6,
+    overWalls: true,
+    role: '멀리서 산성 침을 뱉습니다. 벽 너머의 유닛·건물을 노립니다',
   },
   grazer: {
     name: '사냥감',
@@ -71,6 +84,8 @@ export const WAVES = {
   chargerFromWave: 3,
   /** 돌진형이 차지하는 가치 비율 */
   chargerShare: 0.3,
+  /** 침 뱉기가 차지하는 가치 비율 (기획서에 없어 임시, 12/07) */
+  spitterShare: 0.25,
   /** 끝나기 전 이 초 동안은 공격 간격이 절반 ("최후의 파도", 기획.md 8-1) */
   finalSeconds: 120,
   /** 시간이 다 되면 괴물이 물러가는 시간. 이만큼 지나거나 다 빠지면 승리 (기획.md 4장) */
@@ -88,6 +103,8 @@ export interface WavePlan {
   readonly growth: number;
   /** 이 번째 공격부터 돌진형 */
   readonly chargerFromWave: number;
+  /** 이 번째 공격부터 침 뱉기 (기획.md 8-1: 5번째부터). null 이면 안 나옴 */
+  readonly spitterFromWave: number | null;
   /** 이 시각(초)까지 버티면 승리 */
   readonly surviveSeconds: number;
 }
@@ -99,6 +116,8 @@ export const STAGE1_WAVES: WavePlan = {
   firstValue: WAVES.firstValue,
   growth: WAVES.growth,
   chargerFromWave: WAVES.chargerFromWave,
+  // 1맵은 튜토리얼 구간이라 떼거리·돌진형만 (지금까지와 같게)
+  spitterFromWave: null,
   surviveSeconds: STAGE1_SURVIVE_SECONDS,
 };
 
@@ -109,5 +128,6 @@ export const STAGE2_WAVES: WavePlan = {
   firstValue: 8,
   growth: 1.18,
   chargerFromWave: 3,
+  spitterFromWave: 5,
   surviveSeconds: 18 * 60,
 };

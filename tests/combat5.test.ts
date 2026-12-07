@@ -50,7 +50,7 @@ function quickBuild(world: World, kind: Parameters<typeof commandBuild>[2], at: 
 
 describe('공격 일정 (기획.md 8-1)', () => {
   test('가치 = 4 x 1.3^(n-1): 첫 공격 떼거리 4, 3번째부터 돌진형, 7번째(15:00) 가치 약 19', () => {
-    expect(waveComposition(1)).toEqual({ swarm: 4, charger: 0 });
+    expect(waveComposition(1)).toEqual({ swarm: 4, charger: 0, spitter: 0 });
     expect(waveComposition(2).charger).toBe(0);
     expect(waveComposition(3).charger).toBeGreaterThanOrEqual(1);
     expect(waveValue(7)).toBeCloseTo(19.3, 1);

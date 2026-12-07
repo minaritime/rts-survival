@@ -33,6 +33,7 @@ const SHEETS = [
   ['commander', 96, 5],
   ['swarm', 96, 5],
   ['charger', 96, 5],
+  ['spitter', 96, 5],
   ['grazer', 96, 1],
 ];
 

@@ -81,6 +81,8 @@ def mat(name):
         'monster_eye': dict(color=(0.5, 0.0, 0.0), emission=(1.0, 0.08, 0.02), emission_strength=6.0),
         'monster_glow': dict(color=(0.4, 0.02, 0.0), emission=(1.0, 0.07, 0.02), emission_strength=4.0),
         'bone': dict(color=(0.55, 0.5, 0.42), roughness=0.6),
+        # 침 뱉기: 등의 산성 주머니와 입 (연두색 빛, 화면의 침 방울과 같은 색)
+        'acid': dict(color=(0.15, 0.35, 0.0), roughness=0.15, emission=(0.35, 0.9, 0.05), emission_strength=1.0),
         'flesh': dict(color=(0.35, 0.05, 0.06), roughness=0.55),
         # 가스: 분출구 틈과 정제소 빛 띠 (미네랄의 파랑, 괴물의 빨강과 겹치지 않는 초록)
         'gas': dict(color=(0.05, 0.4, 0.15), roughness=0.2, emission=(0.35, 1.0, 0.45), emission_strength=3.5),
@@ -688,6 +690,31 @@ def charger(root):
     for i, x in enumerate((0.24, -0.26)):
         for side in (1, -1):
             hip = _monster_leg(root, f'leg{i}{side}', x, side, 0.14, 0.075, 'carapace', 0.3)
+            legs.append((hip, (i + (0 if side > 0 else 1)) % 2))
+    return {'legs': legs}
+
+
+def spitter(root):
+    """
+    침 뱉기: 높이 솟은 다리 넷 위의 몸 + 등에 불룩하게 빛나는 산성 주머니 + 앞으로 내민 긴 입 관.
+    떼거리(납작)·돌진형(묵직)과 실루엣이 다르게 키가 크다. 앞은 +X
+    """
+    body = part('uv', 'carapace', segments=10, ring_count=6, loc=(0.02, 0, 0.46), scale=(0.22, 0.16, 0.12), parent=root)
+    common.flat_shading(body)
+    sac = part('uv', 'acid', segments=12, ring_count=8, loc=(-0.14, 0, 0.6), scale=(0.2, 0.17, 0.17), parent=root)
+    common.flat_shading(sac)
+    # 주머니를 감싼 껍질 띠
+    for x in (-0.06, -0.2):
+        part('cyl', 'carapace_light', vertices=10, loc=(x, 0, 0.6), scale=(0.03, 0.175, 0.175), rot=(0, math.pi / 2, 0), parent=root)
+    # 목과 입 관 (위로 들린 채 앞으로)
+    part('cyl', 'carapace_light', vertices=8, loc=(0.27, 0, 0.56), scale=(0.055, 0.055, 0.14), rot=(0, math.pi / 2 - 0.6, 0), parent=root)
+    part('cyl', 'acid', vertices=8, loc=(0.37, 0, 0.63), scale=(0.045, 0.045, 0.015), rot=(0, math.pi / 2 - 0.6, 0), parent=root)
+    for side in (1, -1):
+        part('uv', 'monster_eye', segments=6, ring_count=4, loc=(0.2, 0.08 * side, 0.52), scale=(0.025, 0.025, 0.025), parent=root)
+    legs = []
+    for i, x in enumerate((0.12, -0.1)):
+        for side in (1, -1):
+            hip = _monster_leg(root, f'leg{i}{side}', x, side, 0.28, 0.022, 'carapace_light', 0.44)
             legs.append((hip, (i + (0 if side > 0 else 1)) % 2))
     return {'legs': legs}
 

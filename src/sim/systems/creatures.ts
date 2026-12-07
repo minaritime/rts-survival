@@ -41,8 +41,13 @@ function distanceTo(c: Creature, t: Target): number {
   return 'unit' in t ? Math.hypot(t.unit.x - c.x, t.unit.y - c.y) : distanceToBuilding(t.building, c.x, c.y);
 }
 
-/** within 안의 가장 가까운 내 유닛·건물 */
-function nearestPlayerThing(world: World, c: Creature, within: number): Target | null {
+/** 벽: 길을 막는 데 쓰는 건물 (침 뱉기는 이것 너머를 노린다) */
+function isWall(b: Building): boolean {
+  return b.kind === 'barricade';
+}
+
+/** within 안의 가장 가까운 내 유닛·건물. skipWalls 면 벽은 빼고 */
+function nearestPlayerThing(world: World, c: Creature, within: number, skipWalls = false): Target | null {
   let best: Target | null = null;
   let bestD = within;
   for (const unit of world.units) {
@@ -54,7 +59,7 @@ function nearestPlayerThing(world: World, c: Creature, within: number): Target |
   }
   for (const building of world.buildings) {
     const d = distanceToBuilding(building, c.x, c.y);
-    if (building.owner === 'player' && d <= bestD) {
+    if (building.owner === 'player' && d <= bestD && !(skipWalls && isWall(building))) {
       best = { building };
       bestD = d;
     }
@@ -164,6 +169,9 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
     // 벽을 부수는 중이면 계속, 아니면 가까운 것 → 본진 순
     const bashing = target && 'building' in target && withinRange(attack, distanceTo(c, target));
     if (!bashing) target = nearestPlayerThing(world, c, spec.aggroRange) ?? target ?? mainTarget(world, c);
+    // 침 뱉기: 사거리 안에 벽 말고 다른 것이 있으면 벽 대신 그것을 (벽 너머 공격)
+    const beyond = spec.overWalls ? nearestPlayerThing(world, c, attack.range, true) : null;
+    if (beyond) target = beyond;
     if (target && !withinRange(attack, distanceTo(c, target))) {
       let path = pathTo(world, tileOf(c), target);
       // 가까운 목표가 절벽 너머라 닿을 수 없으면 본진 목표로
