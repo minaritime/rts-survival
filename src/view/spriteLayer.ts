@@ -8,6 +8,7 @@ import { SHEETS, directionIndex, needsEnemyTint, textureFor, type ImageKey } fro
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
 import { playDeath } from './deathFx.ts';
+import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 
 /** 걷기 그림이 넘어가는 속도 (장/초) */
 const WALK_FPS = 8;
@@ -105,6 +106,8 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       } else if (img.texture.key !== key) {
         img.setTexture(key);
       }
+      // 적 건물은 한 번 본 곳이면 보인다 (스타처럼 기억)
+      if (b.owner === 'enemy') buildingImages.get(b.id)!.setVisible(isBuildingExplored(world, b));
     }
     for (const [id, img] of buildingImages) {
       if (alive.has(id)) continue;
@@ -161,6 +164,8 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       const fps = c.kind === 'swarm' ? WALK_FPS * 1.6 : WALK_FPS;
       const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * fps) % (cols - 1)) : 0;
       sprite.setPosition(x, y).setDepth(y).setFrame(faceOfCreature(c) * cols + step);
+      // 안개 속 괴물은 안 보인다 (vision.ts)
+      sprite.setVisible(isVisibleAt(world, c.x, c.y));
     }
     for (const [id, sprite] of creatureSprites) {
       if (alive.has(id)) continue;
@@ -199,6 +204,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       const moving = Math.hypot(unit.x - unit.prevX, unit.y - unit.prevY) > 1e-6;
       const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * WALK_FPS) % (cols - 1)) : 0;
       sprite.setPosition(x, y).setDepth(y).setFrame(faceOf(unit) * cols + step);
+      sprite.setVisible(unit.owner === 'player' || isVisibleAt(world, unit.x, unit.y));
     }
     // 세계에서 빠진 유닛의 그림·방향 기억을 지운다
     for (const id of fallen) if (!alive.has(id)) fallen.delete(id);

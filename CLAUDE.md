@@ -267,7 +267,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - 게임: `assets.ts` 의 `ENEMY_ART`·`textureFor(key, enemy)`·`iconKey(kind, enemy)`. 전용 그림이 없는 것(지휘관·배급처)만 `PALETTE.enemyTint` 곱하기(`needsEnemyTint`). 선택 정보 칸 `PickedItem.tinted`
 - **새 유닛·건물을 넣으면** `ENEMY_NAMES`(py)·`ENEMY_ART`(ts)·`make-icons.mjs ENEMY` 세 곳에 같이 넣을 것
 
-## 2스테이지 숲 (2026-12-07 사용자 요청, 진행 중)
+## 2스테이지 숲 (2026-12-07 사용자 요청)
 - 사용자 선택: **시야(안개)부터 새로 만들어 밤을 넣고**, 농장·저장고·침 뱉기 괴물도 이번에. 순서 = 지도·공격 → 농장·저장고 → 침 뱉기 → 시야 → 밤
 - 지도 `src/maps/map2.ts` (64x48, 머리 주석에 길목·입구·배급처 자리). 괴물 입구 **북·동·서 세 방향**(지도 글자 `W` 서쪽 입구 새로 넣음, `Direction` 에 'west'). 지형 `npm run art:terrain2` (`render_terrain.py` 넷째 인자 `forest`: `#` 칸 = 침엽수 숲, 가장자리에 빛나는 버섯)
 - 공격 일정은 스테이지마다 `WavePlan` (`data/monsters.ts` STAGE1_WAVES·STAGE2_WAVES, `waves.startWaves`). 2맵 = 18분, 5:00 첫 공격, 75초마다, 8 x 1.18^(n-1) (기획.md 8-1). 경고·최후의 파도·물러가기는 `WAVES` 공용
@@ -276,7 +276,11 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - **스테이지가 여는 건물** `STAGE_UNLOCKS`(농장·저장고) → `world.lockedBuildings`. 튜토리얼·1맵은 잠김(버튼 안 보이고 `commandBuild` 가 막음), 2·3맵은 열림. 적 AI 는 상관없음
 - 그림 `models.farm`(수경 재배 판 + 분홍 꼬투리)·`models.storage`(곡물 통 둘 + 노란 띠), 적판도 있음
 - **침 뱉기** `spitter` (기획.md 5-2: 가치 2, 체력 50, 공격 8, 사거리 5, 속도 보통 2.6, 경장. **공격 간격 1.5초·공격 규모 비율 25%는 임시**): `WavePlan.spitterFromWave` (2맵 5번째부터, 1맵 null). 벽 너머 공격 = `CreatureSpec.overWalls`: 사거리 안에 벽(간이벽) 말고 다른 내 것이 있으면 그것을 먼저 쏨(`creatures.stepMonster` 끝에서 덮어씀). 화면은 `Shot.kind 'spit'`(연두 방울이 휘어 날아감, `AttackSpec.projectile`). 그림 `models.spitter`(키 큰 다리 넷 + 연두 산성 주머니)
-- 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `tests/spitter.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 4장)
+- **시야·안개** (`sim/vision.ts`, 수치 `data/vision.ts`): 스타식 세 단계(안 가 본 곳 검정 / 가 봤지만 안 보이는 곳 어둡게 / 시야 안 맑게). 내 유닛·건물 둘레를 둥글게, 0.25초마다 다시 셈(`world.vision`). **시야 값은 모닥불 5칸만 기획서 값, 나머지는 임시**(지휘관 9, 일꾼 7, 소총병 8, 사령부 10, 포탑 9 …, 짓는 중 3). 규칙(전투·채집·적 머리·괴물)은 시야와 상관없음, **화면에 보이는 것과 누를 수 있는 것만** 바뀜: 괴물·적 유닛은 보일 때만, 적 건물은 한 번 본 곳이면(`isBuildingExplored`). 고른 적·괴물이 안개로 들어가면 선택에서 빠짐. 미니맵 점도 같음
+- **안개는 튜토리얼 말고 모든 판** (`ModeSpec.fog`, 기획서가 시야를 전 스테이지 개념으로 둠). 3협곡도 적 기지를 정찰해야 보임. 주소에 `?nofog` 면 끔(점검 스크립트용, 3협곡 스크립트 기본 주소에 붙여 둠)
+- 화면 `view/fogLayer.ts`: 칸 = 1픽셀 그림을 지도 크기로 늘려 부드러운 끝. depth `DEPTH.fog`(그림 위, 체력 막대 아래). 미니맵 카메라에도 그대로 보임
+- **밤** (`sim/night.ts`, 수치 `data/environment.ts` NIGHT, 기획.md 9장): 판 시작 낮, 5분 낮 / 3분 밤 되풀이(밤 5:00~8:00, 13:00~16:00). 밤에는 내 시야 절반(**모닥불은 불빛이라 그대로**), 괴물 공격 x1.25(`combat.nightFury`), 화면도 조금 어둡게. 위 가운데 줄에 해/달 + 바뀌기까지 시간, 밤 30초 전 해가 깜박임. `stepNight` 는 틱 맨 앞. **2맵만 켬** (기획서상 3·4·8맵도 밤 → 3협곡은 아직 안 켬, 사용자에게 물을 것)
+- 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `tests/spitter.test.ts`, `tests/vision.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 5장)
 
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**

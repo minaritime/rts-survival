@@ -27,6 +27,8 @@ import { stepResearch } from './research.ts';
 import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepSelfBuild } from './systems/construction.ts';
 import { stepFarms, stepFeeders, stepHealing } from './systems/support.ts';
+import { stepNight, type NightState } from './night.ts';
+import { stepVision, type Vision } from './vision.ts';
 import { stepHunger } from './systems/hunger.ts';
 import { stepUnits } from './systems/units.ts';
 import { setupEnemy, stepEnemyAi } from './ai/enemyAi.ts';
@@ -194,6 +196,10 @@ export interface World {
   tutorialRules: boolean;
   /** 이 판에서 아직 못 짓는 건물 (data/buildings STAGE_UNLOCKS 중 스테이지가 안 연 것). 화면 쪽이 정한다 */
   lockedBuildings: ReadonlySet<BuildingKind>;
+  /** 내 시야·안개 (vision.ts). 꺼져 있으면 null = 다 보임 (튜토리얼·테스트) */
+  vision: Vision | null;
+  /** 밤 위협 (night.ts). 없는 스테이지는 null */
+  night: NightState | null;
   readonly waves: WaveState;
   readonly objective: Objective;
   /** 거울 적. 생존형 맵에서는 null */
@@ -256,6 +262,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     outcome: 'playing',
     tutorialRules: false,
     lockedBuildings: new Set(),
+    vision: null,
+    night: null,
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, direction: 'north', surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
@@ -453,6 +461,8 @@ export function stepWorld(world: World): void {
   if (world.outcome !== 'playing') return;
   world.tick += 1;
   const now = elapsedSeconds(world);
+  // 낮·밤을 먼저 정해야 이 틱의 공격·시야가 맞는다
+  stepNight(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);
@@ -469,6 +479,7 @@ export function stepWorld(world: World): void {
   stepFarms(world, TICK_SECONDS);
   stepHealing(world, TICK_SECONDS);
   stepHunger(world, TICK_SECONDS);
+  stepVision(world, now);
   // 화면 효과는 0.2초만 남긴다
   if (world.shots.length > 0) world.shots = world.shots.filter((s) => world.tick - s.tick < 4);
   if (world.raids.length > 0) world.raids = world.raids.filter((r) => world.tick - r.tick < RAID_SHOW_TICKS);

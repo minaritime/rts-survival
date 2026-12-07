@@ -4,6 +4,7 @@ import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
 import { GAS } from '../data/resources.ts';
 import type { Shot, World } from '../sim/world.ts';
+import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
@@ -207,11 +208,12 @@ export function drawOverlays(
     top.strokeRect(inspected.x * TILE_SIZE, inspected.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
   }
   for (const b of world.buildings) {
+    if (b.owner === 'enemy' && !isBuildingExplored(world, b)) continue;
     drawBuilding(top, b, selectedIds.has(b.id));
     if (selectedIds.has(b.id) && b.owner === 'player') drawRally(ground, top, world, b);
   }
   for (const unit of world.units) {
-    if (unit.hp <= 0) continue;
+    if (unit.hp <= 0 || (unit.owner === 'enemy' && !isVisibleAt(world, unit.x, unit.y))) continue;
     const { x, y } = unitScreenPos(unit, alpha);
     const picked = selectedIds.has(unit.id);
     const enemy = unit.owner === 'enemy';
@@ -231,7 +233,7 @@ export function drawOverlays(
     }
   }
   for (const c of world.creatures) {
-    if (c.hp <= 0) continue;
+    if (c.hp <= 0 || !isVisibleAt(world, c.x, c.y)) continue;
     const { x, y } = unitScreenPos(c, alpha);
     const picked = selectedIds.has(c.id);
     if (picked) drawSelection(ground, x, y, FOE_RING);

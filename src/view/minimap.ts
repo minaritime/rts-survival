@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
 import { isMonster } from '../sim/entities.ts';
+import { isBuildingExplored, isExploredAt, isVisibleAt } from '../sim/vision.ts';
 import { waveWarning } from '../sim/systems/waves.ts';
 import { elapsedSeconds, type World } from '../sim/world.ts';
 import type { ScreenPoint } from './coords.ts';
@@ -63,13 +64,14 @@ export function createMinimap(
     }
     // 가스 분출구 (정제소가 서면 건물 색이 덮음)
     dots.fillStyle(0x36cfc9, 1);
-    for (const g of world.map.features.geysers) dots.fillRect(g.x * T, g.y * T, 2 * T, 2 * T);
+    for (const g of world.map.features.geysers) if (isExploredAt(world, g.x, g.y)) dots.fillRect(g.x * T, g.y * T, 2 * T, 2 * T);
     for (const b of world.buildings) {
+      if (b.owner === 'enemy' && !isBuildingExplored(world, b)) continue;
       dots.fillStyle(b.owner === 'enemy' ? 0xcf1322 : 0x4096ff, 1);
       dots.fillRect(b.x * T, b.y * T, b.width * T, b.height * T);
     }
     for (const u of world.units) {
-      if (u.hp <= 0) continue;
+      if (u.hp <= 0 || (u.owner === 'enemy' && !isVisibleAt(world, u.x, u.y))) continue;
       dots.fillStyle(u.owner === 'enemy' ? 0xff7875 : 0x52c41a, 1);
       dots.fillRect((u.x - 0.6) * T, (u.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
@@ -78,7 +80,7 @@ export function createMinimap(
     for (const f of world.feeders) if (f.owner === 'enemy') dots.fillRect((f.x - 0.5) * T, (f.y - 0.5) * T, 2 * T, 2 * T);
     dots.fillStyle(0xff4d4f, 1);
     for (const c of world.creatures) {
-      if (c.hp > 0 && isMonster(c)) dots.fillRect((c.x - 0.6) * T, (c.y - 0.6) * T, 1.7 * T, 1.7 * T);
+      if (c.hp > 0 && isMonster(c) && isVisibleAt(world, c.x, c.y)) dots.fillRect((c.x - 0.6) * T, (c.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
   };
 

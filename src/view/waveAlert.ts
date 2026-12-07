@@ -3,6 +3,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import { isMonster } from '../sim/entities.ts';
 import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
+import { nextNightChange, nightWarning } from '../sim/night.ts';
 import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
@@ -58,11 +59,12 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const surviveText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const monsterIcon = fix(scene.add.image(0, ROW_Y + 11, iconKey('swarm')).setDisplaySize(26, 26));
   const waveText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const nightText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [countdown, surviveText, monsterIcon, waveText]) o.setVisible(false);
+    for (const o of [countdown, surviveText, monsterIcon, waveText, nightText]) o.setVisible(false);
   };
 
   /** 모래시계 (글 대신) */
@@ -73,6 +75,25 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     top.lineStyle(2, 0x000000, 0.8);
     top.strokeTriangle(x, y, x + 14, y, x + 7, y + 10);
     top.strokeTriangle(x, y + 20, x + 14, y + 20, x + 7, y + 10);
+  };
+
+  /** 해 (낮): 노란 원 + 짧은 빛살 여덟 */
+  const drawSun = (cx: number, cy: number, alpha: number): void => {
+    top.fillStyle(0xffd666, alpha);
+    top.fillCircle(cx, cy, 6);
+    top.lineStyle(2, 0xffd666, alpha);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      top.lineBetween(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, cx + Math.cos(a) * 11, cy + Math.sin(a) * 11);
+    }
+  };
+
+  /** 달 (밤): 푸른 흰 원에서 한쪽을 어두운 원으로 가린 초승달 */
+  const drawMoon = (cx: number, cy: number, alpha: number): void => {
+    top.fillStyle(0xd6e4ff, alpha);
+    top.fillCircle(cx, cy, 10);
+    top.fillStyle(0x10141c, 1);
+    top.fillCircle(cx + 5, cy - 3, 8.5);
   };
 
   /** 입구 표시 + 화면 밖이면 가장자리 화살표 */
@@ -141,6 +162,8 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const w = world.waves;
       if (!w.enabled || w.retreatAt !== null || world.outcome !== 'playing') return;
       const now = elapsedSeconds(world);
+      const nightSoon = nightWarning(world, now);
+      const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
 
       const warning = waveWarning(world, now);
       if (warning) drawGateAlert(world, world.map.features.entrances[warning.direction], warning.secondsLeft, timeMs);
@@ -152,6 +175,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const waveLabel = alive > 0 ? `${alive}` : more ? formatClock(Math.ceil(w.nextAt - now)) : null;
       const blocks: number[] = [];
       if (survive !== null) blocks.push(22 + 58);
+      if (night) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
       let x = width / 2 - total / 2;
@@ -159,6 +183,19 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         drawHourglass(x, ROW_Y + 1, 0xd9d9d9);
         surviveText.setText(survive).setColor(COLOR.text).setPosition(x + 22, ROW_Y).setVisible(true);
         x += 22 + 58 + 24;
+      }
+      if (night) {
+        // 해/달 + 낮·밤이 바뀌기까지. 밤이 30초 안에 오면 깜박임
+        const pulse = nightSoon !== null ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        if (night.active) drawMoon(x + 11, ROW_Y + 11, 1);
+        else drawSun(x + 11, ROW_Y + 11, pulse);
+        nightText
+          .setText(formatClock(Math.ceil(night.left)))
+          .setColor(night.active ? '#adc6ff' : nightSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
       }
       if (waveLabel !== null) {
         const hot = alive > 0 || warning !== null;

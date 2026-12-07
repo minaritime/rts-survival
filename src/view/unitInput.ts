@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
 import { commandAttack, commandAttackMove, commandSmart } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
-import type { Unit } from '../sim/entities.ts';
+import type { Creature, Unit } from '../sim/entities.ts';
 import { buildingAt, commanderOf, nodeAt, type World } from '../sim/world.ts';
+import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import { unitScreenPos, type ScreenPoint } from './coords.ts';
 import { DEPTH, PALETTE } from './palette.ts';
 import type { PingKind } from './commandPings.ts';
@@ -76,8 +77,22 @@ function ownUnits(world: World): Unit[] {
   return world.units.filter((u) => u.owner === 'player');
 }
 
+/** 보이는 적 유닛 (안개 속은 누를 수 없음) */
 function enemyUnits(world: World): Unit[] {
-  return world.units.filter((u) => u.owner === 'enemy' && u.hp > 0);
+  return world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isVisibleAt(world, u.x, u.y));
+}
+
+/** 보이는 괴물·사냥감 */
+function visibleCreatures(world: World): Creature[] {
+  return world.creatures.filter((c) => isVisibleAt(world, c.x, c.y));
+}
+
+/** 이 id 가 안개 속에 숨은 적·괴물인지 (고른 것에서 뺀다) */
+function isHiddenFoe(world: World, id: number): boolean {
+  const c = world.creatures.find((x) => x.id === id);
+  if (c) return !isVisibleAt(world, c.x, c.y);
+  const u = world.units.find((x) => x.id === id);
+  return u !== undefined && u.owner === 'enemy' && !isVisibleAt(world, u.x, u.y);
 }
 
 /** 살아 있는 내 유닛·건물 (부대에 담을 수 있는 것) */
@@ -118,7 +133,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     if (!deps.isActive() || deps.isPlacing() || deps.isBlockedAt(screen)) return;
     const world = deps.getWorld();
     const at = toWorld(screen);
-    const foe = unitAt(world.creatures, at, deps.getAlpha()) ?? unitAt(enemyUnits(world), at, deps.getAlpha());
+    const foe = unitAt(visibleCreatures(world), at, deps.getAlpha()) ?? unitAt(enemyUnits(world), at, deps.getAlpha());
 
     if (targeting) {
       targeting = false;
@@ -225,10 +240,12 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   function clickPick(world: World, at: WorldPoint, alpha: number): number | undefined {
     const unit = unitAt(ownUnits(world), at, alpha) ?? unitAt(enemyUnits(world), at, alpha);
     if (unit) return unit.id;
-    const creature = unitAt(world.creatures, at, alpha);
+    const creature = unitAt(visibleCreatures(world), at, alpha);
     if (creature) return creature.id;
     const t = tileOf(at);
-    return buildingAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y + 1)?.id;
+    const building = buildingAt(world, t.x, t.y);
+    const seen = building && (building.owner === 'player' || isBuildingExplored(world, building)) ? building : undefined;
+    return seen?.id ?? nodeAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y + 1)?.id;
   }
 
   /** 유닛·건물들 가운데로 화면 이동 */
@@ -295,6 +312,9 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     selectCommander,
     update() {
       box.clear();
+      // 안개 속으로 들어간 적·괴물은 고른 것에서 빠진다 (스타식)
+      const world = deps.getWorld();
+      if ([...selected].some((id) => isHiddenFoe(world, id))) selected = new Set([...selected].filter((id) => !isHiddenFoe(world, id)));
       if (targeting && (myUnits().length === 0 || deps.isPlacing())) targeting = false;
       if (targeting && deps.isActive()) {
         // 조준 표시 (지도 좌표에 그림)

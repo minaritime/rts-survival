@@ -21,6 +21,8 @@ export const PALETTE = {
 export const DEPTH = {
   terrain: -10,
   groundOverlay: -1,
+  /** 안개: 그림(depth = 화면 y, 지도 높이 픽셀까지)보다 위, 체력 막대·선택 표시보다 아래 */
+  fog: 900_000,
   topOverlay: 1_000_000,
   hud: 2_000_000,
   pause: 3_000_000,

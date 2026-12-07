@@ -78,6 +78,22 @@ await page.evaluate(async () => {
 await page.waitForTimeout(400);
 await shot('3-first-wave.png');
 
+// 밤 (5:00~8:00): 본진에서 시야가 절반으로 줄고 화면이 어두워진다
+const night = await page.evaluate(async () => {
+  const s = window.__rtsGame.scene.getScene('game');
+  const { stepWorld } = await import('/src/sim/world.ts');
+  const w = s.world;
+  while (w.tick < 20 * 340) {
+    w.satiety = 100;
+    stepWorld(w);
+  }
+  s.cameras.main.centerOn(13 * 48, 36 * 48);
+  return w.night?.active ?? false;
+});
+await page.waitForTimeout(400);
+await shot('3b-night.png');
+if (!night) errors.push('5:40 인데 밤이 아님');
+
 // 5번째 공격(10:00)부터 침 뱉기: 본진 북쪽 틈에 간이벽과 소총병을 두고 다가올 때까지
 const spit = await page.evaluate(async () => {
   const s = window.__rtsGame.scene.getScene('game');

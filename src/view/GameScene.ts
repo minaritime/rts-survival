@@ -28,6 +28,9 @@ import { createResultDialog, type ResultDialog } from './resultDialog.ts';
 import { STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
 import { STAGE1_WAVES, STAGE2_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
+import { enableNight } from '../sim/night.ts';
+import { enableVision } from '../sim/vision.ts';
+import { createFogLayer, type FogLayer } from './fogLayer.ts';
 import { createPings, type Pings } from './commandPings.ts';
 
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
@@ -45,13 +48,17 @@ interface ModeSpec {
   readonly waves: WavePlan | null;
   /** 아직 안 열린 건물 (기획.md 7-2: 농장·저장고는 2맵부터) */
   readonly locked: readonly BuildingKind[];
+  /** 안개 (튜토리얼만 끔) */
+  readonly fog: boolean;
+  /** 환경 위협 밤 (기획.md 10장) */
+  readonly night: boolean;
 }
 
 const MODES: Readonly<Record<GameMode, ModeSpec>> = {
-  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: STAGE_UNLOCKS },
-  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: STAGE_UNLOCKS },
-  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: [] },
-  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: [] },
+  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: STAGE_UNLOCKS, fog: false, night: false },
+  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: STAGE_UNLOCKS, fog: true, night: false },
+  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: [], fog: true, night: true },
+  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: [], fog: true, night: false },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -82,6 +89,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private unitInput!: UnitInput;
   private sprites!: SpriteLayer;
+  private fog!: FogLayer;
   private placement!: Placement;
   private tutorialView!: TutorialView;
   private tutorial!: TutorialState;
@@ -124,6 +132,9 @@ export class GameScene extends Phaser.Scene {
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
     this.world.tutorialRules = this.mode === 'tutorial';
     this.world.lockedBuildings = new Set(spec.locked);
+    if (spec.night) enableNight(this.world);
+    // ?nofog: 화면 점검 스크립트가 적 기지 등을 찍을 때 안개를 끈다
+    if (spec.fog && !new URLSearchParams(window.location.search).has('nofog')) enableVision(this.world);
     // 괴물 공격은 생존형 스테이지만 (튜토리얼은 배우는 데만 집중). 그 시간을 버티면 승리
     if (spec.waves) startWaves(this.world, spec.waves);
     this.stepper = createStepper(TICK_SECONDS, MAX_TICKS_PER_FRAME);
@@ -136,6 +147,7 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, TERRAIN_KEYS[spec.map]).setOrigin(0, 0).setDisplaySize(worldWidth, worldHeight).setDepth(DEPTH.terrain);
     this.groundOverlay = this.add.graphics().setDepth(DEPTH.groundOverlay);
     this.sprites = createSpriteLayer(this, this.world);
+    this.fog = createFogLayer(this, this.world, worldWidth, worldHeight);
     this.topOverlay = this.add.graphics().setDepth(DEPTH.topOverlay);
 
     const main = this.cameras.main;
@@ -226,6 +238,7 @@ export class GameScene extends Phaser.Scene {
 
     const alpha = this.stepper.alpha;
     this.sprites.update(this.world, alpha, time);
+    this.fog.update(this.world);
     drawOverlays(this.groundOverlay, this.topOverlay, this.world, alpha, this.unitInput.selected, this.unitInput.inspected);
     this.pings.draw(this.groundOverlay, performance.now());
     this.minimap.update(this.world, time);
