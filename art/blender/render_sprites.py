@@ -78,60 +78,80 @@ SMALL = 1.6  # 덤불·잔해: 원래 모델이 작아서 많이 키움
 NORMAL = 1.3
 
 JOBS = {
-    'mineral_0': lambda out: static(out, 'mineral_0', lambda r: models.mineral(r, seed=1), scale=NORMAL),
-    'mineral_1': lambda out: static(out, 'mineral_1', lambda r: models.mineral(r, seed=7), scale=NORMAL),
-    'mineral_2': lambda out: static(out, 'mineral_2', lambda r: models.mineral(r, seed=13), scale=NORMAL),
-    'berry_full': lambda out: static(out, 'berry_full', lambda r: models.berry_bush(r, fill=1.0), scale=SMALL),
-    'berry_half': lambda out: static(out, 'berry_half', lambda r: models.berry_bush(r, fill=0.5), scale=SMALL),
-    'berry_empty': lambda out: static(out, 'berry_empty', lambda r: models.berry_bush(r, fill=0.0), scale=SMALL),
-    'debris_0': lambda out: static(out, 'debris_0', lambda r: models.debris(r, seed=3), scale=SMALL),
-    'debris_1': lambda out: static(out, 'debris_1', lambda r: models.debris(r, seed=11), scale=SMALL),
-    'feeder_on': lambda out: static(out, 'feeder_on', lambda r: models.feeder(r, on=True), scale=NORMAL),
-    'feeder_off': lambda out: static(out, 'feeder_off', lambda r: models.feeder(r, on=False), scale=NORMAL),
+    'mineral_0': lambda out, n: static(out, n, lambda r: models.mineral(r, seed=1), scale=NORMAL),
+    'mineral_1': lambda out, n: static(out, n, lambda r: models.mineral(r, seed=7), scale=NORMAL),
+    'mineral_2': lambda out, n: static(out, n, lambda r: models.mineral(r, seed=13), scale=NORMAL),
+    'berry_full': lambda out, n: static(out, n, lambda r: models.berry_bush(r, fill=1.0), scale=SMALL),
+    'berry_half': lambda out, n: static(out, n, lambda r: models.berry_bush(r, fill=0.5), scale=SMALL),
+    'berry_empty': lambda out, n: static(out, n, lambda r: models.berry_bush(r, fill=0.0), scale=SMALL),
+    'debris_0': lambda out, n: static(out, n, lambda r: models.debris(r, seed=3), scale=SMALL),
+    'debris_1': lambda out, n: static(out, n, lambda r: models.debris(r, seed=11), scale=SMALL),
+    'feeder_on': lambda out, n: static(out, n, lambda r: models.feeder(r, on=True), scale=NORMAL),
+    'feeder_off': lambda out, n: static(out, n, lambda r: models.feeder(r, on=False), scale=NORMAL),
     # 건물: 3x3 칸, 그림 4x6 칸 (192x288). 그림 한가운데 = 건물 자리 한가운데
-    'command_center': lambda out: static(out, 'command_center', models.command_center, frame_tiles=4.0,
+    'command_center': lambda out, n: static(out, n, models.command_center, frame_tiles=4.0,
                                          frame_height=6.0, stretch=True),
-    'command_center_frame': lambda out: static(out, 'command_center_frame', models.command_center_frame,
+    'command_center_frame': lambda out, n: static(out, n, models.command_center_frame,
                                                frame_tiles=4.0, frame_height=6.0, stretch=True),
     # 3단계 건물. 그림 크기: 1칸 = 2x3칸(96x144), 2x2 = 3x4칸(144x192), 3x3 = 4x6칸(192x288)
-    'campfire': lambda out: static(out, 'campfire', models.campfire, frame_tiles=2.0, frame_height=3.0, stretch=True),
-    'barricade': lambda out: static(out, 'barricade', models.barricade, frame_tiles=2.0, frame_height=3.0, stretch=True),
-    'scrap_turret': lambda out: static(out, 'scrap_turret', models.scrap_turret, frame_tiles=2.0, frame_height=3.0,
+    'campfire': lambda out, n: static(out, n, models.campfire, frame_tiles=2.0, frame_height=3.0, stretch=True),
+    'barricade': lambda out, n: static(out, n, models.barricade, frame_tiles=2.0, frame_height=3.0, stretch=True),
+    'scrap_turret': lambda out, n: static(out, n, models.scrap_turret, frame_tiles=2.0, frame_height=3.0,
                                        stretch=True),
-    'supply_depot': lambda out: static(out, 'supply_depot', models.supply_depot, frame_tiles=3.0, frame_height=4.0,
+    'supply_depot': lambda out, n: static(out, n, models.supply_depot, frame_tiles=3.0, frame_height=4.0,
                                        stretch=True),
-    'barracks': lambda out: static(out, 'barracks', models.barracks, frame_tiles=4.0, frame_height=6.0, stretch=True),
-    'turret': lambda out: static(out, 'turret', models.turret, frame_tiles=3.0, frame_height=4.0, stretch=True),
-    'infantry_lab': lambda out: static(out, 'infantry_lab', models.infantry_lab, frame_tiles=3.0, frame_height=4.0,
+    'barracks': lambda out, n: static(out, n, models.barracks, frame_tiles=4.0, frame_height=6.0, stretch=True),
+    'turret': lambda out, n: static(out, n, models.turret, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'infantry_lab': lambda out, n: static(out, n, models.infantry_lab, frame_tiles=3.0, frame_height=4.0,
                                        stretch=True),
-    'refinery': lambda out: static(out, 'refinery', models.refinery, frame_tiles=3.0, frame_height=4.0, stretch=True),
-    'geyser': lambda out: static(out, 'geyser', models.geyser, frame_tiles=3.0, frame_height=4.0, stretch=True),
-    'frame_1': lambda out: static(out, 'frame_1', lambda r: models.construction_frame(r, 1.0), frame_tiles=2.0,
+    'refinery': lambda out, n: static(out, n, models.refinery, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'geyser': lambda out, n: static(out, n, models.geyser, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'frame_1': lambda out, n: static(out, n, lambda r: models.construction_frame(r, 1.0), frame_tiles=2.0,
                                   frame_height=3.0, stretch=True),
-    'frame_2': lambda out: static(out, 'frame_2', lambda r: models.construction_frame(r, 2.0), frame_tiles=3.0,
+    'frame_2': lambda out, n: static(out, n, lambda r: models.construction_frame(r, 2.0), frame_tiles=3.0,
                                   frame_height=4.0, stretch=True),
-    'frame_3': lambda out: static(out, 'frame_3', lambda r: models.construction_frame(r, 3.0), frame_tiles=4.0,
+    'frame_3': lambda out, n: static(out, n, lambda r: models.construction_frame(r, 3.0), frame_tiles=4.0,
                                   frame_height=6.0, stretch=True),
-    'grazer': lambda out: directional(out, 'grazer', models.grazer, scale=NORMAL),
+    'grazer': lambda out, n: directional(out, n, models.grazer, scale=NORMAL),
     # 5단계 괴물 (다리 여럿 걷기 4장) + 고기
-    'swarm': lambda out: directional(out, 'swarm', models.swarm, pose=models.pose_crawl,
+    'swarm': lambda out, n: directional(out, n, models.swarm, pose=models.pose_crawl,
                                      frames=1 + WALK_FRAMES, scale=NORMAL),
-    'charger': lambda out: directional(out, 'charger', models.charger, pose=models.pose_crawl,
+    'charger': lambda out, n: directional(out, n, models.charger, pose=models.pose_crawl,
                                        frames=1 + WALK_FRAMES, scale=1.15),
-    'meat': lambda out: static(out, 'meat', models.meat, scale=SMALL),
-    'commander': lambda out: directional(out, 'commander', models.commander, pose=models.pose_walk,
+    'meat': lambda out, n: static(out, n, models.meat, scale=SMALL),
+    'commander': lambda out, n: directional(out, n, models.commander, pose=models.pose_walk,
                                          frames=1 + WALK_FRAMES, scale=NORMAL),
-    'worker': lambda out: directional(out, 'worker', models.worker, pose=models.pose_walk,
+    'worker': lambda out, n: directional(out, n, models.worker, pose=models.pose_walk,
                                       frames=1 + WALK_FRAMES, scale=NORMAL),
-    'rifleman': lambda out: directional(out, 'rifleman', models.rifleman, pose=models.pose_walk,
+    'rifleman': lambda out, n: directional(out, n, models.rifleman, pose=models.pose_walk,
                                         frames=1 + WALK_FRAMES, scale=NORMAL),
-    'assault': lambda out: directional(out, 'assault', models.assault, pose=models.pose_walk,
+    'assault': lambda out, n: directional(out, n, models.assault, pose=models.pose_walk,
                                        frames=1 + WALK_FRAMES, scale=NORMAL),
-    'medic': lambda out: directional(out, 'medic', models.medic, pose=models.pose_walk,
+    'medic': lambda out, n: directional(out, n, models.medic, pose=models.pose_walk,
                                      frames=1 + WALK_FRAMES, scale=NORMAL),
-    'flamer': lambda out: directional(out, 'flamer', models.flamer, pose=models.pose_walk,
+    'flamer': lambda out, n: directional(out, n, models.flamer, pose=models.pose_walk,
                                       frames=1 + WALK_FRAMES, scale=NORMAL),
 }
+
+# 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy
+ENEMY_NAMES = [
+    'worker', 'rifleman', 'assault', 'medic', 'flamer',
+    'command_center', 'command_center_frame', 'campfire', 'barricade', 'scrap_turret', 'supply_depot',
+    'barracks', 'turret', 'infantry_lab', 'refinery', 'frame_1', 'frame_2', 'frame_3',
+]
+
+
+def enemy_job(base):
+    def run(out, name):
+        models.set_team('enemy')
+        try:
+            JOBS[base](out, name)
+        finally:
+            models.set_team('player')
+    return run
+
+
+JOBS.update({f'{base}_enemy': enemy_job(base) for base in ENEMY_NAMES})
 
 
 def main():
@@ -144,7 +164,7 @@ def main():
         shutil.rmtree(out_dir, ignore_errors=True)
         only = list(JOBS)
     for name in only:
-        JOBS[name](out_dir)
+        JOBS[name](out_dir, name)
 
 
 main()

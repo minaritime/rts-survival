@@ -68,9 +68,9 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
     g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   };
 
-  /** 거울 적은 맵 그림처럼 붉은 색 곱하기 (칸을 다시 쓰므로 내 것은 풀어 줌) */
+  /** 적 전용 아이콘이 없는 거울 적만 붉은 색 곱하기 (칸을 다시 쓰므로 나머지는 풀어 줌) */
   const tintFor = (img: Phaser.GameObjects.Image, item: PickedItem): void => {
-    if (item.enemy) img.setTint(PALETTE.enemyTint);
+    if (item.tinted) img.setTint(PALETTE.enemyTint);
     else img.clearTint();
   };
 

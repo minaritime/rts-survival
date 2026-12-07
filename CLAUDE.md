@@ -155,7 +155,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
   - ~~업그레이드 연구~~ (11/29 완료, 사용자가 "가스부터 넣기"를 고름. 아래 "가스·업그레이드" 절)
   - ~~위치 지키기·장갑 아이콘~~ (12/03 완료, 아래 "위치 지키기·장갑 아이콘" 절)
   - ~~초반 러시 대처~~ (12/03 완료, 아래 "관문벽·맞으면 반응" 절)
-  - 그 밖 후보: 적 전용 그림(지금은 붉은 색 곱하기)
+  - ~~적 전용 그림~~ (12/07 완료, 아래 "적 전용 그림" 절)
 
 ## 4단계(유닛 여러 기)에서 꼭 할 것 (2단계 리뷰에서 넘어온 것)
 - 성능: `path.ts` 의 문자열 키(`"x,y"`)를 숫자 키(y*width+x)로, `world.nodes.find`·`findUnit` 선형 탐색을 id Map 으로. 같은 목표로 보낸 유닛들은 경로 공유. 갈 수 없는 곳을 찍으면 유닛마다 영역 전체를 뒤지는 것도 막기
@@ -260,6 +260,12 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - **맞으면 늘 반응** (`world.enemy.lastHit`, `combat.noteEnemyHit` → `enemyArmy.defend`): 공격대가 나가 있어도 집 병력이 반응. 적 건물 12칸 안에서 5초 안에 맞았으면 **맞은 자리로** 공격하며 이동(벽이 맞으면 벽 안쪽에서 쏨, 때린 쪽으로 가면 스스로 벽을 부수므로). 안 맞았어도 집 안(관문벽을 안 부수고 닿는 곳, `homeTiles`)의 적 건물 곁에 들어온 내 유닛에는 나옴. 벽 밖에 서 있기만 하면 안 나옴
 - **집 병력이 없으면 일꾼이 맞섬** (`workersFightBack`): 때린 내 유닛 8칸 안 일꾼이 공격, 그 유닛이 사령부에서 10칸 넘게 멀어지거나 죽으면 일하러 돌아감
 - 점검: `tests/enemyGate.test.ts`, `node scripts/shot-gates.mjs`(개발 서버 필요, 2장)
+
+## 적 전용 그림 (2026-12-07 사용자 선택, 전에는 붉은 색 곱하기)
+- 병과 색(일꾼 주황, 소총병 회녹색, 돌격병 강철, 치료병 흰색, 화염병 갈색)은 두고 **편을 나타내는 곳만** 바꿈 (`models.ENEMY_SWAP`): 바이저·불빛 → 빨강, 팔다리(suit) → 검붉게, 파란 장갑판(armor·armor_light, 건물 띠·포탑 머리 등) → 검붉게, 비계 경고등(ember) → 빨강. 사람은 어깨 덧대도 붉게(`team_mark`, 스타의 진영색 자리)
+- 찍기: `render_sprites.py` 의 `ENEMY_NAMES` 가 `<이름>_enemy` 판을 만든다(`set_team('enemy')`). 적 판만 다시 찍기: `node art/tools/run-blender.mjs art/blender/render_sprites.py <임시 폴더> worker_enemy,...` → `node art/tools/pack-sprites.mjs <임시 폴더> public/assets/sprites` → `node art/tools/make-icons.mjs` (아이콘은 `_enemy` 도 같이 만듦). 전체 18종 약 몇 분
+- 게임: `assets.ts` 의 `ENEMY_ART`·`textureFor(key, enemy)`·`iconKey(kind, enemy)`. 전용 그림이 없는 것(지휘관·배급처)만 `PALETTE.enemyTint` 곱하기(`needsEnemyTint`). 선택 정보 칸 `PickedItem.tinted`
+- **새 유닛·건물을 넣으면** `ENEMY_NAMES`(py)·`ENEMY_ART`(ts)·`make-icons.mjs ENEMY` 세 곳에 같이 넣을 것
 
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**

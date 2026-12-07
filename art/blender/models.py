@@ -13,11 +13,42 @@ import common
 # ---------- 재질 (한 번 만들어 같이 씀) ----------
 _MATS = {}
 
+# 적 편 그림: 병과마다 다른 색(일꾼 주황, 소총병 회녹색 …)은 두고 편을 나타내는 곳만 바꾼다.
+# 바이저·불빛은 빨강, 속옷(팔다리)과 건물의 파란 장갑판은 검붉게. 괴물(유기체 검붉은 껍질)과는 생김새로 갈린다
+ENEMY_SWAP = {
+    'visor': 'visor_red',
+    'visor_orange': 'visor_red',
+    'suit': 'suit_enemy',
+    'armor': 'armor_enemy',
+    'armor_light': 'armor_enemy_light',
+    'ember': 'ember_enemy',
+}
+_team = {'name': 'player'}
+
+
+def team_mark(name):
+    """편을 알리는 자리(사람의 어깨 덧대): 적이면 붉은 장갑, 아니면 원래 재질"""
+    return 'armor_enemy_light' if _team['name'] == 'enemy' else name
+
+
+def set_team(team):
+    """'player' 또는 'enemy'. 다음에 만드는 모델부터 적용"""
+    _team['name'] = team
+    _MATS.clear()
+
 
 def mat(name):
+    if _team['name'] == 'enemy':
+        name = ENEMY_SWAP.get(name, name)
     if name in _MATS:
         return _MATS[name]
     specs = {
+        # 적 편 (ENEMY_SWAP)
+        'visor_red': dict(color=(0.5, 0.0, 0.0), roughness=0.05, emission=(1.0, 0.06, 0.04), emission_strength=5.0),
+        'suit_enemy': dict(color=(0.22, 0.02, 0.03), roughness=0.6),
+        'armor_enemy': dict(color=(0.3, 0.03, 0.04), metallic=0.65, roughness=0.4),
+        'armor_enemy_light': dict(color=(0.5, 0.08, 0.08), metallic=0.7, roughness=0.35),
+        'ember_enemy': dict(color=(0.4, 0.0, 0.0), emission=(1.0, 0.08, 0.04), emission_strength=4.5),
         'rock': dict(color=(0.045, 0.045, 0.055), roughness=0.92),
         'crystal': dict(color=(0.02, 0.35, 0.65), roughness=0.12, emission=(0.05, 0.6, 1.0), emission_strength=2.2),
         'leaf': dict(color=(0.03, 0.16, 0.13), roughness=0.7),
@@ -232,7 +263,8 @@ def _humanoid(root, armor, armor_light, suit, visor, scale=1.0):
     common.bevel(torso, 0.03 * s, 2)
     for side, name in ((1, 'armL'), (-1, 'armR')):
         shoulder = empty(name, loc=(0, 0.19 * side * s, 0.64 * s), parent=root)
-        pad = part('uv', armor_light, segments=8, ring_count=5, loc=(0, 0, 0.02 * s), scale=(0.07 * s, 0.065 * s, 0.055 * s),
+        pad = part('uv', team_mark(armor_light), segments=8, ring_count=5, loc=(0, 0, 0.02 * s),
+                   scale=(0.07 * s, 0.065 * s, 0.055 * s),
                    parent=shoulder)
         common.flat_shading(pad)
         part('cube', suit, loc=(0, 0, -0.14 * s), scale=(0.045 * s, 0.045 * s, 0.13 * s), parent=shoulder)

@@ -45,8 +45,54 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   meat: 'meat',
 };
 
-export function iconKey(kind: string): string {
-  return `icon_${ICON_FILES[kind] ?? kind}`;
+/**
+ * 거울 적 전용 그림이 있는 것 (render_sprites.py ENEMY_NAMES, 이름 = <원래 이름>_enemy).
+ * 바이저·불빛은 빨강, 사람의 어깨·팔다리와 건물의 장갑판은 검붉게. 없는 것(지휘관·배급처)은 붉은 색 곱하기로
+ */
+const ENEMY_ART: ReadonlySet<string> = new Set([
+  'worker',
+  'rifleman',
+  'assault',
+  'medic',
+  'flamer',
+  'command_center',
+  'command_center_frame',
+  'campfire',
+  'barricade',
+  'scrap_turret',
+  'supply_depot',
+  'barracks',
+  'turret',
+  'infantry_lab',
+  'refinery',
+  'frame_1',
+  'frame_2',
+  'frame_3',
+]);
+
+export function hasEnemyArt(key: string): boolean {
+  return ENEMY_ART.has(key);
+}
+
+/** 그 편의 그림 이름: 적이고 전용 그림이 있으면 <이름>_enemy */
+export function textureFor(key: string, enemy: boolean): string {
+  return enemy && ENEMY_ART.has(key) ? `${key}_enemy` : key;
+}
+
+/** 아이콘 이름. enemy 면 적 전용 아이콘(있을 때) */
+export function iconKey(kind: string, enemy = false): string {
+  const file = ICON_FILES[kind] ?? kind;
+  return `icon_${textureFor(file, enemy)}`;
+}
+
+/** 적인데 전용 그림이 없어서 붉은 색 곱하기가 필요한지 (key = 그림 이름) */
+export function needsEnemyTint(key: string, enemy: boolean): boolean {
+  return enemy && !ENEMY_ART.has(key);
+}
+
+/** 아이콘판: kind = 게임 안 이름(commandCenter 등) */
+export function needsEnemyIconTint(kind: string, enemy: boolean): boolean {
+  return needsEnemyTint(ICON_FILES[kind] ?? kind, enemy);
 }
 
 export const IMAGES = [
@@ -91,9 +137,18 @@ export function preloadAssets(scene: Phaser.Scene): void {
   const base = 'assets/';
   for (const [name, key] of Object.entries(TERRAIN_KEYS)) scene.load.image(key, `${base}terrain/${name}.jpg`);
   for (const key of IMAGES) scene.load.image(key, `${base}sprites/${key}.png`);
-  for (const file of new Set(Object.values(ICON_FILES))) scene.load.image(`icon_${file}`, `${base}icons/${file}.png`);
+  const icons = new Set(Object.values(ICON_FILES));
+  for (const file of icons) {
+    scene.load.image(`icon_${file}`, `${base}icons/${file}.png`);
+    if (ENEMY_ART.has(file)) scene.load.image(`icon_${file}_enemy`, `${base}icons/${file}_enemy.png`);
+  }
+  for (const key of IMAGES) {
+    if (ENEMY_ART.has(key)) scene.load.image(`${key}_enemy`, `${base}sprites/${key}_enemy.png`);
+  }
   for (const key of Object.keys(SHEETS) as SheetKey[]) {
-    scene.load.spritesheet(key, `${base}sprites/${key}.png`, { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME });
+    const frame = { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME };
+    scene.load.spritesheet(key, `${base}sprites/${key}.png`, frame);
+    if (ENEMY_ART.has(key)) scene.load.spritesheet(`${key}_enemy`, `${base}sprites/${key}_enemy.png`, frame);
   }
 }
 

@@ -17,6 +17,10 @@ const PAD = 3;
 const ALPHA_MIN = 110;
 
 const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery'];
+/** 거울 적 전용 그림 (render_sprites.py ENEMY_NAMES): 건물 + 보병 → <이름>_enemy 아이콘도 만든다 */
+const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer']);
+/** 이름과 (있으면) 그 적판 이름 */
+const withEnemy = (name) => (ENEMY.has(name) ? [name, `${name}_enemy`] : [name]);
 /** 선택 정보 칸 그림용 자원 (11/25 사용자 요청: 고른 것을 그림으로) */
 const NODES = ['mineral_0', 'berry_full', 'debris_0', 'meat'];
 /** 유닛 시트: [이름, 한 장 크기, 한 줄의 장 수] */
@@ -108,11 +112,11 @@ function fitIcon(img) {
 }
 
 mkdirSync(outDir, { recursive: true });
-for (const name of [...BUILDINGS, ...NODES]) {
+for (const name of [...BUILDINGS.flatMap(withEnemy), ...NODES]) {
   writePng(join(outDir, `${name}.png`), fitIcon(readPng(join(spritesDir, `${name}.png`))));
   process.stdout.write(`아이콘: ${name}\n`);
 }
-for (const [name, size, cols] of SHEETS) {
+for (const [name, size, cols] of SHEETS.flatMap(([n, size, cols]) => withEnemy(n).map((x) => [x, size, cols]))) {
   const sheet = readPng(join(spritesDir, `${name}.png`));
   const frame = crop(sheet, 0, 2 * size, size, size); // 방향 2, 0번 장
   void cols;

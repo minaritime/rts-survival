@@ -4,7 +4,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../sim/entities.ts';
 import { BUILDING_IMAGE } from './placement.ts';
 import type { World } from '../sim/world.ts';
-import { SHEETS, directionIndex, type ImageKey } from './assets.ts';
+import { SHEETS, directionIndex, needsEnemyTint, textureFor, type ImageKey } from './assets.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
 import { playDeath } from './deathFx.ts';
@@ -18,7 +18,7 @@ export interface SpriteLayer {
 
 function buildingTexture(b: Building): string {
   const images = BUILDING_IMAGE[b.kind];
-  return b.complete ? images.done : images.frame;
+  return textureFor(b.complete ? images.done : images.frame, b.owner === 'enemy');
 }
 
 function nodeTexture(node: ResourceNode): ImageKey {
@@ -101,7 +101,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
         const x = (b.x + b.width / 2) * TILE_SIZE;
         const y = (b.y + b.height / 2) * TILE_SIZE;
         const img = scene.add.image(x, y, key).setDepth((b.y + b.height) * TILE_SIZE - 1);
-        if (b.owner === 'enemy') img.setTint(PALETTE.enemyTint);
         buildingImages.set(b.id, img);
       } else if (img.texture.key !== key) {
         img.setTexture(key);
@@ -190,8 +189,9 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       }
       let sprite = unitSprites.get(unit.id);
       if (!sprite) {
-        sprite = scene.add.sprite(0, 0, unit.kind);
-        if (unit.owner === 'enemy') sprite.setTint(PALETTE.enemyTint);
+        const enemy = unit.owner === 'enemy';
+        sprite = scene.add.sprite(0, 0, textureFor(unit.kind, enemy));
+        if (needsEnemyTint(unit.kind, enemy)) sprite.setTint(PALETTE.enemyTint);
         unitSprites.set(unit.id, sprite);
       }
       const { x, y } = unitScreenPos(unit, alpha);

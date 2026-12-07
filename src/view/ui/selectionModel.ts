@@ -1,5 +1,5 @@
 import type { World } from '../../sim/world.ts';
-import { iconKey } from '../assets.ts';
+import { iconKey, needsEnemyIconTint } from '../assets.ts';
 import { BUILDING_ARMOR, CREATURE_ARMOR, UNIT_ARMOR, type ArmorType } from '../../data/combat.ts';
 
 /**
@@ -20,8 +20,8 @@ export interface PickedItem {
   readonly hp: Gauge | null;
   /** 괴물·사냥감·거울 적이면 true (빨간 테두리) */
   readonly foe: boolean;
-  /** 거울 적 유닛·건물이면 true (아이콘을 붉게). 괴물은 제 그림이 따로 있어 false */
-  readonly enemy: boolean;
+  /** 적 전용 아이콘이 없는 거울 적(지휘관 등)이라 붉은 색을 곱해야 하면 true. 괴물은 제 그림이 따로 있어 false */
+  readonly tinted: boolean;
   /** 장갑 (정보 칸 아이콘). 자원은 null */
   readonly armor: ArmorType | null;
 }
@@ -32,14 +32,14 @@ export function pickedItems(world: World, selected: ReadonlySet<number>): Picked
     .filter((u) => selected.has(u.id) && u.hp > 0)
     .sort((a, b) => Number(b.id === world.commanderId) - Number(a.id === world.commanderId));
   return [
-    ...units.map((u) => ({ id: u.id, icon: iconKey(u.kind), hp: { value: u.hp, max: u.maxHp }, foe: u.owner === 'enemy', enemy: u.owner === 'enemy', armor: UNIT_ARMOR[u.kind] })),
+    ...units.map((u) => ({ id: u.id, icon: iconKey(u.kind, u.owner === 'enemy'), hp: { value: u.hp, max: u.maxHp }, foe: u.owner === 'enemy', tinted: needsEnemyIconTint(u.kind, u.owner === 'enemy'), armor: UNIT_ARMOR[u.kind] })),
     ...world.buildings
       .filter((b) => selected.has(b.id))
-      .map((b) => ({ id: b.id, icon: iconKey(b.kind), hp: { value: b.hp, max: b.maxHp }, foe: b.owner === 'enemy', enemy: b.owner === 'enemy', armor: BUILDING_ARMOR })),
+      .map((b) => ({ id: b.id, icon: iconKey(b.kind, b.owner === 'enemy'), hp: { value: b.hp, max: b.maxHp }, foe: b.owner === 'enemy', tinted: needsEnemyIconTint(b.kind, b.owner === 'enemy'), armor: BUILDING_ARMOR })),
     ...world.creatures
       .filter((c) => selected.has(c.id) && c.hp > 0)
-      .map((c) => ({ id: c.id, icon: iconKey(c.kind), hp: { value: c.hp, max: c.maxHp }, foe: true, enemy: false, armor: CREATURE_ARMOR[c.kind] })),
-    ...world.nodes.filter((n) => selected.has(n.id)).map((n) => ({ id: n.id, icon: iconKey(n.kind), hp: null, foe: false, enemy: false, armor: null })),
+      .map((c) => ({ id: c.id, icon: iconKey(c.kind), hp: { value: c.hp, max: c.maxHp }, foe: true, tinted: false, armor: CREATURE_ARMOR[c.kind] })),
+    ...world.nodes.filter((n) => selected.has(n.id)).map((n) => ({ id: n.id, icon: iconKey(n.kind), hp: null, foe: false, tinted: false, armor: null })),
   ];
 }
 
