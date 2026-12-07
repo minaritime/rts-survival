@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { MAX_TICKS_PER_FRAME, TICK_SECONDS, TILE_SIZE } from '../data/constants.ts';
 import { MAP1_ROWS } from '../maps/map1.ts';
+import { MAP2_ROWS } from '../maps/map2.ts';
 import { MAP3_ENEMY, MAP3_ROWS, type EnemyPlan } from '../maps/map3.ts';
 import { createStepper, type Stepper } from '../sim/fixedStep.ts';
 import { parseMap } from '../sim/mapLoader.ts';
@@ -24,13 +25,15 @@ import { createTutorialView, type TutorialView } from './tutorialView.ts';
 import { createUnitInput, type UnitInput } from './unitInput.ts';
 import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
-import { STAGE1_SURVIVE_SECONDS } from '../data/monsters.ts';
+import { STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
+import { STAGE1_WAVES, STAGE2_WAVES, type WavePlan } from '../data/monsters.ts';
+import { startWaves } from '../sim/systems/waves.ts';
 import { createPings, type Pings } from './commandPings.ts';
 
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
-/** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage3';
+/** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3';
 
 interface ModeSpec {
   readonly label: string;
@@ -38,18 +41,24 @@ interface ModeSpec {
   readonly map: MapName;
   readonly rows: readonly string[];
   readonly enemy: EnemyPlan | null;
+  /** 생존형 공격 일정. 없으면 공격 없음 */
+  readonly waves: WavePlan | null;
+  /** 아직 안 열린 건물 (기획.md 7-2: 농장·저장고는 2맵부터) */
+  readonly locked: readonly BuildingKind[];
 }
 
 const MODES: Readonly<Record<GameMode, ModeSpec>> = {
-  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null },
-  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null },
-  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY },
+  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: STAGE_UNLOCKS },
+  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: STAGE_UNLOCKS },
+  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: [] },
+  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: [] },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
 function modeFromUrl(): GameMode | undefined {
   const stage = new URLSearchParams(window.location.search).get('stage');
   if (stage === '1') return 'stage1';
+  if (stage === '2') return 'stage2';
   if (stage === '3') return 'stage3';
   return undefined;
 }
@@ -114,10 +123,9 @@ export class GameScene extends Phaser.Scene {
     this.world = createWorld(parseMap(spec.rows), seedForGame(), spec.enemy);
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
     this.world.tutorialRules = this.mode === 'tutorial';
-    // 괴물 공격은 1스테이지부터 (튜토리얼은 배우는 데만 집중)
-    this.world.waves.enabled = this.mode === 'stage1';
-    // 1스테이지: 15분 버티면 승리 (6단계)
-    if (this.mode === 'stage1') this.world.waves.surviveSeconds = STAGE1_SURVIVE_SECONDS;
+    this.world.lockedBuildings = new Set(spec.locked);
+    // 괴물 공격은 생존형 스테이지만 (튜토리얼은 배우는 데만 집중). 그 시간을 버티면 승리
+    if (spec.waves) startWaves(this.world, spec.waves);
     this.stepper = createStepper(TICK_SECONDS, MAX_TICKS_PER_FRAME);
 
     const { grid, features } = this.world.map;

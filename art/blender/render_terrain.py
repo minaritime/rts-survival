@@ -1,6 +1,7 @@
 """
 지도 한 장 전체(바닥 + 절벽 + 괴물 입구)를 찍는다.
-  blender -b -P render_terrain.py -- <지도 .ts 파일> <출력.png> [샘플 수]
+  blender -b -P render_terrain.py -- <지도 .ts 파일> <출력.png> [샘플 수] [테마]
+테마: rock(기본, 바위 절벽) / forest(2맵 숲: # 칸이 빽빽한 침엽수, 바닥은 이끼 낀 흙)
 
 칸 (c, r) 은 Blender 늘리기 전 좌표로 x ∈ [c, c+1], y ∈ [-(r+1), -r] (r 이 클수록 남쪽).
 장면은 남북으로 늘려 찍으므로(common.STRETCH_Y) 바닥 칸이 그림에서 정확히 TILE_PX 정사각형이 된다.
@@ -35,7 +36,16 @@ def socket(sockets, name, kind):
     return next(s for s in sockets if s.name == name and s.type == kind)
 
 
-def ground_material():
+# 테마마다 바닥 색: (바탕 어두운 색, 바탕 밝은 색, 얼룩 색)
+GROUND_COLORS = {
+    'rock': ((0.008, 0.01, 0.016, 1), (0.035, 0.038, 0.048, 1), (0.07, 0.055, 0.042, 1)),
+    # 숲: 검푸른 흙 + 이끼 얼룩 (밤 숲이라 어둡게, 유닛이 묻히지 않을 만큼)
+    'forest': ((0.008, 0.012, 0.01, 1), (0.03, 0.042, 0.03, 1), (0.03, 0.06, 0.03, 1)),
+}
+
+
+def ground_material(theme='rock'):
+    dark, light, dust_color = GROUND_COLORS[theme]
     m = bpy.data.materials.new('ground')
     try:
         m.use_nodes = True
@@ -57,9 +67,9 @@ def ground_material():
     noise.inputs['Scale'].default_value = 0.6
     ramp = nodes.new('ShaderNodeValToRGB')
     ramp.color_ramp.elements[0].position = 0.3
-    ramp.color_ramp.elements[0].color = (0.008, 0.01, 0.016, 1)
+    ramp.color_ramp.elements[0].color = dark
     ramp.color_ramp.elements[1].position = 0.72
-    ramp.color_ramp.elements[1].color = (0.035, 0.038, 0.048, 1)
+    ramp.color_ramp.elements[1].color = light
     link(nt, noise.outputs['Fac'], ramp.inputs['Fac'])
 
     # 2층: 먼지 낀 갈색 얼룩 (경계가 또렷한 덩어리)
@@ -75,7 +85,7 @@ def ground_material():
     dust.data_type = 'RGBA'
     link(nt, dust_mask.outputs['Color'], socket(dust.inputs, 'Factor', 'VALUE'))
     link(nt, ramp.outputs['Color'], socket(dust.inputs, 'A', 'RGBA'))
-    socket(dust.inputs, 'B', 'RGBA').default_value = (0.07, 0.055, 0.042, 1)
+    socket(dust.inputs, 'B', 'RGBA').default_value = dust_color
 
     # 3층: 균열 (어둡게 곱하기)
     cracks = nodes.new('ShaderNodeTexVoronoi')
@@ -185,6 +195,75 @@ def build_cliffs(rows, root, rng):
     return add_mesh_object('cliffs', bm, rock_material(), root)
 
 
+TREE_HEIGHT = 1.5
+
+
+def build_forest(rows, root, rng):
+    """
+    숲 테마의 # 칸: 어두운 흙 받침 + 칸마다 침엽수 2~3그루 (줄기 + 겹친 원뿔 셋).
+    절벽처럼 나무 아래쪽을 남쪽으로 밀어 윗부분(잎)이 그 칸 위에 오게 한다. 가장자리 바닥에는 빛나는 버섯을 조금
+    """
+    soil, trunks, leaves, glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            if ch != '#':
+                continue
+            cx, cy = c + 0.5, -(r + 0.5)
+            bmesh.ops.create_cube(soil, size=2.0, matrix=Matrix.Translation((cx, cy, 0.005))
+                                  @ Matrix.Diagonal((0.52, 0.52, 0.005, 1)))
+            # 뒤(북)에서 앞(남)으로: 앞 나무가 뒤 나무를 덮어 빽빽해 보이게
+            for oy in (0.3, -0.05, -0.35):
+                for _ in range(rng.randint(1, 2)):
+                    h = TREE_HEIGHT * rng.uniform(0.75, 1.15)
+                    # 나무 그림의 가운데(잎 절반 높이)가 그 칸에 오도록 밑동을 남쪽으로 민다
+                    shift = h * 0.4 * common.HEIGHT_TO_SCREEN
+                    tx = cx + rng.uniform(-0.38, 0.38)
+                    ty = cy + oy + rng.uniform(-0.1, 0.1) - shift
+                    tree(trunks, leaves, tx, ty, h, rng)
+            # 숲 가장자리(아래가 빈 땅)에만 빛나는 버섯 (어두운 SF 숲의 분위기)
+            below = rows[r + 1][c] if r + 1 < len(rows) else '#'
+            if below != '#' and rng.random() < 0.25:
+                for _ in range(rng.randint(1, 3)):
+                    s = rng.uniform(0.03, 0.05)
+                    rough_boulder(glow, Vector((cx + rng.uniform(-0.4, 0.4), cy - 0.45, s * 0.5)), s, s * 0.6, rng, 0.01)
+    add_mesh_object('forest_soil', soil, common.material('soil', (0.01, 0.014, 0.01), roughness=0.95), root)
+    add_mesh_object('trunks', trunks, common.material('trunk', (0.035, 0.022, 0.015), roughness=0.9), root)
+    add_mesh_object('leaves', leaves, leaf_material(), root)
+    add_mesh_object('fungus', glow, common.material('fungus', (0.0, 0.2, 0.18), roughness=0.4, emission=(0.1, 1.0, 0.8),
+                                                    emission_strength=2.5), root)
+
+
+def tree(trunks, leaves, tx, ty, h, rng):
+    """침엽수 하나: 줄기 + 아래가 넓은 원뿔 셋"""
+    bmesh.ops.create_cone(trunks, cap_ends=True, segments=6, radius1=0.06, radius2=0.04, depth=h * 0.3,
+                          matrix=Matrix.Translation((tx, ty, h * 0.15)))
+    width = rng.uniform(0.32, 0.42)
+    for z0, frac in ((0.18, 1.0), (0.42, 0.75), (0.64, 0.48)):
+        depth = h * 0.4
+        made = bmesh.ops.create_cone(leaves, cap_ends=True, segments=7, radius1=width * frac, radius2=0.0, depth=depth,
+                                     matrix=Matrix.Translation((tx, ty, h * z0 + depth / 2))
+                                     @ Matrix.Rotation(rng.uniform(0, math.tau), 4, 'Z'))
+        for v in made['verts']:
+            v.co += Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), rng.uniform(-0.02, 0.02)))
+
+
+def leaf_material():
+    """잎: 검푸른 초록에 얼룩 (나무마다 같은 색이면 한 덩어리 판처럼 보임)"""
+    m = common.material('leaves', (0.02, 0.05, 0.03), roughness=0.8)
+    nt = m.node_tree
+    bsdf = nt.nodes.get('Principled BSDF')
+    coord = nt.nodes.new('ShaderNodeTexCoord')
+    noise = nt.nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 0.9
+    link(nt, coord.outputs['Object'], noise.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = (0.008, 0.025, 0.018, 1)
+    ramp.color_ramp.elements[1].color = (0.04, 0.085, 0.045, 1)
+    link(nt, noise.outputs['Fac'], ramp.inputs['Fac'])
+    link(nt, ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    return m
+
+
 def build_pebbles(rows, root, rng):
     """빈 땅에 작은 돌을 흩어 놓아 바닥이 밋밋하지 않게"""
     bm = bmesh.new()
@@ -206,7 +285,7 @@ def build_entrances(rows, root):
     plates, strips = bmesh.new(), bmesh.new()
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
-            if ch not in 'NE':
+            if ch not in 'NEW':
                 continue
             cx, cy = c + 0.5, -(r + 0.5)
             bmesh.ops.create_cube(plates, size=2.0,
@@ -225,6 +304,7 @@ def main():
     args = common.script_args()
     ts_path, out = args[0], args[1]
     samples = int(args[2]) if len(args) > 2 else 24
+    theme = args[3] if len(args) > 3 else 'rock'
     rows = read_rows(ts_path)
     width, height = len(rows[0]), len(rows)
     rng = random.Random(42)
@@ -240,9 +320,12 @@ def main():
     # 무늬는 물체 자기 좌표로 계산하므로, 키운 크기를 굳혀야 1 단위 = 1칸 이 된다
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     ground.parent = root
-    ground.data.materials.append(ground_material())
+    ground.data.materials.append(ground_material(theme))
 
-    build_cliffs(rows, root, rng)
+    if theme == 'forest':
+        build_forest(rows, root, rng)
+    else:
+        build_cliffs(rows, root, rng)
     build_pebbles(rows, root, rng)
     build_entrances(rows, root)
 

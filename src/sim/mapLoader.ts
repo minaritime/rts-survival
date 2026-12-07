@@ -12,7 +12,8 @@ export type TileKind =
   | 'hunt'
   | 'geyser'
   | 'entranceNorth'
-  | 'entranceEast';
+  | 'entranceEast'
+  | 'entranceWest';
 
 export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   '.': 'ground',
@@ -26,6 +27,7 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   G: 'geyser',
   N: 'entranceNorth',
   E: 'entranceEast',
+  W: 'entranceWest',
 };
 
 export interface MapFeatures {
@@ -40,6 +42,7 @@ export interface MapFeatures {
   readonly entrances: {
     readonly north: readonly Point[];
     readonly east: readonly Point[];
+    readonly west: readonly Point[];
   };
 }
 
@@ -107,6 +110,7 @@ export function parseMap(rows: readonly string[]): MapDef {
       entrances: {
         north: collect(kinds, 'entranceNorth'),
         east: collect(kinds, 'entranceEast'),
+        west: collect(kinds, 'entranceWest'),
       },
     },
   };

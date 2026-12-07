@@ -1,4 +1,5 @@
-import { BUILDINGS, FEEDER, HEAL_PER_SECOND } from '../../data/buildings.ts';
+import { BUILDINGS, FARM, FEEDER, HEAL_PER_SECOND } from '../../data/buildings.ts';
+import { START } from '../../data/commander.ts';
 import { rectDistance } from '../path.ts';
 import type { Building, Owner } from '../entities.ts';
 import { commanderOf, type World } from '../world.ts';
@@ -35,6 +36,30 @@ export function stepFeeders(world: World, dt: number): void {
   }
   if (gain > 0) world.stock.food = Math.min(world.foodCap, world.stock.food + gain);
   if (enemyGain > 0 && world.enemy) world.enemy.stock.food += enemyGain;
+}
+
+/**
+ * 식량 한도 다시 셈 (기획.md 4-2): 사령부 전 주머니 30, 다 지은 내 건물이 주는 한도 중 가장 큰 것(사령부 50)
+ * + 저장고마다 100. 넘치는 식량은 버려진다
+ */
+export function recomputeFoodCap(world: World): void {
+  const mine = world.buildings.filter((b) => b.complete && b.owner === 'player');
+  const base = Math.max(START.pocketFoodCap, ...mine.map((b) => BUILDINGS[b.kind].foodCap ?? 0));
+  const bonus = mine.reduce((sum, b) => sum + (BUILDINGS[b.kind].foodCapBonus ?? 0), 0);
+  world.foodCap = base + bonus;
+  world.stock.food = Math.min(world.stock.food, world.foodCap);
+}
+
+/** 농장: 다 지은 뒤 30초마다 식량 6 을 가진 편에 (내 것은 한도까지) */
+export function stepFarms(world: World, dt: number): void {
+  for (const b of world.buildings) {
+    if (b.kind !== 'farm' || !b.complete || b.hp <= 0) continue;
+    b.growSeconds += dt;
+    if (b.growSeconds < FARM.intervalSeconds) continue;
+    b.growSeconds -= FARM.intervalSeconds;
+    if (b.owner === 'player') world.stock.food = Math.min(world.foodCap, world.stock.food + FARM.food);
+    else if (world.enemy) world.enemy.stock.food += FARM.food;
+  }
 }
 
 /** 배급처 차지: 6칸 안에 있는 쪽 중 더 가까운 쪽. 거리가 같으면 지금 가진 쪽 (없으면 나) */

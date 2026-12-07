@@ -16,7 +16,7 @@ const PAD = 3;
 /** 그림자(반투명)는 잘라 낼 때 무시: 이보다 불투명해야 "그림" 으로 본다 */
 const ALPHA_MIN = 110;
 
-const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery'];
+const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery', 'farm', 'storage'];
 /** 거울 적 전용 그림 (render_sprites.py ENEMY_NAMES): 건물 + 보병 → <이름>_enemy 아이콘도 만든다 */
 const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer']);
 /** 이름과 (있으면) 그 적판 이름 */

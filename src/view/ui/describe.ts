@@ -1,4 +1,4 @@
-import { BUILDINGS, FEEDER, type BuildingKind } from '../../data/buildings.ts';
+import { BUILDINGS, FEEDER, type BuildingKind, FARM } from '../../data/buildings.ts';
 import { COMMANDER } from '../../data/commander.ts';
 import { isSoldier, UNITS, type UnitKind } from '../../data/units.ts';
 import { GAS } from '../../data/resources.ts';
@@ -83,6 +83,10 @@ export function buildingRole(kind: BuildingKind): string {
       return `가스 분출구 위에 짓습니다. 일꾼을 보내면 가스를 ${GAS.perTrip}씩 떠 옵니다 (한 번에 한 명)`;
     case 'turret':
       return `괴물을 쏘는 포탑. 공격 ${BUILDING_ATTACK.turret!.damage}, 사거리 ${BUILDING_ATTACK.turret!.range}`;
+    case 'farm':
+      return `${FARM.intervalSeconds}초마다 식량 ${FARM.food} (분당 ${(FARM.food * 60) / FARM.intervalSeconds}). 줄지 않습니다`;
+    case 'storage':
+      return `식량 한도 +${BUILDINGS.storage.foodCapBonus}`;
   }
 }
 
@@ -125,7 +129,7 @@ export function describeTile(world: World, tile: Point): SelectionText | null {
         : `켜짐: 분당 식량 ${FEEDER.foodPerMinute}이 들어옵니다`;
     return { title: '식량 배급처', status };
   }
-  if (at(f.entrances.north) || at(f.entrances.east)) return { title: '괴물 입구', status: '괴물이 이쪽으로 들어옵니다' };
+  if (at(f.entrances.north) || at(f.entrances.east) || at(f.entrances.west)) return { title: '괴물 입구', status: '괴물이 이쪽으로 들어옵니다' };
   if (f.geysers.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
     return { title: '가스 분출구', status: '위에 정제소를 지으면 일꾼이 가스를 떠 올 수 있습니다' };
   }

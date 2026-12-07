@@ -76,6 +76,9 @@ const BUILD_BUTTONS: readonly { readonly row: number; readonly col: number; read
   { row: 2, col: 1, kind: 'infantryLab' },
   // 가스 분출구가 있는 맵에서만 보인다 (기획.md 10장: 2맵부터)
   { row: 2, col: 0, kind: 'refinery' },
+  // 식량 건물: 2맵부터 (world.lockedBuildings). 가운뎃줄 빈 자리 F·G
+  { row: 1, col: 3, kind: 'farm' },
+  { row: 1, col: 4, kind: 'storage' },
 ];
 
 /** 건물이 뽑는 유닛의 버튼 자리 (스타처럼 일꾼 S, 소총병 A, 돌격병 D) */
@@ -215,7 +218,7 @@ export function commandsFor(world: World, selected: ReadonlySet<number>): readon
   const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0 && u.owner === 'player');
   if (units.some(canBuild)) {
     const hasGeysers = world.map.features.geysers.length > 0;
-    const shown = BUILD_BUTTONS.filter((b) => hasGeysers || !BUILDINGS[b.kind].onGeyser);
+    const shown = BUILD_BUTTONS.filter((b) => (hasGeysers || !BUILDINGS[b.kind].onGeyser) && !world.lockedBuildings.has(b.kind));
     return [ATTACK, STOP, HOLD, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
   }
   if (units.length > 0) return [ATTACK, STOP, HOLD];

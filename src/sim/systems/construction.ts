@@ -6,6 +6,7 @@ import { walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
 import { removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
+import { recomputeFoodCap } from './support.ts';
 
 /** 다 지었을 때: 체력을 채우고, 건물이 주는 것(식량 한도 등)을 준다 */
 function complete(world: World, building: Building): void {
@@ -14,7 +15,7 @@ function complete(world: World, building: Building): void {
   building.hp = Math.min(building.maxHp, Math.round(building.hp));
   if (building.owner !== 'player') return;
   const spec = BUILDINGS[building.kind];
-  if (spec.foodCap !== undefined) world.foodCap = Math.max(world.foodCap, spec.foodCap);
+  if (spec.foodCap !== undefined || spec.foodCapBonus !== undefined) recomputeFoodCap(world);
   world.stats.buildingsCompleted += 1;
 }
 

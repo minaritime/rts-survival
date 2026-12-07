@@ -138,7 +138,7 @@ function walkCreature(world: World, c: Creature, distance: number): void {
 /** 가장 가까운 괴물 입구 칸 */
 function nearestExit(world: World, c: Creature): Point | undefined {
   const e = world.map.features.entrances;
-  return [...e.north, ...e.east].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+  return [...e.north, ...e.east, ...e.west].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
 }
 
 /** 물러가기: 입구로 걸어가 맵 밖으로. 도착하면 true (치운다) */

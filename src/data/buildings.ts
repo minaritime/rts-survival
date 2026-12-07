@@ -10,7 +10,9 @@ export type BuildingKind =
   | 'barracks'
   | 'turret'
   | 'infantryLab'
-  | 'refinery';
+  | 'refinery'
+  | 'farm'
+  | 'storage';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -24,6 +26,8 @@ export interface BuildingSpec {
   readonly maxHp: number;
   /** 다 지으면 식량 저장 한도가 이 값 이상이 된다 */
   readonly foodCap?: number;
+  /** 다 지으면 식량 저장 한도에 이만큼 더한다 (저장고, 여러 개면 합) */
+  readonly foodCapBonus?: number;
   /** 다 지으면 보급(인구 상한)이 이만큼 는다 */
   readonly supply?: number;
   /**
@@ -83,7 +87,25 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   /** 가스 분출구 위에만 (기획.md 6장, 2맵부터) */
   refinery: { name: '정제소', width: 2, height: 2, mineral: 75, buildSeconds: 25, maxHp: 300, requires: ['commandCenter'], onGeyser: true },
   infantryLab: { name: '보병 연구소', width: 2, height: 2, mineral: 125, buildSeconds: 40, maxHp: 600, requires: ['barracks'] },
+  /** 식량 건물 (기획.md 6장, 2맵부터). 크기는 시제품에서 정함 */
+  farm: { name: '농장', width: 2, height: 2, mineral: 100, buildSeconds: 30, maxHp: 200, requires: ['commandCenter'] },
+  storage: {
+    name: '저장고',
+    width: 2,
+    height: 2,
+    mineral: 75,
+    buildSeconds: 20,
+    maxHp: 250,
+    requires: ['commandCenter'],
+    foodCapBonus: 100,
+  },
 };
+
+/** 농장 (기획.md 4-2): 30초마다 식량 6 (분당 12). 줄지 않음 */
+export const FARM = { food: 6, intervalSeconds: 30 } as const;
+
+/** 처음부터 열려 있지 않은 건물: 그 스테이지가 열어 줘야 짓는다 (기획.md 7-2: 2맵에서 농장·저장고) */
+export const STAGE_UNLOCKS: readonly BuildingKind[] = ['farm', 'storage'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

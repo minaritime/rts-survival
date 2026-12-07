@@ -105,6 +105,8 @@ JOBS = {
     'infantry_lab': lambda out, n: static(out, n, models.infantry_lab, frame_tiles=3.0, frame_height=4.0,
                                        stretch=True),
     'refinery': lambda out, n: static(out, n, models.refinery, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'farm': lambda out, n: static(out, n, models.farm, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'storage': lambda out, n: static(out, n, models.storage, frame_tiles=3.0, frame_height=4.0, stretch=True),
     'geyser': lambda out, n: static(out, n, models.geyser, frame_tiles=3.0, frame_height=4.0, stretch=True),
     'frame_1': lambda out, n: static(out, n, lambda r: models.construction_frame(r, 1.0), frame_tiles=2.0,
                                   frame_height=3.0, stretch=True),
@@ -137,7 +139,7 @@ JOBS = {
 ENEMY_NAMES = [
     'worker', 'rifleman', 'assault', 'medic', 'flamer',
     'command_center', 'command_center_frame', 'campfire', 'barricade', 'scrap_turret', 'supply_depot',
-    'barracks', 'turret', 'infantry_lab', 'refinery', 'frame_1', 'frame_2', 'frame_3',
+    'barracks', 'turret', 'infantry_lab', 'refinery', 'farm', 'storage', 'frame_1', 'frame_2', 'frame_3',
 ]
 
 

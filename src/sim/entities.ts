@@ -56,6 +56,8 @@ export interface Building {
   cooldown: number;
   /** 연구 중인 업그레이드 (한 건물에 하나씩). seconds = 지금까지 한 시간 */
   research: { readonly kind: UpgradeKind; readonly level: number; seconds: number } | null;
+  /** 농장: 다음 수확까지 쌓인 초 */
+  growSeconds: number;
 }
 
 export type Rally = { readonly kind: 'point'; readonly x: number; readonly y: number } | { readonly kind: 'node'; readonly nodeId: number };
@@ -84,6 +86,7 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBu
     selfBuild,
     cooldown: 0,
     research: null,
+    growSeconds: 0,
   };
 }
 

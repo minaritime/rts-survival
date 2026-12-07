@@ -79,3 +79,35 @@ export const WAVES = {
 
 /** 1맵 생존 시간 (기획.md 10장: 생존 15분) */
 export const STAGE1_SURVIVE_SECONDS = 15 * 60;
+
+/** 스테이지마다 다른 공격 일정 (기획.md 8-1 표 한 줄). 경고·최후의 파도·물러가기는 WAVES 공용 */
+export interface WavePlan {
+  readonly firstSeconds: number;
+  readonly intervalSeconds: number;
+  readonly firstValue: number;
+  readonly growth: number;
+  /** 이 번째 공격부터 돌진형 */
+  readonly chargerFromWave: number;
+  /** 이 시각(초)까지 버티면 승리 */
+  readonly surviveSeconds: number;
+}
+
+/** 1맵 초원: 15분, 6:00 첫 공격, 90초마다, 4 x 1.3^(n-1) */
+export const STAGE1_WAVES: WavePlan = {
+  firstSeconds: WAVES.firstSeconds,
+  intervalSeconds: WAVES.intervalSeconds,
+  firstValue: WAVES.firstValue,
+  growth: WAVES.growth,
+  chargerFromWave: WAVES.chargerFromWave,
+  surviveSeconds: STAGE1_SURVIVE_SECONDS,
+};
+
+/** 2맵 숲: 18분, 5:00 첫 공격, 75초마다, 8 x 1.18^(n-1) (기획.md 8-1) */
+export const STAGE2_WAVES: WavePlan = {
+  firstSeconds: 300,
+  intervalSeconds: 75,
+  firstValue: 8,
+  growth: 1.18,
+  chargerFromWave: 3,
+  surviveSeconds: 18 * 60,
+};

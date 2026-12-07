@@ -20,6 +20,8 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   turret: { done: 'turret', frame: 'frame_2' },
   infantryLab: { done: 'infantry_lab', frame: 'frame_2' },
   refinery: { done: 'refinery', frame: 'frame_2' },
+  farm: { done: 'farm', frame: 'frame_2' },
+  storage: { done: 'storage', frame: 'frame_2' },
 };
 
 export interface Placement {

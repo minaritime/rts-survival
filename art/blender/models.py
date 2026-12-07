@@ -572,6 +572,46 @@ def refinery(root):
     part('cube', 'feed_on', loc=(0.05, -0.45, 0.43), scale=(0.08, 0.01, 0.02), parent=root)
 
 
+def farm(root):
+    """농장 (2x2): 수경 재배 판 셋 (검은 흙 + 초록 잎 + 열매처럼 빛나는 분홍 꼬투리) + 위를 가로지르는 재배등 틀"""
+    random.seed(21)
+    _pad(root, 2.0)
+    for y in (-0.55, 0.0, 0.55):
+        bed = part('cube', 'armor_light', loc=(0, y, 0.18), scale=(0.82, 0.2, 0.08), parent=root)
+        common.bevel(bed, 0.02, 1)
+        part('cube', 'crust', loc=(0, y, 0.265), scale=(0.76, 0.15, 0.012), parent=root)
+        for i in range(6):
+            x = -0.62 + i * 0.25 + random.uniform(-0.04, 0.04)
+            leaf = part('ico', 'leaf', subdivisions=1, loc=(x, y, 0.36), scale=(0.13, 0.12, 0.12), parent=root)
+            common.flat_shading(leaf)
+            if random.random() < 0.7:
+                part('uv', 'pod', segments=8, ring_count=5, loc=(x + 0.05, y - 0.07, 0.45), scale=(0.045, 0.045, 0.045),
+                     parent=root)
+    # 뒤쪽 재배등 기둥 둘 + 빛 머리 (작물을 가리지 않게 뒤에만)
+    for x in (-0.82, 0.82):
+        part('cube', 'gun', loc=(x, 0.85, 0.4), scale=(0.035, 0.035, 0.38), parent=root)
+        part('cube', 'feed_on', loc=(x, 0.78, 0.8), scale=(0.08, 0.06, 0.02), parent=root)
+    part('cube', 'hull', loc=(0, 0.85, 0.78), scale=(0.86, 0.04, 0.03), parent=root)
+    part('cube', 'visor', loc=(0, -0.97, 0.1), scale=(0.5, 0.006, 0.02), parent=root)
+
+
+def storage(root):
+    """저장고 (2x2): 둥근 곡물 통 둘 + 낮은 창고 (노란 식량 빛 띠 = 배급처와 같은 색)"""
+    _pad(root, 2.0)
+    for x in (-0.45, 0.45):
+        silo = part('cyl', 'steel', vertices=16, loc=(x, 0.3, 0.55), scale=(0.36, 0.36, 0.5), parent=root)
+        common.bevel(silo, 0.02, 1)
+        part('uv', 'steel_light', segments=16, ring_count=8, loc=(x, 0.3, 1.05), scale=(0.36, 0.36, 0.16), parent=root)
+        part('cyl', 'armor_light', vertices=16, loc=(x, 0.3, 0.75), scale=(0.37, 0.37, 0.05), parent=root)
+        part('cyl', 'feed_on', vertices=16, loc=(x, 0.3, 0.4), scale=(0.365, 0.365, 0.02), parent=root)
+    shed = part('cube', 'hull', loc=(0, -0.48, 0.22), scale=(0.85, 0.38, 0.18), parent=root)
+    common.bevel(shed, 0.03, 1)
+    part('cube', 'armor', loc=(0, -0.48, 0.42), scale=(0.88, 0.4, 0.03), parent=root)
+    part('cube', 'pad', loc=(0, -0.87, 0.16), scale=(0.3, 0.02, 0.12), parent=root)
+    part('cube', 'feed_on', loc=(0, -0.89, 0.32), scale=(0.25, 0.006, 0.015), parent=root)
+    part('cube', 'visor', loc=(0.65, -0.87, 0.3), scale=(0.05, 0.006, 0.03), parent=root)
+
+
 def construction_frame(root, size):
     """짓는 중 (크기 공용): 받침 + 낮은 바닥판 + 네 귀퉁이 비계 기둥과 가로대 + 경고등"""
     _pad(root, size)

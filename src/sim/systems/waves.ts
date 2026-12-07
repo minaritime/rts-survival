@@ -1,4 +1,4 @@
-import { CREATURES, WAVES, type MonsterKind } from '../../data/monsters.ts';
+import { CREATURES, STAGE1_WAVES, WAVES, type MonsterKind, type WavePlan } from '../../data/monsters.ts';
 import { createCreature, isMonster } from '../entities.ts';
 import { nextRandom, pickOne } from '../random.ts';
 import { entranceDirections, type Direction, type World } from '../world.ts';
@@ -9,15 +9,26 @@ import { entranceDirections, type Direction, type World } from '../world.ts';
  * 다음 공격 방향은 미리 정해 두고 30초 전부터 화면이 알린다 (waveWarning).
  */
 
-export function waveValue(n: number): number {
-  return WAVES.firstValue * WAVES.growth ** (n - 1);
+export function waveValue(n: number, plan: WavePlan = STAGE1_WAVES): number {
+  return plan.firstValue * plan.growth ** (n - 1);
+}
+
+/** 생존형 공격을 켠다: 그 스테이지 일정으로 첫 공격 시각·버틸 시간을 맞춤 */
+export function startWaves(world: World, plan: WavePlan): void {
+  const w = world.waves;
+  w.enabled = true;
+  w.plan = plan;
+  w.number = 1;
+  w.lastAt = 0;
+  w.nextAt = plan.firstSeconds;
+  w.surviveSeconds = plan.surviveSeconds;
 }
 
 /** n 번째 공격에 올 괴물 수 */
-export function waveComposition(n: number): Readonly<Record<MonsterKind, number>> {
-  const value = waveValue(n);
+export function waveComposition(n: number, plan: WavePlan = STAGE1_WAVES): Readonly<Record<MonsterKind, number>> {
+  const value = waveValue(n, plan);
   const charger =
-    n >= WAVES.chargerFromWave ? Math.max(1, Math.round((value * WAVES.chargerShare) / CREATURES.charger.value)) : 0;
+    n >= plan.chargerFromWave ? Math.max(1, Math.round((value * WAVES.chargerShare) / CREATURES.charger.value)) : 0;
   const swarm = Math.max(1, Math.round(value - charger * CREATURES.charger.value));
   return { swarm, charger };
 }
@@ -26,7 +37,7 @@ export function waveComposition(n: number): Readonly<Record<MonsterKind, number>
 export function spawnWave(world: World, n: number, direction: Direction): void {
   const gates = world.map.features.entrances[direction];
   if (gates.length === 0) return;
-  const comp = waveComposition(n);
+  const comp = waveComposition(n, world.waves.plan);
   const kinds: MonsterKind[] = [...Array<MonsterKind>(comp.charger).fill('charger'), ...Array<MonsterKind>(comp.swarm).fill('swarm')];
   kinds.forEach((kind, i) => {
     const gate = gates[i % gates.length]!;
@@ -40,9 +51,9 @@ export function spawnWave(world: World, n: number, direction: Direction): void {
 }
 
 /** 다음 공격까지 간격: 끝나기 2분 전부터는 절반 (최후의 파도) */
-export function intervalAfter(at: number, surviveSeconds: number | null): number {
+export function intervalAfter(at: number, surviveSeconds: number | null, plan: WavePlan = STAGE1_WAVES): number {
   const final = surviveSeconds !== null && at >= surviveSeconds - WAVES.finalSeconds;
-  return final ? WAVES.intervalSeconds / 2 : WAVES.intervalSeconds;
+  return final ? plan.intervalSeconds / 2 : plan.intervalSeconds;
 }
 
 /** 끝나기 전에 아직 올 공격이 있는지 */
@@ -73,7 +84,7 @@ export function stepWaves(world: World, now: number): void {
   spawnWave(world, w.number, w.direction);
   w.lastAt = w.nextAt;
   w.number += 1;
-  w.nextAt += intervalAfter(w.nextAt, w.surviveSeconds);
+  w.nextAt += intervalAfter(w.nextAt, w.surviveSeconds, w.plan);
   w.direction = pickOne(world, entranceDirections(world));
 }
 

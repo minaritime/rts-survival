@@ -30,6 +30,8 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   barracks: 'barracks',
   infantryLab: 'infantry_lab',
   refinery: 'refinery',
+  farm: 'farm',
+  storage: 'storage',
   worker: 'worker',
   rifleman: 'rifleman',
   assault: 'assault',
@@ -65,6 +67,8 @@ const ENEMY_ART: ReadonlySet<string> = new Set([
   'turret',
   'infantry_lab',
   'refinery',
+  'farm',
+  'storage',
   'frame_1',
   'frame_2',
   'frame_3',
@@ -118,6 +122,8 @@ export const IMAGES = [
   'turret',
   'infantry_lab',
   'refinery',
+  'farm',
+  'storage',
   // 가스 분출구 (2x2, 그림 144x192)
   'geyser',
   // 짓는 중 (크기 공용 비계): 1칸, 2x2, 3x3
@@ -130,7 +136,7 @@ export type ImageKey = (typeof IMAGES)[number];
 export type SheetKey = keyof typeof SHEETS;
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
-export const TERRAIN_KEYS = { map1: 'terrain-map1', map3: 'terrain-map3' } as const;
+export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3' } as const;
 export type MapName = keyof typeof TERRAIN_KEYS;
 
 export function preloadAssets(scene: Phaser.Scene): void {

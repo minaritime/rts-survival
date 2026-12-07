@@ -1,8 +1,8 @@
-import { BUILDINGS, SUPPLY_MAX } from '../data/buildings.ts';
+import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../data/buildings.ts';
 import { TICKS_PER_SECOND, TICK_SECONDS } from '../data/constants.ts';
 import { UNITS } from '../data/units.ts';
 import { COMMANDER, START } from '../data/commander.ts';
-import { WAVES } from '../data/monsters.ts';
+import { STAGE1_WAVES, type WavePlan } from '../data/monsters.ts';
 import { ENEMY } from '../data/enemy.ts';
 import {
   createCommander,
@@ -26,7 +26,7 @@ import { stepProduction } from './systems/production.ts';
 import { stepResearch } from './research.ts';
 import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepSelfBuild } from './systems/construction.ts';
-import { stepFeeders, stepHealing } from './systems/support.ts';
+import { stepFarms, stepFeeders, stepHealing } from './systems/support.ts';
 import { stepHunger } from './systems/hunger.ts';
 import { stepUnits } from './systems/units.ts';
 import { setupEnemy, stepEnemyAi } from './ai/enemyAi.ts';
@@ -126,7 +126,7 @@ export interface EnemyHit {
 export type Objective = 'survive' | 'annihilate';
 
 /** 괴물 입구 방향 (map.features.entrances 의 키) */
-export type Direction = 'north' | 'east';
+export type Direction = 'north' | 'east' | 'west';
 
 /** 생존형 괴물 공격 일정 (data/monsters.ts WAVES) */
 export interface WaveState {
@@ -144,6 +144,8 @@ export interface WaveState {
   surviveSeconds: number | null;
   /** 괴물이 물러가기 시작한 시각. 아직이면 null */
   retreatAt: number | null;
+  /** 이 스테이지의 공격 일정 (waves.startWaves 가 맞춤) */
+  plan: WavePlan;
 }
 
 /** 화면에 잠깐 그리는 공격 (총알 선·근접 타격). 규칙에는 영향 없음 */
@@ -190,6 +192,8 @@ export interface World {
   outcome: Outcome;
   /** 튜토리얼 동안 켜짐: 짓기·채집이 빨라진다 (data/tutorial.ts). 튜토리얼이 끝나면 화면 쪽이 끈다 */
   tutorialRules: boolean;
+  /** 이 판에서 아직 못 짓는 건물 (data/buildings STAGE_UNLOCKS 중 스테이지가 안 연 것). 화면 쪽이 정한다 */
+  lockedBuildings: ReadonlySet<BuildingKind>;
   readonly waves: WaveState;
   readonly objective: Objective;
   /** 거울 적. 생존형 맵에서는 null */
@@ -251,7 +255,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     commanderId: commander.id,
     outcome: 'playing',
     tutorialRules: false,
-    waves: { enabled: false, number: 1, nextAt: WAVES.firstSeconds, lastAt: 0, direction: 'north', surviveSeconds: null, retreatAt: null },
+    lockedBuildings: new Set(),
+    waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, direction: 'north', surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
     rngState: seed,
@@ -303,7 +308,7 @@ export function stockOf(world: World, owner: Owner): Stock {
 /** 이 지도에 괴물 입구가 있는 방향 */
 export function entranceDirections(world: World): Direction[] {
   const e = world.map.features.entrances;
-  return (['north', 'east'] as const).filter((d) => e[d].length > 0);
+  return (['north', 'east', 'west'] as const).filter((d) => e[d].length > 0);
 }
 
 /** 유닛이 이 칸을 밟을 수 있는지 (지형 + 자원·건물) */
@@ -461,6 +466,7 @@ export function stepWorld(world: World): void {
   if (world.outcome !== 'playing') return;
   stepBerries(world, now);
   stepFeeders(world, TICK_SECONDS);
+  stepFarms(world, TICK_SECONDS);
   stepHealing(world, TICK_SECONDS);
   stepHunger(world, TICK_SECONDS);
   // 화면 효과는 0.2초만 남긴다

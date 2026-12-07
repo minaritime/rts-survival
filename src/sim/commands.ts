@@ -254,6 +254,7 @@ export function commandBuild(
   const owner = findUnit(world, unitIds[0] ?? -1)?.owner ?? 'player';
   unitIds = unitIds.filter((id) => findUnit(world, id)?.owner === owner);
   if (world.outcome !== 'playing' || unitIds.length === 0 || missingRequirement(world, kind, owner) !== null) return null;
+  if (owner === 'player' && world.lockedBuildings.has(kind)) return null;
   const spec = BUILDINGS[kind];
   const stock = stockOf(world, owner);
   if (!canAfford(stock, costOf(spec)) || !canPlace(world, kind, at, unitIds)) return null;

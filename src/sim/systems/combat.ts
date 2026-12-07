@@ -1,7 +1,6 @@
 import { BUILDINGS } from '../../data/buildings.ts';
 import { isSoldier, UNITS } from '../../data/units.ts';
 import { MIN_DAMAGE } from '../../data/upgrades.ts';
-import { START } from '../../data/commander.ts';
 import {
   AUTO_ACQUIRE_EXTRA,
   BUILDING_ARMOR,
@@ -23,6 +22,7 @@ import { countsAsBase, findCreature, findUnit, isWalkable, removeBuilding, stock
 import { costOf, refund } from '../cost.ts';
 import { refundResearch } from '../research.ts';
 import { healInPlace, stepMedic } from './heal.ts';
+import { recomputeFoodCap } from './support.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
 
 /**
@@ -360,13 +360,6 @@ function rectGap(a: Building, b: Building): number {
   const dx = Math.max(0, a.x - (b.x + b.width - 1), b.x - (a.x + a.width - 1));
   const dy = Math.max(0, a.y - (b.y + b.height - 1), b.y - (a.y + a.height - 1));
   return Math.hypot(dx, dy);
-}
-
-/** 식량 한도 다시 셈: 사령부 전 주머니 30, 다 지은 내 건물이 주는 한도 중 가장 큰 것 */
-export function recomputeFoodCap(world: World): void {
-  const caps = world.buildings.filter((b) => b.complete && b.owner === 'player').map((b) => BUILDINGS[b.kind].foodCap ?? 0);
-  world.foodCap = Math.max(START.pocketFoodCap, ...caps);
-  world.stock.food = Math.min(world.stock.food, world.foodCap);
 }
 
 /** 사냥감이 죽은 자리(막혔으면 가까운 빈 칸)에 고기를 남긴다 */
