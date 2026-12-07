@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
-import { commandAttack, commandAttackMove, commandSmart } from '../sim/commands.ts';
+import { commandAttack, commandAttackMove, commandMove, commandSmart } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
 import type { Creature, Unit } from '../sim/entities.ts';
 import { buildingAt, commanderOf, nodeAt, type World } from '../sim/world.ts';
@@ -140,7 +140,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       if (!pointer.leftButtonDown()) return; // 오른쪽 클릭 = 취소
       // 괴물·적이면 공격, 건물이면 공격(내 건물은 강제 공격), 땅이면 공격하며 이동
       const t = tileOf(at);
-      const own = foe ? undefined : buildingAt(world, t.x, t.y);
+      const own = foe ? undefined : seenBuildingAt(world, t);
       if (foe) commandAttack(world, myUnits(), foe.id);
       else if (own) commandAttack(world, myUnits(), own.id);
       else commandAttackMove(world, myUnits(), t);
@@ -156,10 +156,13 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
         pingAt(unitScreenPos(foe, deps.getAlpha()), 'attack');
         return;
       }
-      commandSmart(world, [...selected], t);
+      // 안개 속 적 건물 자리는 그냥 땅 (안 본 건물을 공격하러 가면 위치가 새어 나감)
+      const building = seenBuildingAt(world, t);
+      const hidden = !building && buildingAt(world, t.x, t.y) !== undefined;
+      if (hidden && hasUnits) commandMove(world, myUnits(), t);
+      else commandSmart(world, [...selected], t);
       if (!hasUnits && !hasProducer) return;
       // 적 건물이면 빨강, 자원·건물을 찍었으면 노랑(그 칸 한가운데), 땅이면 초록(누른 자리)
-      const building = buildingAt(world, t.x, t.y);
       const center = { x: (t.x + 0.5) * TILE_SIZE, y: (t.y + 0.5) * TILE_SIZE };
       if (building?.owner === 'enemy' && hasUnits) {
         pingAt(center, 'attack');
@@ -243,9 +246,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     const creature = unitAt(visibleCreatures(world), at, alpha);
     if (creature) return creature.id;
     const t = tileOf(at);
-    const building = buildingAt(world, t.x, t.y);
-    const seen = building && (building.owner === 'player' || isBuildingExplored(world, building)) ? building : undefined;
-    return seen?.id ?? nodeAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y + 1)?.id;
+    return seenBuildingAt(world, t)?.id ?? nodeAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y + 1)?.id;
   }
 
   /** 유닛·건물들 가운데로 화면 이동 */
@@ -338,4 +339,11 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       box.strokeRect(x, y, w, h);
     },
   };
+}
+
+/** 이 칸의 건물 (적 건물은 한 번 본 곳일 때만: 안개 속 건물은 없는 것으로) */
+function seenBuildingAt(world: World, t: Point): ReturnType<typeof buildingAt> {
+  const building = buildingAt(world, t.x, t.y);
+  if (!building) return undefined;
+  return building.owner === 'player' || isBuildingExplored(world, building) ? building : undefined;
 }

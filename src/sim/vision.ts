@@ -122,11 +122,7 @@ export function isExploredAt(world: World, x: number, y: number): boolean {
   return i >= 0 && v.explored[i] === 1;
 }
 
-/** 건물: 자리 칸 중 하나라도 보이면/본 적 있으면 */
-export function isBuildingVisible(world: World, b: Building): boolean {
-  return anyTile(b, (x, y) => isVisibleAt(world, x, y));
-}
-
+/** 건물: 자리 칸 중 하나라도 본 적 있으면 */
 export function isBuildingExplored(world: World, b: Building): boolean {
   return anyTile(b, (x, y) => isExploredAt(world, x, y));
 }
