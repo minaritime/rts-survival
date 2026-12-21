@@ -17,7 +17,7 @@ export interface Pings {
 }
 
 const LIFE_MS = 600;
-const COLORS: Readonly<Record<PingKind, number>> = { move: 0x52c41a, target: 0xfadb14, attack: 0xff4d4f };
+export const PING_COLORS: Readonly<Record<PingKind, number>> = { move: 0x52c41a, target: 0xfadb14, attack: 0xff4d4f };
 
 interface Ping {
   readonly x: number;
@@ -38,7 +38,7 @@ export function createPings(): Pings {
       for (const p of pings) {
         const t = (nowMs - p.bornMs) / LIFE_MS;
         const alpha = 1 - t;
-        const color = COLORS[p.kind];
+        const color = PING_COLORS[p.kind];
         // 납작한 고리 둘 (비스듬히 내려다보는 땅에 맞게 가로로 넓게)
         const r = 26 * (1 - t) + 8;
         g.lineStyle(3, color, alpha);

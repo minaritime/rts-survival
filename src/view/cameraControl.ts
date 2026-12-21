@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { ScreenPoint } from './coords.ts';
 import type { Cursor } from './cursor.ts';
 
-/** 화면 이동 속도 (픽셀/초) */
+/** 화면 이동 속도 (화면 픽셀/초, 멀리서 볼수록 지도로는 빨라짐) */
 const SCROLL_SPEED = 1100;
 /** 커서가 화면 가장자리에서 이만큼 안에 있으면 그쪽으로 이동 (픽셀) */
 const EDGE_SIZE = 14;
@@ -59,7 +59,7 @@ export function createCameraControl(
       const sy = Math.sign(dy);
       if (sx === 0 && sy === 0) return;
       // 대각선도 같은 속도로 (방향 길이를 1로 맞춤)
-      const distance = (SCROLL_SPEED * deltaMs) / 1000 / Math.hypot(sx, sy);
+      const distance = (SCROLL_SPEED * deltaMs) / 1000 / Math.hypot(sx, sy) / cam.zoom;
       cam.scrollX += sx * distance;
       cam.scrollY += sy * distance;
     },

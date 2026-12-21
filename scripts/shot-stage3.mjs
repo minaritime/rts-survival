@@ -72,7 +72,7 @@ const p = await page.evaluate((id) => {
   const s = window.__rtsGame.scene.getScene('game');
   const u = s.world.units.find((x) => x.id === id);
   const cam = s.cameras.main;
-  return { x: u.x * 48 + 24 - cam.scrollX, y: u.y * 48 + 24 - cam.scrollY };
+  return { x: (u.x * 48 + 24 - cam.worldView.x) * cam.zoom, y: (u.y * 48 + 24 - cam.worldView.y) * cam.zoom };
 }, army.id);
 await page.mouse.click(p.x, p.y);
 await page.waitForTimeout(300);

@@ -37,7 +37,7 @@ const tileToScreen = (tx, ty) =>
   page.evaluate(
     ({ tx, ty, tile }) => {
       const cam = window.__rtsGame.scene.getScene('game').cameras.main;
-      return { x: tx * tile + tile / 2 - cam.scrollX, y: ty * tile + tile / 2 - cam.scrollY };
+      return { x: (tx * tile + tile / 2 - cam.worldView.x) * cam.zoom, y: (ty * tile + tile / 2 - cam.worldView.y) * cam.zoom };
     },
     { tx, ty, tile: TILE },
   );
@@ -114,7 +114,7 @@ const c = await page.evaluate(() => {
   const s = window.__rtsGame.scene.getScene('game');
   const u = s.world.units[0];
   const cam = s.cameras.main;
-  return { x: u.x * 48 + 24 - cam.scrollX, y: u.y * 48 + 24 - cam.scrollY };
+  return { x: (u.x * 48 + 24 - cam.worldView.x) * cam.zoom, y: (u.y * 48 + 24 - cam.worldView.y) * cam.zoom };
 });
 await page.mouse.click(c.x + 150, c.y + 60);
 if ((await selectedCount()) !== 0) errors.push('빈 땅을 클릭해도 선택이 안 풀림');
@@ -265,8 +265,8 @@ if ((await world('w.buildings.find((b) => b.kind === "commandCenter").rally?.kin
 const box = await page.evaluate(() => {
   const s = window.__rtsGame.scene.getScene('game');
   const cam = s.cameras.main;
-  const xs = s.world.units.map((u) => u.x * 48 + 24 - cam.scrollX);
-  const ys = s.world.units.map((u) => u.y * 48 + 24 - cam.scrollY);
+  const xs = s.world.units.map((u) => (u.x * 48 + 24 - cam.worldView.x) * cam.zoom);
+  const ys = s.world.units.map((u) => (u.y * 48 + 24 - cam.worldView.y) * cam.zoom);
   return { x0: Math.min(...xs) - 30, y0: Math.min(...ys) - 50, x1: Math.max(...xs) + 30, y1: Math.max(...ys) + 20 };
 });
 await page.mouse.move(box.x0, box.y0);
@@ -370,7 +370,7 @@ await page.waitForTimeout(300);
 await shot('20a-alert-edge.png');
 await page.evaluate(() => {
   const s = window.__rtsGame.scene.getScene('game');
-  const gates = s.world.map.features.entrances[s.world.waves.direction];
+  const gates = s.world.map.features.entrances[s.world.waves.directions[0]];
   s.cameras.main.centerOn(gates[0].x * 48, gates[0].y * 48 + 200);
 });
 await page.waitForTimeout(300);

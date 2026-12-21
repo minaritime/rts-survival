@@ -31,7 +31,10 @@ import { startWaves } from '../sim/systems/waves.ts';
 import { enableNight } from '../sim/night.ts';
 import { enableVision } from '../sim/vision.ts';
 import { createFogLayer, type FogLayer } from './fogLayer.ts';
-import { createPings, type Pings } from './commandPings.ts';
+import { createPings, PING_COLORS, type Pings } from './commandPings.ts';
+import { createHudCamera } from './hudCamera.ts';
+import { createNoticeFeed, type NoticeFeed } from './noticeFeed.ts';
+import { createZoomControl, type ZoomControl } from './zoom.ts';
 
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
@@ -100,6 +103,9 @@ export class GameScene extends Phaser.Scene {
   /** 괴물 퇴각 번쩍임을 한 번만 */
   private flashedRetreat = false;
   private pings!: Pings;
+  private hudCamera!: Phaser.Cameras.Scene2D.Camera;
+  private zoom!: ZoomControl;
+  private notices!: NoticeFeed;
   private mode: GameMode = 'tutorial';
   private groundOverlay!: Phaser.GameObjects.Graphics;
   private topOverlay!: Phaser.GameObjects.Graphics;
@@ -151,15 +157,15 @@ export class GameScene extends Phaser.Scene {
     this.topOverlay = this.add.graphics().setDepth(DEPTH.topOverlay);
 
     const main = this.cameras.main;
-    // 아래 판이 지도 끝을 가리지 않게 그 높이만큼 더 내려갈 수 있게 한다 (위 줄은 바탕이 없어 안 가림)
-    main.setBounds(0, 0, worldWidth, worldHeight + BOTTOM_PANEL_HEIGHT);
+    const isRunning = (): boolean => this.pauseMenu?.running ?? false;
+    const cursorAt = (): { x: number; y: number } => ({ x: this.cursor.x, y: this.cursor.y });
+    this.zoom = createZoomControl(this, { width: worldWidth, height: worldHeight }, BOTTOM_PANEL_HEIGHT, cursorAt, isRunning);
+    this.hudCamera = createHudCamera(this);
     main.centerOn((features.start.x + 0.5) * TILE_SIZE, (features.start.y + 0.5) * TILE_SIZE);
     this.lastScroll = { x: main.scrollX, y: main.scrollY };
 
-    const isRunning = (): boolean => this.pauseMenu?.running ?? false;
-    const cursorAt = (): { x: number; y: number } => ({ x: this.cursor.x, y: this.cursor.y });
-
-    this.minimap = createMinimap(this, worldWidth, worldHeight, grid.width, grid.height, cursorAt, isRunning);
+    const isTargeting = (): boolean => this.unitInput?.targeting ?? false;
+    this.minimap = createMinimap(this, worldWidth, worldHeight, grid.width, grid.height, cursorAt, isRunning, isTargeting);
     this.cursor = createCursor(this);
     this.hud = createHud(this, this.minimap.camera, {
       isActive: isRunning,
@@ -180,23 +186,28 @@ export class GameScene extends Phaser.Scene {
     this.cameraControl = createCameraControl(this, this.cursor, this.minimap.contains);
     this.tutorialView = createTutorialView(this, this.minimap.camera, () => this.hud.layout);
     this.pings = createPings();
+    this.notices = createNoticeFeed(this, this.minimap, () => this.hud.layout, cursorAt, isRunning);
     this.unitInput = createUnitInput(this, {
       getWorld: () => this.world,
       getAlpha: () => this.stepper.alpha,
       cursorAt,
       isBlockedAt: (p) =>
-        this.minimap.contains(p) || this.hud.blocks(p) || this.stageDialog.contains(p) || this.resultDialog.contains(p),
+        this.minimap.contains(p) || this.hud.blocks(p) || this.notices.contains(p) || this.stageDialog.contains(p) || this.resultDialog.contains(p),
       isActive: isRunning,
       isPlacing: () => this.placement?.active ?? false,
       minimapCamera: this.minimap.camera,
-      onPing: (x, y, kind) => this.pings.add(x, y, kind),
+      minimapPoint: (p) => (this.minimap.contains(p) ? this.minimap.toWorld(p) : null),
+      onPing: (x, y, kind) => {
+        this.pings.add(x, y, kind);
+        this.minimap.ring(x, y, PING_COLORS[kind], 'order');
+      },
     });
     // unitInput 다음에 만든다: 같은 클릭에서 unitInput 이 먼저 "놓는 중" 을 보고 양보해야 함
     this.placement = createPlacement(this, {
       getWorld: () => this.world,
       getBuilders: () => this.builders(),
       cursorAt,
-      isBlockedAt: (p) => this.minimap.contains(p) || this.hud.blocks(p) || this.stageDialog.contains(p),
+      isBlockedAt: (p) => this.minimap.contains(p) || this.hud.blocks(p) || this.notices.contains(p) || this.stageDialog.contains(p),
       isActive: isRunning,
       minimapCamera: this.minimap.camera,
     });
@@ -241,6 +252,7 @@ export class GameScene extends Phaser.Scene {
     this.fog.update(this.world);
     drawOverlays(this.groundOverlay, this.topOverlay, this.world, alpha, this.unitInput.selected, this.unitInput.inspected);
     this.pings.draw(this.groundOverlay, performance.now());
+    this.notices.update(this.world);
     this.minimap.update(this.world, time);
     this.waveAlert.update(this.world, time);
     this.enemyHud.update(this.world);
@@ -292,6 +304,8 @@ export class GameScene extends Phaser.Scene {
 
   private layout(width: number, height: number): void {
     this.cameras.main.setSize(width, height);
+    this.hudCamera.setSize(width, height);
+    this.zoom.layout();
     this.hud.resize(width, height);
     this.cursor.resize(width, height);
     this.minimap.layout(this.hud.layout.minimap);

@@ -1,7 +1,7 @@
 import { UPGRADES, type UpgradeKind, type UpgradeLevel } from '../data/upgrades.ts';
 import { pay, refund } from './cost.ts';
 import type { Building, Owner } from './entities.ts';
-import { stockOf, type World } from './world.ts';
+import { notify, stockOf, type World } from './world.ts';
 
 /**
  * 업그레이드 연구 (기획.md 5-1). 연구하는 건물에서 한 번에 하나씩, 값은 시작할 때 낸다.
@@ -71,6 +71,7 @@ export function stepResearch(world: World, dt: number): void {
     r.seconds += dt;
     if (r.seconds + 1e-9 < levelSpec(r.kind, r.level).seconds) continue;
     world.upgrades[b.owner][r.kind] = r.level;
+    notify(world, b, { kind: 'research', what: r.kind });
     b.research = null;
   }
 }

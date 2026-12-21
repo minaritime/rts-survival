@@ -5,6 +5,7 @@ import { tileToPx, unitScreenPos } from './coords.ts';
 import { DEPTH } from './palette.ts';
 import type { HudLayout } from './ui/layout.ts';
 import { ALPHA, COLOR, FONT, RADIUS, SPACE, textStyle } from './ui/tokens.ts';
+import { makeFixer } from './ui/widgets.ts';
 
 const PAD = SPACE.md;
 const ARROW_COLOR = COLOR.quest;
@@ -56,13 +57,7 @@ export function createTutorialView(
   minimapCamera: Phaser.Cameras.Scene2D.Camera,
   getLayout: () => HudLayout,
 ): TutorialView {
-  const fixed = <T extends Phaser.GameObjects.GameObject & { setScrollFactor(x: number): T; setDepth(d: number): T }>(
-    obj: T,
-  ): T => {
-    obj.setScrollFactor(0).setDepth(DEPTH.hud);
-    minimapCamera.ignore(obj);
-    return obj;
-  };
+  const fixed = makeFixer(minimapCamera);
 
   const panel = fixed(scene.add.graphics());
   const header = fixed(scene.add.text(0, 0, '', textStyle(FONT.body, COLOR.questText)));
@@ -105,8 +100,8 @@ export function createTutorialView(
     // 화면 밖: 화면 가운데에서 대상 쪽으로, 화면 끝 안쪽에 화살표
     const cx = cam.width / 2;
     const cy = cam.height / 2;
-    const sx = point.x - view.x;
-    const sy = point.y - view.y;
+    const sx = (point.x - view.x) * cam.zoom;
+    const sy = (point.y - view.y) * cam.zoom;
     const angle = Math.atan2(sy - cy, sx - cx);
     const scale = Math.min(
       Math.abs((cx - EDGE_INSET) / (Math.cos(angle) || 1e-6)),

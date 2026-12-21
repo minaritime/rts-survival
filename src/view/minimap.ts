@@ -20,13 +20,34 @@ export interface Minimap {
    * 공격이 30초 안에 오면 그 방향 입구가 깜박인다
    */
   update(world: World, timeMs: number): void;
+  /** 화면 좌표 → 그 미니맵 자리의 지도 픽셀 */
+  toWorld(point: ScreenPoint): ScreenPoint;
+  /** 미니맵에 고리를 잠깐 그린다 (지도 픽셀 좌표). order = 명령한 자리, notice = 완료 알림 (더 크고 오래) */
+  ring(x: number, y: number, color: number, kind: RingKind): void;
   /** HUD 배치(ui/layout.ts)가 정한 자리로 옮긴다 */
   layout(at: { readonly x: number; readonly y: number }): void;
+}
+
+export type RingKind = 'order' | 'notice';
+
+/** 고리: 사라지기까지 밀리초, 가장 큰 반지름 (미니맵 픽셀), 되풀이 횟수 */
+const RINGS: Readonly<Record<RingKind, { ms: number; radius: number; waves: number }>> = {
+  order: { ms: 700, radius: 7, waves: 1 },
+  notice: { ms: 2400, radius: 12, waves: 3 },
+};
+
+interface Ring {
+  readonly x: number;
+  readonly y: number;
+  readonly color: number;
+  readonly kind: RingKind;
+  readonly bornMs: number;
 }
 
 /**
  * cursorAt: 지금 커서의 화면 좌표 (마우스를 가둔 동안은 게임이 그리는 커서, cursor.ts)
  * isActive: 일시정지 중이면 false (그동안 클릭은 무시)
+ * isTargeting: 공격할 곳을 고르는 중이면 true (그때 왼쪽 클릭은 화면 이동이 아니라 명령, unitInput.ts)
  */
 export function createMinimap(
   scene: Phaser.Scene,
@@ -36,6 +57,7 @@ export function createMinimap(
   tilesHigh: number,
   cursorAt: () => ScreenPoint,
   isActive: () => boolean,
+  isTargeting: () => boolean,
 ): Minimap {
   const width = tilesWide * MINIMAP_TILE;
   const height = tilesHigh * MINIMAP_TILE;
@@ -84,6 +106,20 @@ export function createMinimap(
     }
   };
 
+  let rings: Ring[] = [];
+  const drawRings = (): void => {
+    const now = performance.now();
+    rings = rings.filter((r) => now - r.bornMs < RINGS[r.kind].ms);
+    for (const r of rings) {
+      const spec = RINGS[r.kind];
+      const t = (((now - r.bornMs) / spec.ms) * spec.waves) % 1;
+      // 명령은 줄어들고(그리로 모임), 알림은 퍼진다
+      const radius = (r.kind === 'order' ? spec.radius * (1 - t) + 1 : spec.radius * t + 2) / zoom;
+      dots.lineStyle(2 / zoom, r.color, 1 - t * 0.7);
+      dots.strokeCircle(r.x, r.y, radius);
+    }
+  };
+
   const isOnMinimap = (p: ScreenPoint): boolean =>
     p.x >= camera.x && p.x <= camera.x + width && p.y >= camera.y && p.y <= camera.y + height;
 
@@ -97,7 +133,7 @@ export function createMinimap(
   let dragging = false;
   scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
     const at = cursorAt();
-    if (!isActive() || !pointer.leftButtonDown() || !isOnMinimap(at)) return;
+    if (!isActive() || isTargeting() || !pointer.leftButtonDown() || !isOnMinimap(at)) return;
     dragging = true;
     moveMainCameraTo(at);
   });
@@ -108,8 +144,17 @@ export function createMinimap(
   return {
     camera,
     contains: isOnMinimap,
+    toWorld: (p) => {
+      const w = camera.getWorldPoint(p.x, p.y);
+      return { x: w.x, y: w.y };
+    },
+    ring(x, y, color, kind) {
+      // 명령 자리는 마지막 것 하나만
+      rings = [...rings.filter((r) => kind === 'notice' || r.kind !== 'order'), { x, y, color, kind, bornMs: performance.now() }];
+    },
     update(world, timeMs) {
       drawDots(world, timeMs);
+      drawRings();
       // 끄는 중이면 커서를 따라간다 (마우스를 가둔 동안은 pointermove 위치가 안 바뀌어서 매 프레임 확인)
       const at = cursorAt();
       if (dragging && isActive() && isOnMinimap(at)) moveMainCameraTo(at);

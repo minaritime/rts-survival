@@ -22,6 +22,7 @@ import { COLOR, FONT, RADIUS, SPACE, textStyle } from './tokens.ts';
 import { hotkeyBadge, makeFixer } from './widgets.ts';
 import { costLine, researchButtons, shortLine } from './researchButtons.ts';
 import { costOf } from '../../sim/cost.ts';
+import { drawUpgradeSymbol, type UpgradeSymbol } from './upgradeSymbol.ts';
 
 /** 명령 버튼이 쓰는 것: 게임 상태 + 화면 쪽 동작(건물 자리 고르기 시작) */
 export interface CommandContext {
@@ -54,7 +55,7 @@ export interface CommandButton {
   run(ctx: CommandContext): void;
 }
 
-type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | 'weapon' | 'shield';
+type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | UpgradeSymbol;
 
 const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[row]![col]!;
 
@@ -260,23 +261,6 @@ function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, do
       g.strokeCircle(x, y, 3);
     }
   }
-}
-
-/** 보병 공격 연구: 위로 선 총신 둘 / 보병 방어 연구: 방패 */
-function drawUpgradeSymbol(g: Phaser.GameObjects.Graphics, symbol: 'weapon' | 'shield', cx: number, cy: number, alpha: number): void {
-  if (symbol === 'weapon') {
-    g.fillStyle(0xff7a45, alpha);
-    for (const dx of [-6, 6]) {
-      g.fillRect(cx + dx - 2, cy - 15, 4, 20);
-      g.fillRect(cx + dx - 4, cy + 3, 8, 6);
-    }
-    return;
-  }
-  g.fillStyle(0x69b1ff, alpha);
-  g.fillTriangle(cx - 12, cy - 2, cx + 12, cy - 2, cx, cy + 14);
-  g.fillRect(cx - 12, cy - 14, 24, 12);
-  g.lineStyle(2, 0xe6f4ff, alpha);
-  g.lineBetween(cx, cy - 12, cx, cy + 10);
 }
 
 /** 기호: 정지(네모), 취소(X), 공격(조준경), 연구(총신·방패 + 단계 점) */

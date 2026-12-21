@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
-import { commandAttack, commandAttackMove, commandMove, commandSmart } from '../sim/commands.ts';
+import { commandAttack, commandAttackMove, commandMove, commandSmart, nearestWalkable } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
 import type { Creature, Unit } from '../sim/entities.ts';
 import { buildingAt, commanderOf, nodeAt, type World } from '../sim/world.ts';
@@ -54,6 +54,8 @@ export interface UnitInputDeps {
   /** 건물 자리를 고르는 중이면 지도 클릭을 placement.ts 에 양보한다 */
   readonly isPlacing: () => boolean;
   readonly minimapCamera: Phaser.Cameras.Scene2D.Camera;
+  /** 미니맵 위면 그 자리의 지도 픽셀, 아니면 null (미니맵을 눌러 명령하기) */
+  readonly minimapPoint: (p: ScreenPoint) => ScreenPoint | null;
   /** 명령을 내린 자리 표시 (지도 픽셀 좌표) */
   readonly onPing: (x: number, y: number, kind: PingKind) => void;
 }
@@ -130,7 +132,13 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
 
   scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
     const screen = deps.cursorAt();
-    if (!deps.isActive() || deps.isPlacing() || deps.isBlockedAt(screen)) return;
+    if (!deps.isActive() || deps.isPlacing()) return;
+    const onMinimap = deps.minimapPoint(screen);
+    if (onMinimap) {
+      commandOnMinimap(pointer, onMinimap);
+      return;
+    }
+    if (deps.isBlockedAt(screen)) return;
     const world = deps.getWorld();
     const at = toWorld(screen);
     const foe = unitAt(visibleCreatures(world), at, deps.getAlpha()) ?? unitAt(enemyUnits(world), at, deps.getAlpha());
@@ -177,6 +185,25 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     const shift = (pointer.event as MouseEvent | undefined)?.shiftKey ?? false;
     drag = { startWorld: toWorld(screen), startScreen: screen, additive: shift };
   });
+
+  /**
+   * 미니맵 클릭으로 명령 (12/21 사용자 요청): 오른쪽 = 이동(건물을 골랐으면 집결 지점), A 다음 왼쪽 = 공격하며 이동.
+   * 그냥 왼쪽 클릭은 화면 이동 (minimap.ts). 점이 작으니 막힌 곳을 찍으면 가장 가까운 걸을 수 있는 칸으로 간다
+   */
+  function commandOnMinimap(pointer: Phaser.Input.Pointer, at: WorldPoint): void {
+    const world = deps.getWorld();
+    const tile = nearestWalkable(world, tileOf(at));
+    if (targeting) {
+      targeting = false;
+      if (!pointer.leftButtonDown() || !tile) return;
+      if (commandAttackMove(world, myUnits(), tile)) pingAt(at, 'attack');
+      return;
+    }
+    if (!pointer.rightButtonDown() || !tile) return;
+    const units = myUnits();
+    const ordered = units.length > 0 ? commandMove(world, units, tile) : commandSmart(world, [...selected], tile);
+    if (ordered) pingAt(at, 'move');
+  }
 
   scene.input.on('pointerup', () => {
     if (!drag) return;

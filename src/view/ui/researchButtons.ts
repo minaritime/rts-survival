@@ -5,6 +5,7 @@ import { commandCancelResearch, commandResearch, levelSpec, nextLevel, researchB
 import type { World } from '../../sim/world.ts';
 import type { CommandButton } from './commandCard.ts';
 import { COMMAND_HOTKEYS } from './layout.ts';
+import { UPGRADE_SYMBOLS } from './upgradeSymbol.ts';
 
 /** "미네랄 100, 가스 100" (가스가 없으면 미네랄만) */
 export function costLine(cost: Cost): string {
@@ -22,9 +23,9 @@ export function shortLine(world: World, cost: Cost): string | null {
 }
 
 /** 연구 버튼 자리 (보병 연구소: Q 공격, W 방어) */
-const RESEARCH_BUTTONS: Readonly<Record<UpgradeKind, { readonly row: number; readonly col: number; readonly symbol: 'weapon' | 'shield' }>> = {
-  infantryAttack: { row: 0, col: 0, symbol: 'weapon' },
-  infantryArmor: { row: 0, col: 1, symbol: 'shield' },
+const RESEARCH_BUTTONS: Readonly<Record<UpgradeKind, { readonly row: number; readonly col: number }>> = {
+  infantryAttack: { row: 0, col: 0 },
+  infantryArmor: { row: 0, col: 1 },
 };
 
 const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
@@ -33,7 +34,8 @@ const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
 };
 
 function researchButton(world: World, lab: Building, kind: UpgradeKind): CommandButton {
-  const { row, col, symbol } = RESEARCH_BUTTONS[kind];
+  const { row, col } = RESEARCH_BUTTONS[kind];
+  const symbol = UPGRADE_SYMBOLS[kind];
   const spec = UPGRADES[kind];
   const level = nextLevel(world, 'player', kind);
   const hotkey = COMMAND_HOTKEYS[row]![col]!;

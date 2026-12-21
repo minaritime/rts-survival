@@ -1,6 +1,6 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../data/buildings.ts';
 import { TICKS_PER_SECOND, TICK_SECONDS } from '../data/constants.ts';
-import { UNITS } from '../data/units.ts';
+import { UNITS, type TrainableKind } from '../data/units.ts';
 import { COMMANDER, START } from '../data/commander.ts';
 import { STAGE1_WAVES, type WavePlan } from '../data/monsters.ts';
 import { ENEMY } from '../data/enemy.ts';
@@ -171,6 +171,30 @@ export interface Raid {
   readonly tick: number;
 }
 
+/** 내 유닛·건물·연구가 끝남 (화면이 미니맵에 잠깐 알림) */
+export type Notice = NoticeSubject & {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly tick: number;
+};
+
+/** 무엇이 끝났는지 */
+export type NoticeSubject =
+  | { readonly kind: 'unit'; readonly what: TrainableKind }
+  | { readonly kind: 'building'; readonly what: BuildingKind }
+  | { readonly kind: 'research'; readonly what: UpgradeKind };
+
+/** 알림을 들고 있는 틱 수 (화면이 읽어 갈 때까지만) */
+const NOTICE_TICKS = TICKS_PER_SECOND * 5;
+
+/** 끝났다고 알린다. 내 것만 (적이 무엇을 만드는지는 모른다) */
+export function notify(world: World, b: Building, subject: NoticeSubject): void {
+  if (b.owner !== 'player') return;
+  world.noticeCount += 1;
+  world.notices.push({ ...subject, id: world.noticeCount, x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2, tick: world.tick });
+}
+
 /**
  * 한 판의 전체 상태.
  * 규칙은 틱마다 이 객체를 직접 고친다 (유닛 수백 기를 매 틱 복사하지 않기 위해).
@@ -210,6 +234,9 @@ export interface World {
   shots: Shot[];
   /** 최근 몇 초의 약탈 (화면 효과용) */
   raids: Raid[];
+  /** 최근에 끝난 것 (화면 알림용)과 지금까지 알린 수 */
+  notices: Notice[];
+  noticeCount: number;
   /** 이 판에서 사령부를 한 번이라도 놓았는지 (첫 사령부만 혼자 빨리 지어짐) */
   commandCenterPlaced: boolean;
   /** 자원·건물이 막고 있는 칸 (tileIndex). 지형 절벽은 map.grid 가 따로 막음 */
@@ -270,6 +297,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     rngState: seed,
     shots: [],
     raids: [],
+    notices: [],
+    noticeCount: 0,
     commandCenterPlaced: false,
     occupied: new Set([...map.features.feeders, ...geyserTiles(map)].map((p) => tileIndex(map.grid, p.x, p.y))),
     upgrades: { player: noUpgrades(), enemy: noUpgrades() },
@@ -481,6 +510,7 @@ export function stepWorld(world: World): void {
   stepVision(world, now);
   // 화면 효과는 0.2초만 남긴다
   if (world.shots.length > 0) world.shots = world.shots.filter((s) => world.tick - s.tick < 4);
+  if (world.notices.length > 0) world.notices = world.notices.filter((n) => world.tick - n.tick < NOTICE_TICKS);
   if (world.raids.length > 0) world.raids = world.raids.filter((r) => world.tick - r.tick < RAID_SHOW_TICKS);
 }
 

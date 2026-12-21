@@ -4,7 +4,7 @@ import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { BUILD_START_HP_RATIO, goIdle, unitTile, type Building, type Unit } from '../entities.ts';
 import { walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
-import { removeBuilding, stockOf, type World } from '../world.ts';
+import { notify, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { recomputeFoodCap } from './support.ts';
 
@@ -17,6 +17,7 @@ function complete(world: World, building: Building): void {
   const spec = BUILDINGS[building.kind];
   if (spec.foodCap !== undefined || spec.foodCapBonus !== undefined) recomputeFoodCap(world);
   world.stats.buildingsCompleted += 1;
+  notify(world, building, { kind: 'building', what: building.kind });
 }
 
 /** 줄 세운 다음 건물로. 없으면 선다 */

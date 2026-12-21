@@ -38,6 +38,13 @@ function spreadTargets(world: World, target: Point, count: number): Point[] {
   return out;
 }
 
+/** 이 칸에서 가장 가까운 걸을 수 있는 칸 (미니맵처럼 정확히 찍기 어려운 곳에서 씀). 지도 밖을 찍었으면 안쪽으로 당긴다 */
+export function nearestWalkable(world: World, at: Point): Point | undefined {
+  const { width, height } = world.map.grid;
+  const inside = { x: Math.min(width - 1, Math.max(0, at.x)), y: Math.min(height - 1, Math.max(0, at.y)) };
+  return spreadTargets(world, inside, 1)[0];
+}
+
 /** 땅으로 이동. 막힌 칸을 찍으면 그 옆까지 간다. 여러 기면 목적지 둘레로 나눠 선다. 갈 수 없으면 false */
 export function commandMove(world: World, unitIds: readonly number[], target: Point): boolean {
   const units = unitIds.map((id) => findUnit(world, id)).filter((u): u is Unit => u !== undefined && u.hp > 0);

@@ -133,13 +133,14 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       .setText(String(Math.ceil(secondsLeft)))
       .setPosition(cx + inward.x * T * 5.5, cy + inward.y * T * 5.5)
       .setAlpha(pulse)
+      .setScale(1 / main.zoom) // 멀리서 봐도 읽히게
       .setVisible(true);
 
     // 화면 밖이면 가장자리 화살표 (위 줄·아래 판을 피한 안쪽 사각형에서)
     const view = main.worldView;
     if (Phaser.Geom.Rectangle.Contains(view, cx, cy)) return;
-    const sx = cx - view.x;
-    const sy = cy - view.y;
+    const sx = (cx - view.x) * main.zoom;
+    const sy = (cy - view.y) * main.zoom;
     const midX = width / 2;
     const midY = (TOP_BAR_HEIGHT + height - BOTTOM_PANEL_HEIGHT) / 2;
     const dx = sx - midX;

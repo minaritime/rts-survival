@@ -5,7 +5,7 @@ import { commandGather, commandMove } from '../commands.ts';
 import { createTrainedUnit, type Building } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
-import { isWalkable, supplyCap, supplyUsed, type World } from '../world.ts';
+import { isWalkable, notify, supplyCap, supplyUsed, type World } from '../world.ts';
 
 /** 이 건물이 뽑을 수 있는 유닛인지 */
 export function canTrain(building: Building, kind: TrainableKind): boolean {
@@ -64,6 +64,7 @@ export function stepProduction(world: World, dt: number): void {
     const unit = createTrainedUnit(world.nextId++, kind, spawnTile(world, b), b.owner);
     world.units.push(unit);
     if (b.owner === 'player') world.stats.unitsTrained += 1;
+    notify(world, b, { kind: 'unit', what: kind });
     b.trainQueue.shift();
     b.trainProgress = 0;
     b.trainStarted = false;

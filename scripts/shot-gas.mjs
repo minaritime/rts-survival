@@ -58,7 +58,7 @@ const labScreen = await page.evaluate(async () => {
   s.unitInput.selected.clear();
   s.unitInput.selected.add(lab.id);
   const cam = s.cameras.main;
-  return { gas: w.stock.gas, x: 11 * 48 - cam.scrollX, y: 34 * 48 - cam.scrollY };
+  return { gas: w.stock.gas, x: (11 * 48 - cam.worldView.x) * cam.zoom, y: (34 * 48 - cam.worldView.y) * cam.zoom };
 });
 await page.waitForTimeout(400);
 await shot('1-base-lab.png');

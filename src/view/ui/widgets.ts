@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
+import { showOnHudOnly } from '../hudCamera.ts';
 import { DEPTH } from '../palette.ts';
 import type { Rect } from './layout.ts';
 import { ALPHA, COLOR, RADIUS } from './tokens.ts';
 
-/** HUD 에 붙는 물체 공통: 화면에 고정, HUD 높이, 미니맵에는 안 보이게 */
+/** HUD 에 붙는 물체 공통: 화면에 고정, HUD 높이, HUD 카메라에만 보이게 (지도 확대율과 상관없이) */
 export type Fixable = Phaser.GameObjects.GameObject & {
   setScrollFactor(x: number): unknown;
   setDepth(d: number): unknown;
@@ -14,6 +15,7 @@ export function makeFixer(minimapCamera: Phaser.Cameras.Scene2D.Camera, depth: n
     obj.setScrollFactor(0);
     obj.setDepth(depth);
     minimapCamera.ignore(obj);
+    showOnHudOnly(minimapCamera.scene, obj);
     return obj;
   };
 }
