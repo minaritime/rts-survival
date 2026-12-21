@@ -2,13 +2,14 @@ import Phaser from 'phaser';
 import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import type { ScreenPoint } from './coords.ts';
+import { HUB_LABEL, openHub } from './hub.ts';
 import { DEPTH } from './palette.ts';
 import { contains, type Rect } from './ui/layout.ts';
 import { COLOR, FONT, RADIUS, textStyle } from './ui/tokens.ts';
 import { makeFixer } from './ui/widgets.ts';
 
 /**
- * 판이 끝났을 때 (6단계): 승리(금색) / 패배(빨강) + 기록(그림 + 숫자) + [다시 하기].
+ * 판이 끝났을 때 (6단계): 승리(금색) / 패배(빨강) + 기록(그림 + 숫자) + [메인화면] [다시 하기].
  * 기록: 버틴 시간, 잡은 괴물, 잃은 유닛, 잃은 건물.
  * 마우스를 가둔 채로도 눌리도록 게임 커서 위치로 판정 (stageDialog 와 같은 방식).
  */
@@ -21,6 +22,7 @@ export interface ResultDialog {
 
 const SIZE = { width: 460, height: 280 } as const;
 const BUTTON = { width: 180, height: 44 } as const;
+const BUTTON_GAP = 16;
 const GOLD = 0xffd666;
 
 interface StatSlot {
@@ -40,6 +42,7 @@ export function createResultDialog(
   const g = fix(scene.add.graphics());
   const title = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.large * 2, '#ffffff'), fontStyle: 'bold' }).setOrigin(0.5));
   const retry = fix(scene.add.text(0, 0, '다시 하기', { ...textStyle(FONT.number, '#ffffff'), fontStyle: 'bold' }).setOrigin(0.5));
+  const hub = fix(scene.add.text(0, 0, HUB_LABEL, { ...textStyle(FONT.number, COLOR.text), fontStyle: 'bold' }).setOrigin(0.5));
   const statStyle = { ...textStyle(FONT.number, COLOR.text), fontStyle: 'bold' };
   // 시계는 그림으로 그리고, 나머지는 아이콘
   const stats: StatSlot[] = [
@@ -48,7 +51,7 @@ export function createResultDialog(
     { icon: fix(scene.add.image(0, 0, iconKey('rifleman')).setDisplaySize(30, 30)), text: fix(scene.add.text(0, 0, '', statStyle).setOrigin(0, 0.5)) },
     { icon: fix(scene.add.image(0, 0, iconKey('barracks')).setDisplaySize(30, 30)), text: fix(scene.add.text(0, 0, '', statStyle).setOrigin(0, 0.5)) },
   ];
-  const parts: Phaser.GameObjects.Components.Visible[] = [shade, g, title, retry];
+  const parts: Phaser.GameObjects.Components.Visible[] = [shade, g, title, retry, hub];
   for (const s of stats) {
     parts.push(s.text);
     if (s.icon) parts.push(s.icon);
@@ -57,6 +60,7 @@ export function createResultDialog(
   let visible = false;
   let box: Rect = { x: 0, y: 0, ...SIZE };
   let button: Rect = { x: 0, y: 0, ...BUTTON };
+  let hubButton: Rect = { x: 0, y: 0, ...BUTTON };
   let size = { width: scene.scale.width, height: scene.scale.height };
   const setVisible = (v: boolean): void => {
     visible = v;
@@ -65,7 +69,10 @@ export function createResultDialog(
   setVisible(false);
 
   scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-    if (visible && isActive() && pointer.leftButtonDown() && contains(button, cursorAt())) onRetry();
+    if (!visible || !isActive() || !pointer.leftButtonDown()) return;
+    const at = cursorAt();
+    if (contains(button, at)) onRetry();
+    else if (contains(hubButton, at)) openHub();
   });
 
   const place = (): void => {
@@ -80,8 +87,10 @@ export function createResultDialog(
       s.icon?.setPosition(cx - 20, rowY);
       s.text.setPosition(cx - 2, rowY);
     });
-    button = { x: width / 2 - BUTTON.width / 2, y: box.y + 196, ...BUTTON };
-    retry.setPosition(width / 2, button.y + BUTTON.height / 2);
+    hubButton = { x: width / 2 - BUTTON_GAP / 2 - BUTTON.width, y: box.y + 196, ...BUTTON };
+    button = { x: width / 2 + BUTTON_GAP / 2, y: box.y + 196, ...BUTTON };
+    hub.setPosition(hubButton.x + BUTTON.width / 2, hubButton.y + BUTTON.height / 2);
+    retry.setPosition(button.x + BUTTON.width / 2, button.y + BUTTON.height / 2);
   };
   place();
 
@@ -123,6 +132,12 @@ export function createResultDialog(
       const hover = contains(button, cursor);
       g.fillStyle(hover ? 0x4096ff : 0x1677ff, 1);
       g.fillRoundedRect(button.x, button.y, button.width, button.height, RADIUS.button);
+      if (contains(hubButton, cursor)) {
+        g.fillStyle(0xffffff, 0.08);
+        g.fillRoundedRect(hubButton.x, hubButton.y, hubButton.width, hubButton.height, RADIUS.button);
+      }
+      g.lineStyle(1, COLOR.border, 1);
+      g.strokeRoundedRect(hubButton.x + 0.5, hubButton.y + 0.5, hubButton.width - 1, hubButton.height - 1, RADIUS.button);
     },
     contains(p) {
       return visible && contains(box, p);

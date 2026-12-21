@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Cursor } from './cursor.ts';
+import { HUB_LABEL, openHub } from './hub.ts';
 import { DEPTH } from './palette.ts';
 import { COLOR, FONT, RADIUS, textStyle } from './ui/tokens.ts';
 import { makeFixer } from './ui/widgets.ts';
@@ -11,6 +12,7 @@ import { makeFixer } from './ui/widgets.ts';
  * - 메뉴 버튼·F10: 잠금을 풀고 일시정지
  * - "계속하기" 를 누르면 다시 가두고 이어서
  * - 아래 줄: 판 고르기 (지금 판은 강조, 다른 판을 누르면 그 판으로 새로 시작)
+ * - 맨 아래: 메인화면(게임 모음)으로 나가기
  */
 export interface PauseMenu {
   /** 게임 시간이 흐르는 중인지 */
@@ -21,7 +23,8 @@ export interface PauseMenu {
 }
 
 export const PAUSE_BUTTON_NAME = 'pause-button';
-const DIALOG = { width: 440, height: 300 } as const;
+export const HUB_BUTTON_NAME = 'hub-button';
+const DIALOG = { width: 440, height: 344 } as const;
 
 /** 판 고르기 줄의 한 칸 */
 export interface StageChoice {
@@ -87,7 +90,19 @@ export function createPauseMenu(
     }
     return t;
   });
-  const parts = [shade, dialog, title, button, note, ...stageButtons];
+  const hubButton = fix(
+    scene.add
+      .text(0, 0, `← ${HUB_LABEL}`, { ...textStyle(FONT.body, COLOR.textSecondary), padding: { x: 12, y: 6 } })
+      .setOrigin(0.5)
+      .setName(HUB_BUTTON_NAME)
+      .setInteractive({ useHandCursor: true }),
+  );
+  hubButton.on('pointerover', () => hubButton.setColor('#ffffff'));
+  hubButton.on('pointerout', () => hubButton.setColor(COLOR.textSecondary));
+  hubButton.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+    if (pointer.leftButtonReleased() && !running) openHub();
+  });
+  const parts = [shade, dialog, title, button, note, ...stageButtons, hubButton];
 
   const show = (heading: string, label: string): void => {
     title.setText(heading);
@@ -156,6 +171,7 @@ export function createPauseMenu(
         t.setPosition(left + t.width / 2, y + 256);
         left += t.width + gap;
       }
+      hubButton.setPosition(width / 2, y + 306);
     },
   };
   menu.layout(scene.scale.width, scene.scale.height);
