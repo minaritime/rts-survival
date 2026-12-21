@@ -10,6 +10,9 @@ import { PALETTE } from './palette.ts';
 import { playDeath } from './deathFx.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 
+/** 한 틱에 이만큼(칸)도 안 움직였으면 서 있는 것으로 그린다 (살짝 밀릴 때 걷는 그림·방향이 떨리지 않게) */
+const MOVE_EPSILON = 0.02;
+
 /** 걷기 그림이 넘어가는 속도 (장/초) */
 const WALK_FPS = 8;
 
@@ -124,7 +127,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     const foeId = unit.order.type === 'attack' ? unit.order.targetId : unit.engageId;
     const foe =
       foeId === null ? undefined : (world.creatures.find((c) => c.id === foeId) ?? world.units.find((u) => u.id === foeId));
-    if (Math.hypot(dx, dy) > 1e-6) dir = directionIndex(dx, dy);
+    if (Math.hypot(dx, dy) > MOVE_EPSILON) dir = directionIndex(dx, dy);
     else if (foe) dir = directionIndex(foe.x - unit.x, foe.y - unit.y);
     else if (unit.order.type === 'gather' && unit.path.length === 0) {
       const node = nodeById.get(unit.order.nodeId);
@@ -142,7 +145,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
   const faceOfCreature = (c: Creature): number => {
     const dx = c.x - c.prevX;
     const dy = c.y - c.prevY;
-    const dir = Math.hypot(dx, dy) > 1e-6 ? directionIndex(dx, dy) : (facing.get(c.id) ?? (c.id * 3) % 8);
+    const dir = Math.hypot(dx, dy) > MOVE_EPSILON ? directionIndex(dx, dy) : (facing.get(c.id) ?? (c.id * 3) % 8);
     facing.set(c.id, dir);
     return dir;
   };
@@ -159,7 +162,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       }
       const { x, y } = unitScreenPos(c, alpha);
       const cols = SHEETS[c.kind].frames;
-      const moving = Math.hypot(c.x - c.prevX, c.y - c.prevY) > 1e-6;
+      const moving = Math.hypot(c.x - c.prevX, c.y - c.prevY) > MOVE_EPSILON;
       // 괴물은 걸음이 빠르므로 그림도 빠르게 넘긴다
       const fps = c.kind === 'swarm' ? WALK_FPS * 1.6 : WALK_FPS;
       const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * fps) % (cols - 1)) : 0;
@@ -201,7 +204,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       }
       const { x, y } = unitScreenPos(unit, alpha);
       const cols = SHEETS[unit.kind].frames;
-      const moving = Math.hypot(unit.x - unit.prevX, unit.y - unit.prevY) > 1e-6;
+      const moving = Math.hypot(unit.x - unit.prevX, unit.y - unit.prevY) > MOVE_EPSILON;
       const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * WALK_FPS) % (cols - 1)) : 0;
       sprite.setPosition(x, y).setDepth(y).setFrame(faceOf(unit) * cols + step);
       sprite.setVisible(unit.owner === 'player' || isVisibleAt(world, unit.x, unit.y));

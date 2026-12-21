@@ -191,8 +191,7 @@ function engage(world: World, unit: Unit, target: Mobile): boolean {
   if (!spec) return false;
   const d = Math.hypot(target.x - unit.x, target.y - unit.y);
   if (withinRange(spec, d)) {
-    // 걷던 칸 한가운데까지는 마저 간다 (칸 사이에 멈추지 않게)
-    if (unit.path.length > 1) unit.path = unit.path.slice(0, 1);
+    unit.path = []; // 그 자리에 선다
     if (unit.cooldown <= 0) {
       strike(world, unit, target, spec, false);
       unit.cooldown = spec.cooldown;
@@ -232,7 +231,7 @@ function engageBuilding(world: World, unit: Unit, b: Building): boolean {
   const spec = attackOf(unit.kind);
   if (!spec) return false;
   if (withinRange(spec, distanceToBuilding(b, unit.x, unit.y))) {
-    if (unit.path.length > 1) unit.path = unit.path.slice(0, 1);
+    unit.path = [];
     if (unit.cooldown <= 0) {
       strike(world, unit, b, spec, true);
       unit.cooldown = spec.cooldown;
@@ -289,7 +288,7 @@ export function stepIdleGuard(world: World, unit: Unit): void {
 
 /**
  * 위치 지키기: 움직이지 않고 사거리 안 상대만 친다 (쫓아가지 않음). 치료병은 사거리 안 아군만 고친다.
- * 걷던 칸(명령을 받을 때 밟아 가던 칸)까지는 마저 간다
+ * 명령을 받은 그 자리에 선다 (겹쳐 있었으면 벌어진 뒤, spacing.ts)
  */
 export function stepHold(world: World, unit: Unit): void {
   if (unit.kind === 'medic') {

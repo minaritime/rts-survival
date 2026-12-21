@@ -128,6 +128,9 @@ export interface Unit {
   /** 쫓아갈 길이 없던 상대와 그 상대를 다시 노려 볼 틱 (그전까지는 알아채지 않음) */
   unreachableId: number | null;
   unreachableUntil: number;
+  /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
+  blockedSeconds: number;
+  ghostSeconds: number;
 }
 
 /** meat = 사냥감을 잡으면 남는 고기 (지휘관이 주워 먹는다) */
@@ -168,6 +171,8 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     engageId: null,
     unreachableId: null,
     unreachableUntil: 0,
+    blockedSeconds: 0,
+    ghostSeconds: 0,
   };
 }
 
@@ -222,6 +227,9 @@ export interface Creature {
   readonly home: Point;
   /** 퇴각 중 (6단계). 맵 밖으로 나가면 사라진다 */
   retreating: boolean;
+  /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
+  blockedSeconds: number;
+  ghostSeconds: number;
 }
 
 export function createCreature(id: number, kind: CreatureKind, at: Point): Creature {
@@ -241,6 +249,8 @@ export function createCreature(id: number, kind: CreatureKind, at: Point): Creat
     repathAt: 0,
     home: { x: at.x, y: at.y },
     retreating: false,
+    blockedSeconds: 0,
+    ghostSeconds: 0,
   };
 }
 

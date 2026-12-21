@@ -23,7 +23,17 @@ const STEPS_8: readonly Step[] = [
 /** 길찾기가 너무 오래 걸리지 않게 둘러보는 칸 수 상한 */
 const MAX_EXPANDED = 20000;
 
-const key = (x: number, y: number): string => `${x},${y}`;
+/**
+ * 칸마다 적어 두는 표 (지도 한 변은 256칸 미만). 찾을 때마다 새로 만들지 않고 stamp 로 이번 것만 골라 읽는다:
+ * 괴물 수십 마리가 0.5초마다 길을 찾아도 느려지지 않게 (2026-12-21)
+ */
+const SIDE = 256;
+const bestG = new Float64Array(SIDE * SIDE);
+const cameFrom = new Int32Array(SIDE * SIDE);
+const stamp = new Uint32Array(SIDE * SIDE);
+let currentStamp = 0;
+
+const inTable = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < SIDE && y < SIDE;
 
 function octile(ax: number, ay: number, bx: number, by: number): number {
   const dx = Math.abs(ax - bx);
@@ -80,6 +90,9 @@ class MinHeap {
   }
 }
 
+/** 이 칸에 들어갈 때 더 드는 값 (괴물이 벽을 부수며 지나가는 길). 없으면 0 */
+export type EnterCost = (x: number, y: number) => number;
+
 /**
  * A* 공통 부분. isGoal 을 만족하는 칸에 닿으면 그 칸까지의 길(시작 칸 제외)을 돌려준다.
  * 8방향, 막힌 모서리는 대각선으로 가로지르지 않는다.
@@ -89,47 +102,48 @@ function search(
   start: Point,
   isGoal: (x: number, y: number) => boolean,
   heuristic: (x: number, y: number) => number,
+  enterCost?: EnterCost,
 ): Point[] | null {
   if (isGoal(start.x, start.y)) return [];
+  if (!inTable(start.x, start.y)) return null;
 
+  const mark = ++currentStamp;
   const open = new MinHeap();
-  const bestG = new Map<string, number>();
-  const cameFrom = new Map<string, Point>();
+  const startKey = start.y * SIDE + start.x;
   open.push({ x: start.x, y: start.y, g: 0, f: heuristic(start.x, start.y) });
-  bestG.set(key(start.x, start.y), 0);
+  bestG[startKey] = 0;
+  stamp[startKey] = mark;
 
   let expanded = 0;
   while (open.size > 0 && expanded < MAX_EXPANDED) {
     const cur = open.pop()!;
-    if (cur.g > (bestG.get(key(cur.x, cur.y)) ?? Infinity)) continue; // 더 좋은 길로 이미 다녀감
-    if (isGoal(cur.x, cur.y)) return rebuild(cameFrom, start, cur);
+    const curKey = cur.y * SIDE + cur.x;
+    if (cur.g > bestG[curKey]!) continue; // 더 좋은 길로 이미 다녀감
+    if (isGoal(cur.x, cur.y)) return rebuild(startKey, curKey);
     expanded++;
 
     for (const step of STEPS_8) {
       const nx = cur.x + step.dx;
       const ny = cur.y + step.dy;
-      if (!walkable(nx, ny)) continue;
+      if (!inTable(nx, ny) || !walkable(nx, ny)) continue;
       if (step.dx !== 0 && step.dy !== 0 && (!walkable(cur.x + step.dx, cur.y) || !walkable(cur.x, cur.y + step.dy))) {
         continue;
       }
-      const g = cur.g + step.cost;
-      const k = key(nx, ny);
-      if (g >= (bestG.get(k) ?? Infinity)) continue;
-      bestG.set(k, g);
-      cameFrom.set(k, { x: cur.x, y: cur.y });
+      const g = cur.g + step.cost + (enterCost ? enterCost(nx, ny) : 0);
+      const k = ny * SIDE + nx;
+      if (stamp[k] === mark && g >= bestG[k]!) continue;
+      bestG[k] = g;
+      stamp[k] = mark;
+      cameFrom[k] = curKey;
       open.push({ x: nx, y: ny, g, f: g + heuristic(nx, ny) });
     }
   }
   return null;
 }
 
-function rebuild(cameFrom: ReadonlyMap<string, Point>, start: Point, end: Point): Point[] {
+function rebuild(startKey: number, endKey: number): Point[] {
   const path: Point[] = [];
-  let cur: Point = { x: end.x, y: end.y };
-  while (cur.x !== start.x || cur.y !== start.y) {
-    path.push(cur);
-    cur = cameFrom.get(key(cur.x, cur.y))!;
-  }
+  for (let k = endKey; k !== startKey; k = cameFrom[k]!) path.push({ x: k % SIDE, y: Math.floor(k / SIDE) });
   return path.reverse();
 }
 
@@ -145,10 +159,10 @@ export function findPath(walkable: Walkable, start: Point, goal: Point): Point[]
 }
 
 /** 막혀 있는 대상(자원·건물) 바로 옆(8방향) 칸까지의 길. 이미 옆이면 [] */
-export function findPathNextTo(walkable: Walkable, start: Point, target: Point): Point[] | null {
+export function findPathNextTo(walkable: Walkable, start: Point, target: Point, enterCost?: EnterCost): Point[] | null {
   const touching = (x: number, y: number): boolean =>
     Math.max(Math.abs(x - target.x), Math.abs(y - target.y)) === 1;
-  return search(walkable, start, touching, (x, y) => Math.max(0, octile(x, y, target.x, target.y) - Math.SQRT2));
+  return search(walkable, start, touching, (x, y) => Math.max(0, octile(x, y, target.x, target.y) - Math.SQRT2), enterCost);
 }
 
 export interface TileRect {
@@ -171,12 +185,13 @@ export function rectDistance(r: TileRect, x: number, y: number): number {
 }
 
 /** 사각형(건물) 바로 바깥 둘레(8방향) 칸까지의 길. 이미 둘레면 [] */
-export function findPathNextToRect(walkable: Walkable, start: Point, rect: TileRect): Point[] | null {
+export function findPathNextToRect(walkable: Walkable, start: Point, rect: TileRect, enterCost?: EnterCost): Point[] | null {
   return search(
     walkable,
     start,
     (x, y) => rectDistance(rect, x, y) === 1,
     (x, y) => Math.max(0, rectDistance(rect, x, y) - 1),
+    enterCost,
   );
 }
 

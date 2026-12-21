@@ -3,7 +3,7 @@ import { ENEMY, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '.
 import { UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
 import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
-import { createBuilding, createTrainedUnit, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
+import { createBuilding, createTrainedUnit, isHarvesting, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
 import { pathToward } from '../navigation.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
@@ -288,7 +288,7 @@ function clearFootprint(world: World, kind: BuildingKind, at: Point, builderId: 
   const spec = BUILDINGS[kind];
   const rect = { x: at.x, y: at.y, width: spec.width, height: spec.height };
   const inside = world.units.filter(
-    (u) => u.owner === 'enemy' && u.hp > 0 && u.id !== builderId && rectDistance(rect, Math.round(u.x), Math.round(u.y)) === 0,
+    (u) => u.owner === 'enemy' && u.hp > 0 && u.id !== builderId && !isHarvesting(u) && rectDistance(rect, Math.round(u.x), Math.round(u.y)) === 0,
   );
   if (inside.length === 0) return;
   const spots = freeTilesAround(world, { ...rect, x: rect.x - 1, y: rect.y - 1, width: rect.width + 2, height: rect.height + 2 }, inside.length);

@@ -5,7 +5,8 @@ import { findPath, findPathNextTo, findPathNextToRect, type Walkable } from '../
 import { nextRandom } from '../random.ts';
 import { buildingAt, findUnit, isWalkable, type World } from '../world.ts';
 import { distanceToBuilding, strike, withinRange } from './combat.ts';
-import { collideUnitsWithMonsters, spreadApart } from './spacing.ts';
+import { collideCrowd, collideUnitsWithMonsters, trackBlocked } from './spacing.ts';
+import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
 /**
  * 괴물과 사냥감의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
@@ -109,6 +110,16 @@ function pathTo(world: World, from: Point, t: Target): Point[] | null {
  */
 function walkCreature(world: World, c: Creature, distance: number): void {
   let left = distance;
+  if (c.path.length > 0 && !c.retreating) {
+    skipPassedWaypoints(world, c);
+    const next = c.path[0]!;
+    if (isWalkable(world, next.x, next.y) && !canStepToward(world, c, next)) {
+      // 밀려나 모서리 뒤로 갔다: 길을 버리고 다음 틱에 다시 찾는다
+      c.path = [];
+      c.repathAt = 0;
+      return;
+    }
+  }
   while (left > 0 && c.path.length > 0) {
     const next = c.path[0]!;
     if (!isWalkable(world, next.x, next.y)) {
@@ -229,15 +240,17 @@ export function stepCreatures(world: World, dt: number, now: number): void {
   spreadMonsters(world, dt);
 }
 
-/** 괴물끼리 살짝 밀어내기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
+/** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {
   const monsters = world.creatures.filter((c) => c.hp > 0 && isMonster(c));
-  spreadApart(world, monsters, dt);
+  // 때리느라 서 있는 괴물은 밀리지 않고, 뒤에 온 괴물이 옆으로 돌아 에워싼다
+  collideCrowd(world, monsters.filter((c) => !c.retreating), dt, (c) => c.path.length === 0);
   collideUnitsWithMonsters(
     world,
     world.units.filter((u) => u.hp > 0 && !isHarvesting(u)),
     monsters.filter((c) => !c.retreating),
   );
+  for (const c of monsters) trackBlocked(c, CREATURES[c.kind].speed * dt, dt);
 }
 
 /** 배급처 칸에서 within 칸 안에 괴물이 있는지 (막힘 판정) */

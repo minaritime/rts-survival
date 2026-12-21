@@ -5,12 +5,14 @@ import { pathToFreeSide, stepHarvest, yieldIfMineralBusy } from './harvest.ts';
 import { canGather, goIdle, isHarvesting, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
 import { stepGasHarvest } from './gasHarvest.ts';
 import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
+import { findPath } from '../path.ts';
 import { isWalkable, ownGateAt, removeNode, type World } from '../world.ts';
 import { markBerryEmptied } from './berries.ts';
 import { stepBuild, stepRepair } from './construction.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
 import { isStarving } from './hunger.ts';
-import { collideUnits } from './spacing.ts';
+import { collideCrowd, trackBlocked } from './spacing.ts';
+import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
 /** 유닛 하나의 이동 속도 (칸/초) */
 function speedOf(world: World, unit: Unit): number {
@@ -31,9 +33,22 @@ function handleBlockedPath(world: World, unit: Unit): void {
   else unit.path = repath;
 }
 
+/** 밀려나서 다음 칸이 모서리 뒤로 가려졌으면, 서 있는 칸부터 같은 목적지까지 길을 다시 찾는다 */
+function rejoinPath(world: World, unit: Unit): void {
+  const next = unit.path[0]!;
+  const here = unitTile(unit);
+  if (!isWalkable(world, here.x, here.y) || !isWalkable(world, next.x, next.y) || canStepToward(world, unit, next)) return;
+  const path = findPath(walkableFrom(world, here, gateBreaker(unit)), here, unit.path[unit.path.length - 1]!);
+  if (path !== null && path.length > 0) unit.path = path;
+}
+
 /** 경로를 따라 distance 만큼 걷는다 */
 function walk(world: World, unit: Unit, distance: number): void {
   let left = distance;
+  if (unit.path.length > 0) {
+    skipPassedWaypoints(world, unit);
+    rejoinPath(world, unit);
+  }
   while (left > 0 && unit.path.length > 0) {
     const next = unit.path[0]!;
     // 건물 자리 안에 갇혀 있으면(자기 자리에 건물을 놓은 경우) 막힌 칸을 지나 걸어 나오게 둔다
@@ -197,5 +212,6 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
   }
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
   // 위치 지키는 유닛은 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
-  collideUnits(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold');
+  collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold');
+  for (const u of world.units) trackBlocked(u, speedOf(world, u) * dt, dt);
 }

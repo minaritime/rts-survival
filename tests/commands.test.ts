@@ -69,15 +69,16 @@ describe('명령', () => {
     expect(commander(world).x).toBeGreaterThanOrEqual(before);
   });
 
-  test('정지: 하던 일을 멈추고 지금 밟아 가는 칸에서 선다', () => {
+  test('정지: 하던 일을 멈추고 그 자리에 바로 선다', () => {
     const world = newWorld();
     commandGather(world, [world.commanderId], node(world, 7, 21).id);
     run(world, 0.5);
+    const c = commander(world);
+    const at = { x: c.x, y: c.y };
     expect(commandStop(world, [world.commanderId])).toBe(true);
     run(world, 1);
-    const c = commander(world);
     expect(c.order.type).toBe('idle');
-    expect(Number.isInteger(c.x) && Number.isInteger(c.y)).toBe(true);
+    expect({ x: c.x, y: c.y }).toEqual(at);
     expect(commandStop(world, [99999])).toBe(false);
   });
 

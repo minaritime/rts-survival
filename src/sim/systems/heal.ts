@@ -59,7 +59,7 @@ export function stepMedic(world: World, medic: Unit, dt: number): boolean {
   medic.engageId = patient.id;
   const d = Math.hypot(patient.x - medic.x, patient.y - medic.y);
   if (d <= HEAL.range) {
-    if (medic.path.length > 1) medic.path = medic.path.slice(0, 1); // 걷던 칸까지만
+    medic.path = [];
     heal(world, medic, patient, dt);
     return true;
   }

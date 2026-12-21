@@ -1,6 +1,6 @@
 import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../data/buildings.ts';
 import { PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
-import { canBuild, canGather, createBuilding, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
+import { canBuild, canGather, createBuilding, isHarvesting, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
 import { findTarget } from './systems/combat.ts';
 import { attackOf } from '../data/combat.ts';
 import { canTrain } from './systems/production.ts';
@@ -14,14 +14,6 @@ import { canAfford, costOf, pay, refund } from './cost.ts';
  * 플레이어 명령. 화면은 마우스·키보드를 이 함수들로만 sim 에 전한다.
  * 명령은 다음 틱부터 반영된다.
  */
-
-/**
- * 걷던 중이면 지금 밟아 가는 칸까지는 마저 가야 뒤로 물러나지 않는다.
- * 그 칸을 돌려준다 (서 있으면 undefined).
- */
-function stepInProgress(unit: Unit): Point | undefined {
-  return unit.path[0];
-}
 
 /**
  * 여러 유닛을 한 곳으로 보낼 때 나눠 설 칸들: 목적지에서 가까운 밟을 수 있는 칸부터 count 개 (한 점에 겹치지 않게).
@@ -66,16 +58,13 @@ function assignSpots(world: World, units: readonly Unit[], target: Point): [Unit
 }
 
 function moveOne(world: World, unit: Unit, target: Point): boolean {
-  {
-    const current = stepInProgress(unit);
-    const rest = pathToward(world, current ?? unitTile(unit), target, gateBreaker(unit));
-    if (rest === null) return false;
-    unit.order = { type: 'move', target };
-    unit.path = current ? [current, ...rest] : rest;
-    unit.buildQueue = [];
-    unit.workSeconds = 0;
-    return true;
-  }
+  const path = pathToward(world, unitTile(unit), target, gateBreaker(unit));
+  if (path === null) return false;
+  unit.order = { type: 'move', target };
+  unit.path = path;
+  unit.buildQueue = [];
+  unit.workSeconds = 0;
+  return true;
 }
 
 /** 자원 채집. 실제 다가가는 것은 다음 틱의 채집 처리가 한다 */
@@ -86,9 +75,8 @@ export function commandGather(world: World, unitIds: readonly number[], nodeId: 
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || !canGather(unit, node.kind)) continue;
-    const current = stepInProgress(unit);
     unit.order = { type: 'gather', nodeId };
-    unit.path = current ? [current] : [];
+    unit.path = [];
     unit.buildQueue = [];
     unit.workSeconds = 0;
     any = true;
@@ -96,16 +84,15 @@ export function commandGather(world: World, unitIds: readonly number[], nodeId: 
   return any;
 }
 
-/** 위치 지키기: 걷던 칸까지만 가서 서고, 그 뒤로는 명령 없이 움직이지 않는다 (공격은 사거리 안만) */
+/** 위치 지키기: 그 자리에 바로 서고, 그 뒤로는 명령 없이 움직이지 않는다 (공격은 사거리 안만) */
 export function commandHold(world: World, unitIds: readonly number[]): boolean {
   if (world.outcome !== 'playing') return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || unit.owner !== 'player') continue;
-    const current = stepInProgress(unit);
     unit.order = { type: 'hold' };
-    unit.path = current ? [current] : [];
+    unit.path = [];
     unit.buildQueue = [];
     unit.workSeconds = 0;
     unit.engageId = null;
@@ -122,9 +109,8 @@ export function commandGatherGas(world: World, unitIds: readonly number[], refin
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || unit.kind !== 'worker' || unit.owner !== refinery.owner) continue;
-    const current = stepInProgress(unit);
     unit.order = { type: 'gatherGas', buildingId: refinery.id };
-    unit.path = current ? [current] : [];
+    unit.path = [];
     unit.buildQueue = [];
     unit.workSeconds = 0;
     any = true;
@@ -132,16 +118,15 @@ export function commandGatherGas(world: World, unitIds: readonly number[], refin
   return any;
 }
 
-/** 정지: 하던 일을 멈춘다. 걷던 중이면 지금 밟아 가는 칸까지만 가서 선다 */
+/** 정지: 하던 일을 멈추고 그 자리에 선다 */
 export function commandStop(world: World, unitIds: readonly number[]): boolean {
   if (world.outcome !== 'playing') return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.owner !== 'player') continue; // 살펴보려고 고른 적 유닛은 멈추지 않는다
-    const current = stepInProgress(unit);
-    unit.order = current ? { type: 'move', target: current } : { type: 'idle' };
-    unit.path = current ? [current] : [];
+    unit.order = { type: 'idle' };
+    unit.path = [];
     unit.buildQueue = [];
     unit.workSeconds = 0;
     unit.engageId = null;
@@ -210,9 +195,8 @@ export function orderBuild(world: World, unitIds: readonly number[], building: B
       continue;
     }
     unit.buildQueue = [];
-    const current = stepInProgress(unit);
     unit.order = { type: 'build', buildingId: building.id };
-    unit.path = current ? [current] : [];
+    unit.path = [];
     unit.workSeconds = 0;
     any = true;
   }
@@ -257,7 +241,9 @@ export function commandBuild(
   if (owner === 'player' && world.lockedBuildings.has(kind)) return null;
   const spec = BUILDINGS[kind];
   const stock = stockOf(world, owner);
-  if (!canAfford(stock, costOf(spec)) || !canPlace(world, kind, at, unitIds)) return null;
+  // 적은 채굴 길목에도 짓는다: 지나가던 자기 일꾼은 알아서 걸어 나온다 (비키게 하면 매초 채집이 끊김)
+  const passing = owner === 'enemy' ? world.units.filter((u) => u.owner === 'enemy' && isHarvesting(u)).map((u) => u.id) : [];
+  if (!canAfford(stock, costOf(spec)) || !canPlace(world, kind, at, [...unitIds, ...passing])) return null;
   // 둘레까지 갈 길이 없으면 미네랄만 나가고 영영 못 짓는다
   if (!canReachFootprint(world, unitIds, { x: at.x, y: at.y, width: spec.width, height: spec.height })) return null;
   pay(stock, costOf(spec));
@@ -380,11 +366,10 @@ function liveUnits(world: World, unitIds: readonly number[]): Unit[] {
   return unitIds.map((id) => findUnit(world, id)).filter((u): u is Unit => u !== undefined && u.hp > 0);
 }
 
-/** 하던 일을 비우고 새 명령. 걷던 칸까지는 마저 간다 */
+/** 하던 일을 비우고 새 명령 */
 function reorder(unit: Unit, order: Unit['order']): void {
-  const current = stepInProgress(unit);
   unit.order = order;
-  unit.path = current ? [current] : [];
+  unit.path = [];
   unit.buildQueue = [];
   unit.workSeconds = 0;
   unit.engageId = null;
