@@ -1,20 +1,25 @@
+import { BUILDINGS } from '../../data/buildings.ts';
 import { CREATURES, GRAZER } from '../../data/monsters.ts';
 import { isHarvesting, isMonster, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
-import { findPath, findPathNextTo, findPathNextToRect, type Walkable } from '../path.ts';
+import { findPath, findPathNextTo, findPathNextToRect, type EnterCost, type Walkable } from '../path.ts';
 import { nextRandom } from '../random.ts';
 import { buildingAt, findUnit, isWalkable, type World } from '../world.ts';
-import { distanceToBuilding, strike, withinRange } from './combat.ts';
+import { distanceToBuilding, isArmedBuilding, strike, withinRange } from './combat.ts';
+import { forgetProvoker, provoker } from './provoke.ts';
 import { collideCrowd, collideUnitsWithMonsters, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
 /**
  * 괴물과 사냥감의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
  * 단 거울 적 유닛·포탑은 가까이 온 괴물을 친다 (combat.ts).
- * 괴물: 가까이(aggroRange) 있는 내 유닛·건물을 먼저 치고, 없으면 가장 가까운 내 건물(없으면 지휘관)로 간다.
- *       길이 벽에 막혀 있으면 벽을 부수며 간다. 괴물끼리·유닛과는 겹쳐 지나간다.
+ * 괴물: 맞으면 때린 유닛·포탑에게 간다 (provoke.ts). 아니면 가까이(aggroRange) 있는 내 유닛·건물, 없으면 가장 가까운 내 건물(없으면 유닛)로.
+ *       벽은 노리지 않고, 길이 막혔을 때만 부수며 간다. 괴물끼리·유닛과는 겹쳐 지나간다.
  * 사냥감: 처음 자리 둘레를 어슬렁거린다.
  */
+
+/** 막힌 칸을 부수며 지나가는 값 (칸 수로 셈): 이만큼 넘게 돌아가야 하면 부순다 */
+const BREAK_COST = { wall: 15, building: 30 } as const;
 
 /** 길을 다시 찾는 간격 (초). 괴물마다 조금씩 어긋나게 해서 한 틱에 몰리지 않게 */
 const REPATH_SECONDS = 0.5;
@@ -42,13 +47,20 @@ function distanceTo(c: Creature, t: Target): number {
   return 'unit' in t ? Math.hypot(t.unit.x - c.x, t.unit.y - c.y) : distanceToBuilding(t.building, c.x, c.y);
 }
 
-/** 벽: 길을 막는 데 쓰는 건물 (침 뱉기는 이것 너머를 노린다) */
 function isWall(b: Building): boolean {
-  return b.kind === 'barricade';
+  return BUILDINGS[b.kind].wall === true;
 }
 
-/** within 안의 가장 가까운 내 유닛·건물. skipWalls 면 벽은 빼고 */
-function nearestPlayerThing(world: World, c: Creature, within: number, skipWalls = false): Target | null {
+/** 나를 때릴 수 있는 것: 유닛, 다 지은 포탑 */
+function fightsBack(t: Target): boolean {
+  return 'unit' in t || isArmedBuilding(t.building);
+}
+
+/**
+ * within 안의 가장 가까운 내 유닛·건물. 벽은 세지 않는다: 벽은 길이 막혔을 때만 부순다 (pathTo).
+ * 싸우는 것(유닛·포탑)이 있으면 그것부터
+ */
+function nearestPlayerThing(world: World, c: Creature, within: number): Target | null {
   let best: Target | null = null;
   let bestD = within;
   for (const unit of world.units) {
@@ -59,8 +71,24 @@ function nearestPlayerThing(world: World, c: Creature, within: number, skipWalls
     }
   }
   for (const building of world.buildings) {
+    if (building.owner !== 'player' || !isArmedBuilding(building)) continue;
     const d = distanceToBuilding(building, c.x, c.y);
-    if (building.owner === 'player' && d <= bestD && !(skipWalls && isWall(building))) {
+    if (d <= bestD) {
+      best = { building };
+      bestD = d;
+    }
+  }
+  return best ?? nearestBuilding(world, c, within);
+}
+
+/** within 안의 가장 가까운 내 건물 (벽 빼고) */
+function nearestBuilding(world: World, c: Creature, within: number, walls = false): Target | null {
+  let best: Target | null = null;
+  let bestD = within;
+  for (const building of world.buildings) {
+    if (building.owner !== 'player' || isWall(building) !== walls) continue;
+    const d = distanceToBuilding(building, c.x, c.y);
+    if (d <= bestD) {
       best = { building };
       bestD = d;
     }
@@ -68,26 +96,9 @@ function nearestPlayerThing(world: World, c: Creature, within: number, skipWalls
   return best;
 }
 
-/** 공격 목표: 가장 가까운 내 건물, 건물이 없으면 가장 가까운 내 유닛 */
+/** 공격 목표: 가장 가까운 내 건물 → 가장 가까운 내 유닛 → 벽 */
 function mainTarget(world: World, c: Creature): Target | null {
-  let best: Target | null = null;
-  let bestD = Infinity;
-  for (const building of world.buildings) {
-    const d = distanceToBuilding(building, c.x, c.y);
-    if (building.owner === 'player' && d < bestD) {
-      best = { building };
-      bestD = d;
-    }
-  }
-  if (best) return best;
-  for (const unit of world.units) {
-    const d = Math.hypot(unit.x - c.x, unit.y - c.y);
-    if (unit.hp > 0 && unit.owner === 'player' && d < bestD) {
-      best = { unit };
-      bestD = d;
-    }
-  }
-  return best;
+  return nearestBuilding(world, c, Infinity) ?? nearestPlayerThing(world, c, Infinity) ?? nearestBuilding(world, c, Infinity, true);
 }
 
 /** 건물 칸도 지나갈 수 있다고 보는 땅 (막히면 벽을 부수며 가는 길) */
@@ -95,13 +106,18 @@ function walkableThroughBuildings(world: World): Walkable {
   return (x, y) => isWalkable(world, x, y) || (isPassable(world.map.grid, x, y) && buildingAt(world, x, y) !== undefined);
 }
 
+/**
+ * 목표까지의 길. 건물이 막은 칸도 지나갈 수 있되 값이 비싸다 (BREAK_COST): 조금 돌아 들어갈 틈이 있으면 돌고,
+ * 꽉 막혔으면 그 길 위의 벽만 부순다 (walkCreature)
+ */
 function pathTo(world: World, from: Point, t: Target): Point[] | null {
-  const normal: Walkable = (x, y) => isWalkable(world, x, y);
-  if ('building' in t) {
-    return findPathNextToRect(normal, from, t.building) ?? findPathNextToRect(walkableThroughBuildings(world), from, t.building);
-  }
-  const goal = tileOf(t.unit);
-  return findPathNextTo(normal, from, goal) ?? findPathNextTo(walkableThroughBuildings(world), from, goal);
+  const through = walkableThroughBuildings(world);
+  const cost: EnterCost = (x, y) => {
+    const b = buildingAt(world, x, y);
+    if (!b) return 0;
+    return isWall(b) ? BREAK_COST.wall : BREAK_COST.building;
+  };
+  return 'building' in t ? findPathNextToRect(through, from, t.building, cost) : findPathNextTo(through, from, tileOf(t.unit), cost);
 }
 
 /**
@@ -171,22 +187,39 @@ function stepRetreating(world: World, c: Creature, dt: number): boolean {
   return false;
 }
 
+/**
+ * 무엇을 칠지 (12/21 사용자 요청: 맞으면 때린 것에게).
+ * 1. 지금 유닛·포탑을 때리는 중이면 계속
+ * 2. 나나 둘레의 무리를 때린 것
+ * 3. 때리던 건물·벽을 계속
+ * 4. 가까이 있는 것 → 가던 것 → 본진
+ */
+function chooseTarget(world: World, c: Creature, current: Target | null): Target | null {
+  const spec = CREATURES[c.kind];
+  const hitting = current !== null && withinRange(spec.attack!, distanceTo(c, current));
+  if (hitting && fightsBack(current)) return current;
+  // 침 뱉기: 사거리 안에 벽 말고 다른 것이 있으면 벽 너머로 쏜다
+  const beyond = spec.overWalls ? nearestPlayerThing(world, c, spec.attack!.range) : null;
+  if (beyond && fightsBack(beyond)) return beyond;
+  const attacker = provoker(world, c);
+  if (attacker) return 'width' in attacker ? { building: attacker } : { unit: attacker };
+  if (beyond) return beyond;
+  if (hitting) return current;
+  return nearestPlayerThing(world, c, spec.aggroRange) ?? current ?? mainTarget(world, c);
+}
+
 function stepMonster(world: World, c: Creature, dt: number, now: number): void {
   const spec = CREATURES[c.kind];
   const attack = spec.attack!;
   let target = resolve(world, c.targetId);
   if (now >= c.repathAt || !target) {
     c.repathAt = now + REPATH_SECONDS + (c.id % 5) * 0.05;
-    // 벽을 부수는 중이면 계속, 아니면 가까운 것 → 본진 순
-    const bashing = target && 'building' in target && withinRange(attack, distanceTo(c, target));
-    if (!bashing) target = nearestPlayerThing(world, c, spec.aggroRange) ?? target ?? mainTarget(world, c);
-    // 침 뱉기: 사거리 안에 벽 말고 다른 것이 있으면 벽 대신 그것을 (벽 너머 공격)
-    const beyond = spec.overWalls ? nearestPlayerThing(world, c, attack.range, true) : null;
-    if (beyond) target = beyond;
+    target = chooseTarget(world, c, target);
     if (target && !withinRange(attack, distanceTo(c, target))) {
       let path = pathTo(world, tileOf(c), target);
-      // 가까운 목표가 절벽 너머라 닿을 수 없으면 본진 목표로
+      // 목표가 절벽 너머라 닿을 수 없으면 본진 목표로 (때린 것이면 다시 맞을 때까지 잊는다)
       if (path === null) {
+        if (targetId(target) === c.provokedBy) forgetProvoker(c);
         const fallback = mainTarget(world, c);
         if (fallback && targetId(fallback) !== targetId(target)) {
           target = fallback;

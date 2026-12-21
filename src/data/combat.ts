@@ -80,6 +80,12 @@ export const BUILDING_ATTACK: Readonly<Partial<Record<BuildingKind, AttackSpec>>
 export const AUTO_ACQUIRE_EXTRA = 2;
 export const LEASH_EXTRA = 4;
 
+/**
+ * 맞은 적의 반응 (2026-12-21 사용자 요청): 때린 유닛·포탑을 이 초 동안 기억하고, 둘레 이 칸 안의 무리도 같이 안다.
+ * 이미 노리던 것보다 switchMargin 칸 넘게 가까울 때만 상대를 바꾼다
+ */
+export const PROVOKE = { memorySeconds: 6, shareRadius: 5, switchMargin: 1 } as const;
+
 /** 사거리 판정 여유: 칸 한가운데끼리 재므로 옆 칸(대각선 1.41)도 사거리 1 안에 들게 */
 export const RANGE_SLACK = 0.5;
 

@@ -131,6 +131,9 @@ export interface Unit {
   /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
   blockedSeconds: number;
   ghostSeconds: number;
+  /** 나를(또는 둘레의 무리를) 때린 내 유닛·포탑과 그것을 잊을 틱 (provoke.ts, 적 쪽만 씀) */
+  provokedBy: number | null;
+  provokedUntil: number;
 }
 
 /** meat = 사냥감을 잡으면 남는 고기 (지휘관이 주워 먹는다) */
@@ -173,6 +176,8 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     unreachableUntil: 0,
     blockedSeconds: 0,
     ghostSeconds: 0,
+    provokedBy: null,
+    provokedUntil: 0,
   };
 }
 
@@ -230,6 +235,9 @@ export interface Creature {
   /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
   blockedSeconds: number;
   ghostSeconds: number;
+  /** 나를(또는 둘레의 무리를) 때린 내 유닛·포탑과 그것을 잊을 틱 (provoke.ts, 적 쪽만 씀) */
+  provokedBy: number | null;
+  provokedUntil: number;
 }
 
 export function createCreature(id: number, kind: CreatureKind, at: Point): Creature {
@@ -251,6 +259,8 @@ export function createCreature(id: number, kind: CreatureKind, at: Point): Creat
     retreating: false,
     blockedSeconds: 0,
     ghostSeconds: 0,
+    provokedBy: null,
+    provokedUntil: 0,
   };
 }
 

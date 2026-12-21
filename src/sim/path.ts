@@ -90,7 +90,7 @@ class MinHeap {
   }
 }
 
-/** 이 칸에 들어갈 때 더 드는 값 (괴물이 벽을 부수며 지나가는 길). 없으면 0 */
+/** 이 칸에 들어갈 때 더 드는 값 (괴물이 벽을 부수며 지나가는 길). 없으면 0. 값이 있는 칸의 모서리는 가로지르지 않는다 */
 export type EnterCost = (x: number, y: number) => number;
 
 /**
@@ -127,6 +127,9 @@ function search(
       const ny = cur.y + step.dy;
       if (!inTable(nx, ny) || !walkable(nx, ny)) continue;
       if (step.dx !== 0 && step.dy !== 0 && (!walkable(cur.x + step.dx, cur.y) || !walkable(cur.x, cur.y + step.dy))) {
+        continue;
+      }
+      if (enterCost && step.dx !== 0 && step.dy !== 0 && (enterCost(cur.x + step.dx, cur.y) > 0 || enterCost(cur.x, cur.y + step.dy) > 0)) {
         continue;
       }
       const g = cur.g + step.cost + (enterCost ? enterCost(nx, ny) : 0);

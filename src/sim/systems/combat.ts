@@ -20,6 +20,7 @@ import { tileIndex, type Point } from '../grid.ts';
 import { gateBreaker, pathToward } from '../navigation.ts';
 import { countsAsBase, findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
+import { forgetProvoker, provoke, provoker } from './provoke.ts';
 import { refundResearch } from '../research.ts';
 import { healInPlace, stepMedic } from './heal.ts';
 import { recomputeFoodCap } from './support.ts';
@@ -48,6 +49,7 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   hit(world, from, target, spec, isBuilding);
   noteEnemyHit(world, from, target);
+  if (!isBuilding && !('width' in target) && isPlayerFighter(from)) provoke(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
   const flame = spec.splash !== undefined;
   const kind = flame ? 'flame' : spec.projectile;
@@ -58,10 +60,14 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
 /** 내 쪽이 적 유닛·건물을 때렸으면 적 머리가 알게 적어 둔다 (enemyArmy.defend 가 반응) */
 function noteEnemyHit(world: World, from: Point, target: Unit | Building | Creature): void {
   if (!world.enemy || !('owner' in target) || target.owner !== 'enemy') return;
-  const attacker = from as Partial<Unit | Building>;
-  if (attacker.owner !== 'player' || attacker.id === undefined) return;
+  if (!isUnit(from) || from.owner !== 'player') return;
   const at = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
-  world.enemy.lastHit = { x: at.x, y: at.y, attackerId: attacker.id, second: world.tick * TICK_SECONDS };
+  world.enemy.lastHit = { x: at.x, y: at.y, attackerId: from.id, second: world.tick * TICK_SECONDS };
+}
+
+/** 때린 쪽이 내 유닛·포탑인지 (괴물·적·테스트용 빈 점은 아님) */
+function isPlayerFighter(from: Point | Unit | Building): from is Unit | Building {
+  return 'id' in from && 'owner' in from && from.owner === 'player';
 }
 
 /** 길을 막은 자기 관문벽을 친다 (적이 고원 밖으로 나갈 때, 12/03). 공격이 없는 유닛(치료병)은 무너질 때까지 기다린다 */
@@ -141,7 +147,7 @@ function hostileMobiles(world: World, owner: Owner): Mobile[] {
 const UNREACHABLE_SECONDS = 3;
 
 /**
- * 이 거리 안에서 가장 가까운 상대 (skipId 는 뺌). 움직이는 상대를 먼저, 없으면 다른 편 건물 (스타처럼 싸우는 것부터).
+ * 이 거리 안에서 가장 가까운 상대 (skipId 는 뺌). 움직이는 상대 → 쏘는 건물(포탑) → 나머지 건물 차례 (스타처럼 싸우는 것부터).
  */
 function nearestFoe(
   world: World,
@@ -162,12 +168,16 @@ function nearestFoe(
     }
   }
   if (best) return best;
+  let bestArmed = false;
   for (const b of world.buildings) {
     if (b.owner === owner || b.hp <= 0 || b.id === skipId) continue;
     const d = distanceToBuilding(b, x, y);
-    if (d <= bestD) {
+    const armed = isArmedBuilding(b);
+    if (d > within || (bestArmed && !armed)) continue;
+    if ((armed && !bestArmed) || d <= bestD) {
       best = b;
       bestD = d;
+      bestArmed = armed;
     }
   }
   return best;
@@ -176,6 +186,11 @@ function nearestFoe(
 /** id 로 싸움 상대 찾기: 괴물·사냥감, 유닛, 건물 (id 는 판 전체에서 하나뿐) */
 export function findTarget(world: World, id: number): Mobile | Building | undefined {
   return findCreature(world, id) ?? findUnit(world, id) ?? world.buildings.find((b) => b.id === id);
+}
+
+/** 다 지은 포탑처럼 쏘는 건물 */
+export function isArmedBuilding(b: Building): boolean {
+  return b.complete && BUILDING_ATTACK[b.kind] !== undefined;
 }
 
 function isBuilding(t: Mobile | Building): t is Building {
@@ -256,13 +271,30 @@ function keepEngaged(world: World, unit: Unit): boolean {
   const spec = attackOf(unit.kind);
   if (!spec) return false;
   const retreating = target !== undefined && 'retreating' in target && target.retreating;
-  const tooFar = !target || distanceTo(unit, target) > spec.range + LEASH_EXTRA;
+  // 나를 때린 것은 사거리가 나보다 길어도 끝까지 쫓아간다 (포탑)
+  const angry = unit.provokedBy === unit.engageId && provoker(world, unit) !== undefined;
+  const tooFar = !target || (!angry && distanceTo(unit, target) > spec.range + LEASH_EXTRA);
   if (!target || target.hp <= 0 || retreating || tooFar || !engageAny(world, unit, target)) {
+    if (angry) forgetProvoker(unit); // 갈 길이 없으면 다시 맞을 때까지 잊는다
     unit.engageId = null;
     unit.path = [];
     return false;
   }
   return true;
+}
+
+/**
+ * 적 병사가 맞았다 (12/21): 싸우던 상대가 반격하지 않는 건물이거나 없으면 때린 것으로 바꾼다.
+ * 유닛·포탑과 싸우는 중이면 그대로 (둘 다 위협이라 왔다 갔다 하지 않게)
+ */
+function turnOnProvoker(world: World, unit: Unit): void {
+  if (unit.owner !== 'enemy') return;
+  const attacker = provoker(world, unit);
+  if (!attacker || attacker.id === unit.engageId) return;
+  const now = unit.engageId === null ? undefined : findTarget(world, unit.engageId);
+  if (now && now.hp > 0 && (!isBuilding(now) || isArmedBuilding(now))) return;
+  unit.engageId = attacker.id;
+  unit.path = [];
 }
 
 /** 사거리 + 2 안의 상대(괴물·다른 편)를 알아챈다 */
@@ -283,6 +315,7 @@ export function stepIdleGuard(world: World, unit: Unit): void {
     stepMedic(world, unit, TICK_SECONDS);
     return;
   }
+  turnOnProvoker(world, unit);
   if (!keepEngaged(world, unit)) acquire(world, unit);
 }
 
@@ -308,6 +341,7 @@ export function stepHold(world: World, unit: Unit): void {
 
 /** 공격하며 이동: 괴물을 만나면 싸우고, 다 잡으면 다시 목적지로. 도착하면 선다 */
 export function stepAttackMove(world: World, unit: Unit, target: Point): void {
+  if (unit.kind !== 'medic') turnOnProvoker(world, unit);
   // 치료병: 가는 길에 다친 아군을 고치고, 없으면 목적지로
   if (unit.kind === 'medic' ? stepMedic(world, unit, TICK_SECONDS) : keepEngaged(world, unit) || acquire(world, unit)) return;
   if (unit.path.length > 0) return;
@@ -337,7 +371,7 @@ export function stepTurrets(world: World, dt: number): void {
         bestD = d;
       }
     }
-    const from = { x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
+    const from = { ...b, x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
     b.cooldown = spec.cooldown;
     if (best) {
       strike(world, from, best, spec, false);

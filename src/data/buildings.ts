@@ -43,11 +43,13 @@ export interface BuildingSpec {
   readonly onGeyser?: boolean;
   /** 이 건물에서 뽑는 유닛 */
   readonly trains?: readonly TrainableKind[];
+  /** 길을 막는 벽: 괴물은 돌아갈 수 있으면 돌아가고, 막혔을 때만 부순다 */
+  readonly wall?: boolean;
 }
 
 export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   campfire: { name: '모닥불', width: 1, height: 1, mineral: 20, buildSeconds: 10, maxHp: 80, healRadius: 2 },
-  barricade: { name: '간이벽', width: 1, height: 1, mineral: 10, buildSeconds: 4, maxHp: 150 },
+  barricade: { name: '간이벽', width: 1, height: 1, mineral: 10, buildSeconds: 4, maxHp: 150, wall: true },
   scrapTurret: { name: '간이 포탑', width: 1, height: 1, mineral: 75, buildSeconds: 20, maxHp: 150 },
   commandCenter: {
     name: '사령부',

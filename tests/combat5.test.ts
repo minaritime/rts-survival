@@ -119,12 +119,12 @@ describe('괴물', () => {
 
   test('돌진형은 건물에 두 배 피해', () => {
     const world = newWorld();
-    const wall = quickBuild(world, 'barricade', { x: 20, y: 20 });
+    const fire = quickBuild(world, 'campfire', { x: 20, y: 20 });
     sendCommanderAway(world);
     spawn(world, 'charger', 21, 20);
-    const before = wall.hp;
-    runUntil(world, () => wall.hp < before, 5);
-    expect(before - wall.hp).toBe(CREATURES.charger.attack!.damage * 2);
+    const before = fire.hp;
+    runUntil(world, () => fire.hp < before, 5);
+    expect(before - fire.hp).toBe(CREATURES.charger.attack!.damage * 2);
   });
 
   test('길목을 벽으로 막으면 벽을 부수고 들어온다', () => {
