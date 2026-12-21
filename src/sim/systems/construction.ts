@@ -1,10 +1,11 @@
 import { BUILDINGS, FIRST_COMMAND_CENTER } from '../../data/buildings.ts';
 import { REPAIR } from '../../data/combat.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
-import { BUILD_START_HP_RATIO, goIdle, unitTile, type Building, type Unit } from '../entities.ts';
-import { walkableFrom } from '../navigation.ts';
+import { UNITS } from '../../data/units.ts';
+import { BUILD_START_HP_RATIO, createBuilding, goIdle, unitTile, type Building, type Unit } from '../entities.ts';
+import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
-import { notify, removeBuilding, stockOf, type World } from '../world.ts';
+import { addBuilding, findUnit, notify, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { recomputeFoodCap } from './support.ts';
 
@@ -35,6 +36,18 @@ function nextInQueue(world: World, unit: Unit): void {
   goIdle(unit);
 }
 
+/** 짓다 만 건물을 치운다. 간이벽 위에 올리던 강화벽이면 간이벽을 되돌려 놓는다 (취소했다고 벽에 구멍이 나지 않게) */
+export function clearSite(world: World, building: Building): void {
+  removeBuilding(world, building);
+  const under = BUILDINGS[building.kind].over;
+  if (under === undefined || building.replacedHp === null) return;
+  const old = createBuilding(world.nextId++, under, building, false, building.owner);
+  old.complete = true;
+  old.progress = 1;
+  old.hp = Math.min(old.maxHp, building.replacedHp);
+  addBuilding(world, old);
+}
+
 /**
  * 건물 둘레까지 갈 길이 없어졌을 때 (Shift 로 줄 세운 다른 자리들에 둘러싸인 경우 등).
  * 아직 한 번도 안 지었으면 자리를 치우고 미네랄을 돌려준다. 칸만 막고 미네랄이 사라지지 않게.
@@ -42,7 +55,7 @@ function nextInQueue(world: World, unit: Unit): void {
  */
 function giveUp(world: World, building: Building): void {
   if (building.progress > 0) return;
-  removeBuilding(world, building);
+  clearSite(world, building);
   refund(stockOf(world, building.owner), costOf(BUILDINGS[building.kind]));
 }
 
@@ -139,5 +152,40 @@ export function stepRepair(world: World, unit: Unit, buildingId: number, dt: num
     goIdle(unit);
     // 정제소를 다 고친 일꾼은 바로 가스를 뜬다 (우클릭 한 번으로 고치고 이어서 채집)
     if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker') unit.order = { type: 'gatherGas', buildingId: building.id };
+  }
+}
+
+/** 고치러 붙는 거리 (칸 한가운데 사이) */
+const REPAIR_REACH = 1.6;
+
+/** 차량 수리: 다친 내 차량을 따라가 곁에서 고친다. 값은 건물과 같고(체력 1 당 0.25), 빠르기는 만드는 시간만큼 */
+export function stepRepairUnit(world: World, unit: Unit, targetId: number, dt: number): void {
+  const target = findUnit(world, targetId);
+  if (!target || target.kind === 'commander' || target.hp <= 0 || target.hp >= target.maxHp || target.owner !== unit.owner) {
+    goIdle(unit);
+    return;
+  }
+  if (Math.hypot(target.x - unit.x, target.y - unit.y) > REPAIR_REACH) {
+    const goal = unitTile(target);
+    const end = unit.path.at(-1);
+    if (end && Math.hypot(end.x - goal.x, end.y - goal.y) <= 1) return; // 길이 아직 쓸 만함
+    const path = pathToward(world, unitTile(unit), goal, gateBreaker(unit));
+    if (path === null || path.length === 0) goIdle(unit);
+    else unit.path = path;
+    return;
+  }
+  unit.path = [];
+  const stock = stockOf(world, unit.owner);
+  const want = Math.min(target.maxHp - target.hp, (target.maxHp / UNITS[target.kind].trainSeconds) * dt);
+  const gain = Math.min(want, stock.mineral / REPAIR.mineralPerHp);
+  if (gain <= 0) {
+    goIdle(unit);
+    return;
+  }
+  target.hp += gain;
+  stock.mineral -= gain * REPAIR.mineralPerHp;
+  if (target.hp >= target.maxHp - 1e-9) {
+    target.hp = target.maxHp;
+    goIdle(unit);
   }
 }

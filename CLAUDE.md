@@ -16,7 +16,7 @@
 - 조사 결과 대세: 위 = 자원 막대, 왼쪽 위 = 목표, 아래 판 = 미니맵(왼쪽) · 선택 정보(가운데) · 명령 버튼 5x3(오른쪽, QWERT/ASDFG/ZXCVB). 스타2·워크3·CoH 와 같은 배치
 - 이 게임은 아래 판에 **지휘관 카드**(얼굴·체력·배부름, 늘 보임, 누르거나 F1 로 선택)를 미니맵 옆에 더 둔다
 - 배치는 `src/view/ui/layout.ts`(순수 계산, `tests/layout.test.ts` 가 겹침 검사), 색·글자·간격은 `ui/tokens.ts`(Ant Design v5 다크 값). **글자는 14px 미만 금지**(Xbox 접근성 기준)
-- 부품: `ui/topBar.ts`, `ui/bottomPanel.ts`, `ui/commandCard.ts`(명령 목록 `commandsFor` 도 여기. 3단계 건설 버튼을 여기에), `ui/hud.ts`(묶음·클릭)
+- 부품: `ui/topBar.ts`, `ui/bottomPanel.ts`, `ui/commandCard.ts`(그리기), `ui/commandButtons.ts`(명령 목록 `commandsFor`), `ui/hud.ts`(묶음·클릭)
 - **위 줄(자원·시계·메뉴)은 바탕 없음** (사용자: 검은 바탕이 화면을 좁아 보이게 함). 글자 테두리·그림자로 읽히게. 위 줄 자리는 지도 클릭이 됨(메뉴 버튼만 HUD)
 - 카메라 범위는 아래 판 높이만큼 아래로 넓혀 지도 끝이 가리지 않게 함
 - 화면이 1000px 보다 좁으면 지휘관 카드를 줄이고, 선택 정보 칸이 200px 보다 좁아지면 숨긴다 (800x600 까지 테스트)
@@ -283,6 +283,27 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - **밤** (`sim/night.ts`, 수치 `data/environment.ts` NIGHT, 기획.md 9장): 판 시작 낮, 5분 낮 / 3분 밤 되풀이(밤 5:00~8:00, 13:00~16:00). 밤에는 내 시야 절반(**모닥불은 불빛이라 그대로**), 괴물 공격 x1.25(`combat.nightFury`), 화면도 조금 어둡게. 위 가운데 줄에 해/달 + 바뀌기까지 시간, 밤 30초 전 해가 깜박임. `stepNight` 는 틱 맨 앞. **2맵만 켬** (기획서상 3·4·8맵도 밤 → 3협곡은 아직 안 켬, 사용자에게 물을 것)
 - 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `tests/spitter.test.ts`, `tests/vision.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 5장)
 
+## 2스테이지 난이도·적 반응·이동·시점·알림 (2026-12-21 사용자 요청)
+- **2스테이지 공격**: 수치는 위 "2스테이지 숲" 절. 다시 맞출 때는 `tests/balance18Main`(본진만 = 뚫림)·`balance18Expand`(확장 = 버팀)
+- **맞으면 때린 것에게** (`systems/provoke.ts`, 수치 `data/combat.ts` PROVOKE): 맞은 괴물·거울 적 병사와 둘레의 동료가 때린 유닛·포탑을 기억하고 그쪽으로 간다. 갈 길이 없으면 잊고(`forgetProvoker`) 막은 벽을 친다. 내 유닛은 해당 없음
+- **이동** (`systems/spacing.ts`, `steering.ts`, `path.ts`): 걷는 몸끼리는 목적지에 가까운 쪽이 먼저 가고 뒤가 기다린다. 오래 막히면 잠깐 겹쳐 지나감(`ghostSeconds`). 길 찾기는 숫자 표 재사용. 테스트 `tests/crowd.test.ts`
+- **시점**: 기본 확대율 0.7, 휠로 0.5~1.1 (`view/zoom.ts`). 확대율이 HUD 에 안 닿게 HUD 는 따로 된 카메라(`view/hudCamera.ts`, 새 HUD 물체는 꼭 `ui/widgets.makeFixer` 로)
+- **미니맵 명령**: 미니맵 우클릭 = 이동, A 다음 미니맵 클릭 = 공격하며 이동
+- **완료 알림** (`world.notices`, `view/noticeFeed.ts`): 유닛·건물·연구가 끝나면 미니맵에 고리 + 위에 그림 칸. 그림 칸이나 스페이스바 = 그 자리로
+- 점검 `node scripts/shot-overview.mjs`
+
+## 차량·벙커·강화벽 (2026-12-21 사용자 요청: 가스 쓸 곳, 기획.md 5-1·6장 수치)
+- 공장(병영 필요) → 정찰 차량 / 차량 연구소(공장 필요) → 포격 전차, 차량 공격·방어 3단계. 강화벽·벙커(병영 필요). **2·3스테이지에서만 열림**(`STAGE_UNLOCKS`)
+- **기획서에 없어 임시로 정한 값**: 정찰 차량 속도 4.8, 전차 속도 2.4, 고정 포격 간격 3초·범위 1.5칸, 새 유닛·건물의 시야
+- **고정 모드** (`systems/siege.ts`, 전차 E): 전환 3초, 고정 중에는 이동 명령 무시(`isRooted`). 사거리 12가 시야 8보다 길어 **보이는 상대만** 쏨. 공격 값은 `entities.weaponOf` 로 읽을 것
+- **벙커** (`systems/bunker.ts`): 탄 보병은 `world.units` 에서 빠져 `Building.garrison` 으로. **내 유닛을 전부 세는 코드는 garrison 도 셀 것**(보급은 셈). 부서지면 살아서 내림. 보병 우클릭 = 타기, D = 모두 내리기, 정보 칸 누르기 = 한 명 내리기
+- **강화벽**은 다 지은 간이벽 위에 올림(`over`), 취소하면 간이벽이 돌아옴(`clearSite`). 차량은 치료병이 못 고치고 일꾼·지휘관이 우클릭으로 수리(`stepRepairUnit`)
+- 명령 버튼 정의는 `ui/commandButtons.ts`, 그리기는 `ui/commandCard.ts`. 짓는 버튼은 두 쪽(T = 고급 건물 쪽)
+- 거울 적은 아직 새 유닛·건물을 안 씀 → 적 전용 그림도 없음. 쓰게 하면 `ENEMY_NAMES`·`ENEMY_ART`·`make-icons ENEMY` 에 넣을 것
+- 그림 `art/blender/vehicles.py`. 전차 시트는 줄 = 차체 방향, 칸 = 포탑 상대 방향 (`SheetSpec.turret`)
+- 점검 `tests/vehicles.test.ts`, `node scripts/shot-vehicles.mjs`
+- **남은 기획**: 비행장·비행 유닛, 고등 연구소, 전력(발전기)·대공포·감지탑·피난소, 결정. 맵 넓히기는 사용자와 의견 나누는 중
+
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**
 - **main 에 push 하면 자동 배포** (`.github/workflows/pages.yml`: `npm run check` 통과해야 올라감)
@@ -302,5 +323,6 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 길목(북쪽 x26~29 y12, 동쪽 x44 y20~23, 남쪽 통로 x12~13 y36)과 배급처 위치를 확인하므로 같이 맞추십시오.
 
 ## 함정
+- 작업 폴더 드라이브 글자가 소문자(`c:`)면 `npm run build` 가 "No matching HTML proxy module found" 로 실패. `cd / && cd /c/claude/게임/RTS서바이벌` 로 다시 들어가 돌릴 것 (배포는 리눅스라 무관)
 - 마우스가 화면 안에서 한 번도 안 움직이면 Phaser 는 위치를 (0, 0)으로 둡니다. 가장자리 화면 이동은 실제로 움직인 뒤부터만 켭니다 (`cameraControl.ts`)
 - 소수점 빼기 오차로 틱이 하나씩 밀리지 않게 `fixedStep.ts` 에 아주 작은 여유값을 둡니다

@@ -12,7 +12,11 @@ export type BuildingKind =
   | 'infantryLab'
   | 'refinery'
   | 'farm'
-  | 'storage';
+  | 'storage'
+  | 'factory'
+  | 'vehicleLab'
+  | 'reinforcedWall'
+  | 'bunker';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -45,6 +49,10 @@ export interface BuildingSpec {
   readonly trains?: readonly TrainableKind[];
   /** 길을 막는 벽: 괴물은 돌아갈 수 있으면 돌아가고, 막혔을 때만 부순다 */
   readonly wall?: boolean;
+  /** 이 건물이 서 있는 자리 위에 바로 올릴 수 있다 (강화벽 ← 간이벽) */
+  readonly over?: BuildingKind;
+  /** 보병을 이만큼 태운다 (벙커) */
+  readonly holds?: number;
 }
 
 export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
@@ -101,13 +109,44 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     requires: ['commandCenter'],
     foodCapBonus: 100,
   },
+  /** 차량 단계 (기획.md 5-1·6장, 2026-12-21). 크기는 병영·연구소와 맞춤 */
+  factory: {
+    name: '공장',
+    width: 3,
+    height: 3,
+    mineral: 200,
+    gas: 100,
+    buildSeconds: 60,
+    maxHp: 1000,
+    requires: ['barracks'],
+    trains: ['scout', 'tank'],
+  },
+  vehicleLab: { name: '차량 연구소', width: 2, height: 2, mineral: 150, gas: 50, buildSeconds: 40, maxHp: 600, requires: ['factory'] },
+  reinforcedWall: {
+    name: '강화벽',
+    width: 1,
+    height: 1,
+    mineral: 25,
+    buildSeconds: 8,
+    maxHp: 500,
+    requires: ['barracks'],
+    wall: true,
+    over: 'barricade',
+  },
+  bunker: { name: '벙커', width: 2, height: 2, mineral: 100, buildSeconds: 30, maxHp: 400, requires: ['barracks'], holds: 4 },
 };
+
+/** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
+export const BUNKER_RANGE_BONUS = 1;
 
 /** 농장 (기획.md 4-2): 30초마다 식량 6 (분당 12). 줄지 않음 */
 export const FARM = { food: 6, intervalSeconds: 30 } as const;
 
-/** 처음부터 열려 있지 않은 건물: 그 스테이지가 열어 줘야 짓는다 (기획.md 7-2: 2맵에서 농장·저장고) */
-export const STAGE_UNLOCKS: readonly BuildingKind[] = ['farm', 'storage'];
+/**
+ * 처음부터 열려 있지 않은 건물: 그 스테이지가 열어 줘야 짓는다 (기획.md 7-2: 2맵에서 농장·저장고).
+ * 차량 단계는 기획서에서 2맵을 깬 보상·연구 포인트지만, 캠페인이 아직 없어 가스가 나오는 2맵부터 연다 (2026-12-21)
+ */
+export const STAGE_UNLOCKS: readonly BuildingKind[] = ['farm', 'storage', 'factory', 'vehicleLab', 'reinforcedWall', 'bunker'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

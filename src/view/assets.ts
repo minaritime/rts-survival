@@ -6,7 +6,10 @@ import type Phaser from 'phaser';
  */
 export const SPRITE_FRAME = 96;
 
-/** 방향 시트: 줄 = 방향 0~7 (0 동, 시계 방향), 칸 = 장 (commander 는 0 서 있기, 1~4 걷기) */
+/**
+ * 방향 시트: 줄 = 방향 0~7 (0 동, 시계 방향), 칸 = 장 (commander 는 0 서 있기, 1~4 걷기).
+ * turret 이면 칸 = 포탑이 차체보다 몇 방향 더 돌았는지 (전차). size = 한 장 크기 (없으면 SPRITE_FRAME)
+ */
 export const SHEETS = {
   commander: { frames: 5 },
   worker: { frames: 5 },
@@ -14,6 +17,9 @@ export const SHEETS = {
   assault: { frames: 5 },
   medic: { frames: 5 },
   flamer: { frames: 5 },
+  scout: { frames: 1 },
+  tank: { frames: 8, turret: true },
+  tank_siege: { frames: 8, turret: true, size: 144 },
   grazer: { frames: 1 },
   swarm: { frames: 5 },
   charger: { frames: 5 },
@@ -33,6 +39,13 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   refinery: 'refinery',
   farm: 'farm',
   storage: 'storage',
+  factory: 'factory',
+  vehicleLab: 'vehicle_lab',
+  reinforcedWall: 'reinforced_wall',
+  bunker: 'bunker',
+  scout: 'scout',
+  tank: 'tank',
+  tankSiege: 'tank_siege',
   worker: 'worker',
   rifleman: 'rifleman',
   assault: 'assault',
@@ -126,6 +139,10 @@ export const IMAGES = [
   'refinery',
   'farm',
   'storage',
+  'factory',
+  'vehicle_lab',
+  'reinforced_wall',
+  'bunker',
   // 가스 분출구 (2x2, 그림 144x192)
   'geyser',
   // 짓는 중 (크기 공용 비계): 1칸, 2x2, 3x3
@@ -136,6 +153,12 @@ export const IMAGES = [
 
 export type ImageKey = (typeof IMAGES)[number];
 export type SheetKey = keyof typeof SHEETS;
+
+export interface SheetSpec {
+  readonly frames: number;
+  readonly turret?: boolean;
+  readonly size?: number;
+}
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
 export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3' } as const;
@@ -154,7 +177,9 @@ export function preloadAssets(scene: Phaser.Scene): void {
     if (ENEMY_ART.has(key)) scene.load.image(`${key}_enemy`, `${base}sprites/${key}_enemy.png`);
   }
   for (const key of Object.keys(SHEETS) as SheetKey[]) {
-    const frame = { frameWidth: SPRITE_FRAME, frameHeight: SPRITE_FRAME };
+    const sheet: SheetSpec = SHEETS[key];
+    const size = sheet.size ?? SPRITE_FRAME;
+    const frame = { frameWidth: size, frameHeight: size };
     scene.load.spritesheet(key, `${base}sprites/${key}.png`, frame);
     if (ENEMY_ART.has(key)) scene.load.spritesheet(`${key}_enemy`, `${base}sprites/${key}_enemy.png`, frame);
   }

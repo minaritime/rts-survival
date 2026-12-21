@@ -4,7 +4,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../sim/entities.ts';
 import { BUILDING_IMAGE } from './placement.ts';
 import type { World } from '../sim/world.ts';
-import { SHEETS, directionIndex, needsEnemyTint, textureFor, type ImageKey } from './assets.ts';
+import { SHEETS, directionIndex, needsEnemyTint, textureFor, type ImageKey, type SheetKey, type SheetSpec } from './assets.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
 import { playDeath } from './deathFx.ts';
@@ -26,6 +26,11 @@ export interface SpriteLayer {
 function buildingTexture(b: Building): string {
   const images = BUILDING_IMAGE[b.kind];
   return textureFor(b.complete ? images.done : images.frame, b.owner === 'enemy');
+}
+
+/** 유닛 그림: 고정 모드 전차는 따로 */
+function unitSheet(unit: Unit): SheetKey {
+  return unit.sieged ? 'tank_siege' : unit.kind;
 }
 
 function nodeTexture(node: ResourceNode): ImageKey {
@@ -122,16 +127,25 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     }
   };
 
+  /** 지금 싸우는 상대 쪽 방향. 없으면 null */
+  const foeDirection = (unit: Unit): number | null => {
+    const foeId = unit.order.type === 'attack' ? unit.order.targetId : unit.engageId;
+    const foe =
+      foeId === null ? undefined : (world.creatures.find((c) => c.id === foeId) ?? world.units.find((u) => u.id === foeId));
+    if (foe) return directionIndex(foe.x - unit.x, foe.y - unit.y);
+    const site = foeId === null ? undefined : world.buildings.find((b) => b.id === foeId);
+    return site ? directionIndex(site.x + (site.width - 1) / 2 - unit.x, site.y + (site.height - 1) / 2 - unit.y) : null;
+  };
+
   /** 걷는 중이면 걷는 방향, 채집 중이면 자원 쪽, 싸우는 중이면 상대 쪽, 아니면 마지막 방향 */
   const faceOf = (unit: Unit): number => {
     const dx = unit.x - unit.prevX;
     const dy = unit.y - unit.prevY;
     let dir = facing.get(unit.id) ?? 2;
-    const foeId = unit.order.type === 'attack' ? unit.order.targetId : unit.engageId;
-    const foe =
-      foeId === null ? undefined : (world.creatures.find((c) => c.id === foeId) ?? world.units.find((u) => u.id === foeId));
+    // 전차는 차체를 그대로 두고 포탑만 돌린다 (syncUnits)
+    const foeDir = unit.kind === 'tank' ? null : foeDirection(unit);
     if (Math.hypot(dx, dy) > MOVE_EPSILON) dir = directionIndex(dx, dy);
-    else if (foe) dir = directionIndex(foe.x - unit.x, foe.y - unit.y);
+    else if (foeDir !== null) dir = foeDir;
     else if (unit.order.type === 'gather' && unit.path.length === 0) {
       const node = nodeById.get(unit.order.nodeId);
       if (node) dir = directionIndex(node.x - unit.x, node.y - unit.y);
@@ -206,18 +220,26 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
         if (needsEnemyTint(unit.kind, enemy)) sprite.setTint(PALETTE.enemyTint);
         unitSprites.set(unit.id, sprite);
       }
+      const key = textureFor(unitSheet(unit), unit.owner === 'enemy');
+      if (sprite.texture.key !== key) sprite.setTexture(key);
       const { x, y } = unitScreenPos(unit, alpha);
-      const cols = SHEETS[unit.kind].frames;
+      const sheet: SheetSpec = SHEETS[unitSheet(unit)];
+      const cols = sheet.frames;
       const moving = Math.hypot(unit.x - unit.prevX, unit.y - unit.prevY) > MOVE_EPSILON;
-      const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * WALK_FPS) % (cols - 1)) : 0;
-      sprite.setPosition(x, y).setDepth(y).setFrame(faceOf(unit) * cols + step);
+      const dir = faceOf(unit);
+      let step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * WALK_FPS) % (cols - 1)) : 0;
+      if (sheet.turret) step = ((foeDirection(unit) ?? dir) - dir + 8) % 8;
+      sprite.setPosition(x, y).setDepth(y).setFrame(dir * cols + step);
       sprite.setVisible(unit.owner === 'player' || isVisibleAt(world, unit.x, unit.y));
     }
     // 세계에서 빠진 유닛의 그림·방향 기억을 지운다
     for (const id of fallen) if (!alive.has(id)) fallen.delete(id);
+    const boarded = new Set(world.buildings.flatMap((b) => b.garrison.map((u) => u.id)));
     for (const [id, sprite] of unitSprites) {
       if (alive.has(id)) continue;
-      playDeath(scene, sprite, id, false);
+      // 벙커에 탄 것은 죽은 게 아니다
+      if (boarded.has(id)) sprite.destroy();
+      else playDeath(scene, sprite, id, false);
       unitSprites.delete(id);
       facing.delete(id);
     }

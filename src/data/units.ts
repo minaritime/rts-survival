@@ -5,7 +5,7 @@ import type { BuildingKind } from './buildings.ts';
  * 미네랄은 누가 캐든 한 번에 8 (2026-11-24 사용자 확정).
  * 일꾼은 지휘관(6초에 8, 반납 없음)보다 조금 느리다: 캐는 데 5.5초 + 사령부까지 오가는 시간.
  */
-export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer';
+export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank';
 export type UnitKind = 'commander' | TrainableKind;
 
 export interface UnitSpec {
@@ -32,7 +32,13 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   medic: { name: '치료병', mineral: 50, gas: 25, trainSeconds: 24, supply: 1, maxHp: 60, speed: 2.8, requires: ['infantryLab'] },
   /** 2단계 보병: 대경장 범위 공격, 떼거리 처리 */
   flamer: { name: '화염병', mineral: 75, gas: 25, trainSeconds: 24, supply: 1, maxHp: 70, speed: 2.8, requires: ['infantryLab'] },
+  /** 차량 (기획.md 5-1, 2026-12-21). 속도는 기획서에 "매우 빠름" 뿐이라 임시: 떼거리(3.6)보다 빠르게 */
+  scout: { name: '정찰 차량', mineral: 75, trainSeconds: 20, supply: 2, maxHp: 80, speed: 4.8 },
+  tank: { name: '포격 전차', mineral: 150, gas: 100, trainSeconds: 40, supply: 3, maxHp: 150, speed: 2.4, requires: ['vehicleLab'] },
 };
+
+/** 포격 전차 고정 모드로 바꾸거나 푸는 시간 (초). 그동안 움직이지도 쏘지도 못한다 */
+export const SIEGE_SHIFT_SECONDS = 3;
 
 /** 치료병 (기획.md 5-1: 치료 초당 4, 사거리 4). acquire = 다친 아군을 알아채는 거리 (임시) */
 export const HEAL = { perSecond: 4, range: 4, acquire: 7 } as const;
@@ -42,6 +48,11 @@ export const SOLDIER_KINDS: readonly TrainableKind[] = ['rifleman', 'assault', '
 
 export function isSoldier(kind: UnitKind): boolean {
   return (SOLDIER_KINDS as readonly UnitKind[]).includes(kind);
+}
+
+/** 차량 = 공장에서 뽑는 유닛 (차량 업그레이드를 받고, 치료 대신 수리) */
+export function isVehicle(kind: UnitKind): boolean {
+  return kind === 'scout' || kind === 'tank';
 }
 
 /** 생물 유닛 (치료병이 고칠 수 있음). 차량·비행이 생기면 그것들은 빠진다 */

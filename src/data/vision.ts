@@ -12,6 +12,8 @@ export const UNIT_SIGHT: Readonly<Record<UnitKind, number>> = {
   assault: 7,
   medic: 8,
   flamer: 7,
+  scout: 11,
+  tank: 8,
 };
 
 export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
@@ -26,6 +28,10 @@ export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
   refinery: 6,
   farm: 6,
   storage: 6,
+  factory: 7,
+  vehicleLab: 6,
+  reinforcedWall: 3,
+  bunker: 8,
 };
 
 /** 짓는 중인 건물은 이만큼만 본다 */

@@ -109,3 +109,22 @@ describe('괴물 떼도 좁은 길에서 끼지 않는다', () => {
     expect(t / TICKS_PER_SECOND).toBeLessThan(25);
   });
 });
+
+describe('목적지가 막혔을 때', () => {
+  it('걷는 중 모서리 뒤로 밀렸는데 목적지에 건물이 들어섰으면 막힌 칸으로 계속 가려 하지 않는다', () => {
+    const w = alleyWorld(1);
+    const [u] = squad(w, 1, 4);
+    commandMove(w, [u!.id], { x: 26, y: 8 });
+    run(w, 0.5);
+    // 골목 어귀 옆으로 밀려 다음 칸이 벽 모서리에 가려짐 + 목적지는 건물 자리가 됨
+    u!.x = 13;
+    u!.y = 11;
+    u!.path = [{ x: 16, y: 8 }, { x: 26, y: 8 }];
+    w.occupied.add(8 * 36 + 26);
+    run(w, 0.05);
+    expect(u!.path.some((p) => p.x === 26 && p.y === 8)).toBe(false);
+    run(w, 15);
+    expect(isWalkable(w, Math.round(u!.x), Math.round(u!.y))).toBe(true);
+    expect(u!.path).toHaveLength(0);
+  });
+});

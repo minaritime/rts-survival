@@ -16,6 +16,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(__file__))
 import common  # noqa: E402
 import models  # noqa: E402
+import vehicles  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -72,6 +73,23 @@ def directional(out_dir, name, build, pose=None, frames=1, frame_tiles=2.0, scal
             if pose is not None:
                 pose(rig, 0.0 if f == 0 else (f - 1) / (frames - 1))
             common.render_to(os.path.join(out_dir, name, f'd{k}_f{f}.png'))
+
+
+def turreted(out_dir, name, build, frame_tiles=2.0, scale=1.0):
+    """
+    포탑이 차체와 따로 도는 차량: 줄 = 차체 방향 8, 칸 = 포탑이 차체보다 몇 칸(45도씩) 더 돌았는지 (0 이면 같은 쪽).
+    build 는 {'turret': 빈 객체} 를 돌려준다
+    """
+    facing = new_stage(frame_tiles)
+    facing.scale = (scale, scale, scale)
+    rig = build(facing)
+    only_dirs = os.environ.get('ART_DIRS')
+    dirs = [int(d) for d in only_dirs.split(',')] if only_dirs else range(DIRECTIONS)
+    for k in dirs:
+        facing.rotation_euler = (0, 0, model_yaw(k))
+        for t in range(DIRECTIONS):
+            rig['turret'].rotation_euler = (0, 0, model_yaw((k + t) % DIRECTIONS) - model_yaw(k))
+            common.render_to(os.path.join(out_dir, name, f'd{k}_f{t}.png'))
 
 
 SMALL = 1.6  # 덤불·잔해: 원래 모델이 작아서 많이 키움
@@ -135,6 +153,16 @@ JOBS = {
                                      frames=1 + WALK_FRAMES, scale=NORMAL),
     'flamer': lambda out, n: directional(out, n, models.flamer, pose=models.pose_walk,
                                       frames=1 + WALK_FRAMES, scale=NORMAL),
+    # 차량 단계 (vehicles.py). 거울 적은 아직 안 써서 적 전용 그림은 없음
+    'factory': lambda out, n: static(out, n, vehicles.factory, frame_tiles=4.0, frame_height=6.0, stretch=True),
+    'vehicle_lab': lambda out, n: static(out, n, vehicles.vehicle_lab, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'reinforced_wall': lambda out, n: static(out, n, vehicles.reinforced_wall, frame_tiles=2.0, frame_height=3.0,
+                                          stretch=True),
+    'bunker': lambda out, n: static(out, n, vehicles.bunker, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'scout': lambda out, n: directional(out, n, vehicles.scout, scale=1.35),
+    # 고정 모드는 받침다리와 든 포신이 커서 3x3칸 그림 (assets.ts SHEETS 의 size)
+    'tank': lambda out, n: turreted(out, n, vehicles.tank, scale=1.15),
+    'tank_siege': lambda out, n: turreted(out, n, vehicles.tank_siege, frame_tiles=3.0, scale=1.15),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy

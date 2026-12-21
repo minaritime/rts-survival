@@ -16,7 +16,7 @@ export function canTrain(building: Building, kind: TrainableKind): boolean {
  * 나올 칸: 건물 바로 둘레 중 밟을 수 있고 다른 유닛이 없는 칸. 남쪽(화면 아래)부터.
  * 둘레가 다 막혔으면 한 칸씩 넓혀 찾는다.
  */
-function spawnTile(world: World, b: Building): Point {
+export function spawnTile(world: World, b: Building): Point {
   const taken = new Set(world.units.map((u) => `${Math.round(u.x)},${Math.round(u.y)}`));
   for (let ring = 1; ring <= 6; ring++) {
     const candidates: Point[] = [];

@@ -30,6 +30,7 @@ import { stepNight, type NightState } from './night.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepHunger } from './systems/hunger.ts';
 import { stepUnits } from './systems/units.ts';
+import { stepBunkers } from './systems/bunker.ts';
 import { setupEnemy, stepEnemyAi } from './ai/enemyAi.ts';
 import type { EnemyPlan } from '../maps/map3.ts';
 
@@ -159,8 +160,13 @@ export interface Shot {
   readonly tick: number;
   /** 근접 공격(괴물·일꾼)이면 true */
   readonly melee: boolean;
-  /** 화염(화염병) / 치료(치료병). 없으면 총알·근접 */
-  readonly kind?: 'flame' | 'heal' | 'spit';
+  /** 화염(화염병) / 치료(치료병) / 침(침 뱉기) / 포탄(고정 전차). 없으면 총알·근접 */
+  readonly kind?: 'flame' | 'heal' | 'spit' | 'shell';
+}
+
+/** 공격 표시를 남기는 틱: 보통 0.2초, 포탄 폭발은 0.5초 (3초에 한 번이라 짧으면 놓침) */
+export function shotTicks(s: Shot): number {
+  return s.kind === 'shell' ? 10 : 4;
 }
 
 /** 약탈 (화면에 잠깐 "-N" 을 띄움) */
@@ -427,7 +433,7 @@ export function supplyCap(world: World, owner: Owner = 'player'): number {
 }
 
 /**
- * 쓰는 보급: 살아 있는 생산 유닛 + 건물에서 만들기 시작한 유닛 (스타처럼 시작할 때 보급을 차지).
+ * 쓰는 보급: 살아 있는 생산 유닛(벙커에 탄 것 포함) + 건물에서 만들기 시작한 유닛 (스타처럼 시작할 때 보급을 차지).
  * 지휘관은 보급을 쓰지 않는다
  */
 export function supplyUsed(world: World, owner: Owner = 'player'): number {
@@ -439,7 +445,11 @@ export function supplyUsed(world: World, owner: Owner = 'player'): number {
     (sum, b) => sum + (b.owner === owner && b.trainStarted && b.trainQueue[0] ? UNITS[b.trainQueue[0]].supply : 0),
     0,
   );
-  return units + training;
+  const inside = world.buildings.reduce(
+    (sum, b) => sum + (b.owner === owner ? b.garrison.reduce((s, u) => s + (u.kind === 'commander' ? 0 : UNITS[u.kind].supply), 0) : 0),
+    0,
+  );
+  return units + training + inside;
 }
 
 /** 이 칸을 차지한 건물 */
@@ -497,6 +507,7 @@ export function stepWorld(world: World): void {
   stepSelfBuild(world, TICK_SECONDS);
   stepUnits(world, TICK_SECONDS, now);
   stepTurrets(world, TICK_SECONDS);
+  stepBunkers(world, TICK_SECONDS);
   // 공격 일정 먼저: 시간이 다 된 틱에는 괴물이 때리기 전에 물러가기 시작하게
   stepWaves(world, now);
   stepCreatures(world, TICK_SECONDS, now);
@@ -508,8 +519,7 @@ export function stepWorld(world: World): void {
   stepHealing(world, TICK_SECONDS);
   stepHunger(world, TICK_SECONDS);
   stepVision(world, now);
-  // 화면 효과는 0.2초만 남긴다
-  if (world.shots.length > 0) world.shots = world.shots.filter((s) => world.tick - s.tick < 4);
+  if (world.shots.length > 0) world.shots = world.shots.filter((s) => world.tick - s.tick < shotTicks(s));
   if (world.notices.length > 0) world.notices = world.notices.filter((n) => world.tick - n.tick < NOTICE_TICKS);
   if (world.raids.length > 0) world.raids = world.raids.filter((r) => world.tick - r.tick < RAID_SHOW_TICKS);
 }

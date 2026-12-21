@@ -17,6 +17,8 @@ const PAD = 3;
 const ALPHA_MIN = 110;
 
 const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery', 'farm', 'storage'];
+/** 차량 단계 건물: 거울 적이 안 써서 적 아이콘은 없다 */
+const PLAYER_BUILDINGS = ['factory', 'vehicle_lab', 'reinforced_wall', 'bunker'];
 /** 거울 적 전용 그림 (render_sprites.py ENEMY_NAMES): 건물 + 보병 → <이름>_enemy 아이콘도 만든다 */
 const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer']);
 /** 이름과 (있으면) 그 적판 이름 */
@@ -30,6 +32,9 @@ const SHEETS = [
   ['assault', 96, 5],
   ['medic', 96, 5],
   ['flamer', 96, 5],
+  ['scout', 96, 1],
+  ['tank', 96, 8],
+  ['tank_siege', 144, 8],
   ['commander', 96, 5],
   ['swarm', 96, 5],
   ['charger', 96, 5],
@@ -113,7 +118,7 @@ function fitIcon(img) {
 }
 
 mkdirSync(outDir, { recursive: true });
-for (const name of [...BUILDINGS.flatMap(withEnemy), ...NODES]) {
+for (const name of [...BUILDINGS.flatMap(withEnemy), ...PLAYER_BUILDINGS, ...NODES]) {
   writePng(join(outDir, `${name}.png`), fitIcon(readPng(join(spritesDir, `${name}.png`))));
   process.stdout.write(`아이콘: ${name}\n`);
 }

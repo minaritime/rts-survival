@@ -3,7 +3,7 @@ import type { Cost } from '../../sim/cost.ts';
 import type { Building } from '../../sim/entities.ts';
 import { commandCancelResearch, commandResearch, levelSpec, nextLevel, researchBlock } from '../../sim/research.ts';
 import type { World } from '../../sim/world.ts';
-import type { CommandButton } from './commandCard.ts';
+import type { CommandButton } from './commandButtons.ts';
 import { COMMAND_HOTKEYS } from './layout.ts';
 import { UPGRADE_SYMBOLS } from './upgradeSymbol.ts';
 
@@ -22,15 +22,19 @@ export function shortLine(world: World, cost: Cost): string | null {
   return lines.length > 0 ? lines.join('\n') : null;
 }
 
-/** 연구 버튼 자리 (보병 연구소: Q 공격, W 방어) */
+/** 연구 버튼 자리 (보병·차량 연구소 모두 Q 공격, W 방어) */
 const RESEARCH_BUTTONS: Readonly<Record<UpgradeKind, { readonly row: number; readonly col: number }>> = {
   infantryAttack: { row: 0, col: 0 },
   infantryArmor: { row: 0, col: 1 },
+  vehicleAttack: { row: 0, col: 0 },
+  vehicleArmor: { row: 0, col: 1 },
 };
 
 const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
   infantryAttack: (n) => `소총병·돌격병 공격 +${n}`,
   infantryArmor: (n) => `소총병·돌격병이 맞을 때 피해 -${n}`,
+  vehicleAttack: (n) => `정찰 차량·포격 전차 공격 +${n}`,
+  vehicleArmor: (n) => `정찰 차량·포격 전차가 맞을 때 피해 -${n}`,
 };
 
 function researchButton(world: World, lab: Building, kind: UpgradeKind): CommandButton {

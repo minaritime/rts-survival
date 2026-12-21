@@ -1,4 +1,5 @@
 import { BUILDINGS, type BuildingKind } from '../data/buildings.ts';
+import { attackOf, SIEGE_ATTACK, type AttackSpec } from '../data/combat.ts';
 import { COMMANDER } from '../data/commander.ts';
 import { CREATURES, GRAZER, type CreatureKind } from '../data/monsters.ts';
 import { BERRY, DEBRIS } from '../data/resources.ts';
@@ -23,7 +24,11 @@ export type Order =
   /** 위치 지키기 (스타의 Hold): 제자리에서 사거리 안 상대만 친다. 쫓아가지 않고 밀려나지도 않음 */
   | { readonly type: 'hold' }
   /** 다 지은 내 건물을 미네랄을 써서 고친다 */
-  | { readonly type: 'repair'; readonly buildingId: number };
+  | { readonly type: 'repair'; readonly buildingId: number }
+  /** 다친 내 차량을 미네랄을 써서 고친다 */
+  | { readonly type: 'repairUnit'; readonly unitId: number }
+  /** 벙커에 타러 간다 (보병만) */
+  | { readonly type: 'board'; readonly buildingId: number };
 
 /**
  * 건물. (x, y) 는 왼쪽 위 칸, width x height 칸을 차지한다.
@@ -58,6 +63,10 @@ export interface Building {
   research: { readonly kind: UpgradeKind; readonly level: number; seconds: number } | null;
   /** 농장: 다음 수확까지 쌓인 초 */
   growSeconds: number;
+  /** 벙커에 탄 유닛 (world.units 에서는 빠져 있다. systems/bunker.ts) */
+  readonly garrison: Unit[];
+  /** 이 건물이 올라앉은 간이벽의 체력 (강화벽). 짓다 취소하면 되돌려 놓는다. 아니면 null */
+  replacedHp: number | null;
 }
 
 export type Rally = { readonly kind: 'point'; readonly x: number; readonly y: number } | { readonly kind: 'node'; readonly nodeId: number };
@@ -87,6 +96,8 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBu
     cooldown: 0,
     research: null,
     growSeconds: 0,
+    garrison: [],
+    replacedHp: null,
   };
 }
 
@@ -134,6 +145,9 @@ export interface Unit {
   /** 나를(또는 둘레의 무리를) 때린 내 유닛·포탑과 그것을 잊을 틱 (provoke.ts, 적 쪽만 씀) */
   provokedBy: number | null;
   provokedUntil: number;
+  /** 포격 전차: 고정 모드인지, 모드를 바꾸는 중이면 남은 초 (아니면 0) (systems/siege.ts) */
+  sieged: boolean;
+  shiftSeconds: number;
 }
 
 /** meat = 사냥감을 잡으면 남는 고기 (지휘관이 주워 먹는다) */
@@ -178,6 +192,8 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     ghostSeconds: 0,
     provokedBy: null,
     provokedUntil: 0,
+    sieged: false,
+    shiftSeconds: 0,
   };
 }
 
@@ -188,6 +204,16 @@ export function createCommander(id: number, at: Point): Unit {
 /** 건물에서 뽑은 유닛 */
 export function createTrainedUnit(id: number, kind: TrainableKind, at: Point, owner: Owner = 'player'): Unit {
   return createUnitWith(id, kind, at, UNITS[kind].maxHp, owner);
+}
+
+/** 이 유닛이 지금 쓰는 공격 (고정 모드 전차는 다르다). 공격이 없으면 undefined */
+export function weaponOf(unit: Unit): AttackSpec | undefined {
+  return unit.sieged ? SIEGE_ATTACK : attackOf(unit.kind);
+}
+
+/** 땅에 박혀 움직일 수 없는지: 고정 모드이거나 모드를 바꾸는 중인 전차 */
+export function isRooted(unit: Unit): boolean {
+  return unit.sieged || unit.shiftSeconds > 0;
 }
 
 /** 건물을 지을 수 있는 유닛 */

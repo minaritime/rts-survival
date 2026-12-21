@@ -26,10 +26,10 @@ export interface AttackSpec {
   readonly cooldown: number;
   readonly buildingFactor?: number;
   readonly type?: DamageType;
-  /** 범위 공격: 맞은 곳 이 칸 안의 다른 적(움직이는 것)도 같은 피해 (화염병) */
+  /** 범위 공격: 맞은 곳 이 칸 안의 다른 적(움직이는 것)도 같은 피해 (화염병, 고정 전차) */
   readonly splash?: number;
-  /** 화면에 그리는 날아가는 것 (침 뱉기: 산성 침). 없으면 총알·근접 */
-  readonly projectile?: 'spit';
+  /** 화면에 그리는 날아가는 것 (침 뱉기: 산성 침, 고정 전차: 포탄). 없으면 총알·근접 */
+  readonly projectile?: 'spit' | 'shell';
 }
 
 /** 유닛 장갑 (기획.md 5-1 표. 지휘관은 표에 없어 경장) */
@@ -40,6 +40,8 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   assault: 'heavy',
   medic: 'light',
   flamer: 'light',
+  scout: 'light',
+  tank: 'heavy',
 };
 
 /** 괴물·사냥감 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
@@ -63,7 +65,15 @@ export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   rifleman: { damage: 6, range: 5, cooldown: 1 },
   assault: { damage: 10, range: 1, cooldown: 1 },
   flamer: { damage: 8, range: 2, cooldown: 1, type: 'antiLight', splash: 1 },
+  scout: { damage: 8, range: 5, cooldown: 1 },
+  tank: { damage: 15, range: 7, cooldown: 1, type: 'antiHeavy' },
 };
+
+/**
+ * 고정 모드 전차 (기획.md 5-1: 40 범위, 사거리 12). 범위 크기와 쏘는 간격은 기획서에 없어 임시 (2026-12-21):
+ * 1초마다면 포탑 열 대 몫이라 3초마다로 둔다
+ */
+export const SIEGE_ATTACK: AttackSpec = { damage: 40, range: 12, cooldown: 3, splash: 1.5, projectile: 'shell' };
 
 /** 이 유닛의 공격. 치료병처럼 공격이 없으면 undefined */
 export function attackOf(kind: UnitKind): AttackSpec | undefined {

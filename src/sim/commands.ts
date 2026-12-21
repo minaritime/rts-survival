@@ -1,9 +1,11 @@
 import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../data/buildings.ts';
-import { PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
-import { canBuild, canGather, createBuilding, isHarvesting, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
+import { isVehicle, PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
+import { canBuild, canGather, createBuilding, isHarvesting, isRooted, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
 import { findTarget } from './systems/combat.ts';
 import { attackOf } from '../data/combat.ts';
 import { canTrain } from './systems/production.ts';
+import { canBoard, commandBoard } from './systems/bunker.ts';
+import { clearSite } from './systems/construction.ts';
 import { inBounds, type Point } from './grid.ts';
 import { gateBreaker, pathToward, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
@@ -47,7 +49,7 @@ export function nearestWalkable(world: World, at: Point): Point | undefined {
 
 /** 땅으로 이동. 막힌 칸을 찍으면 그 옆까지 간다. 여러 기면 목적지 둘레로 나눠 선다. 갈 수 없으면 false */
 export function commandMove(world: World, unitIds: readonly number[], target: Point): boolean {
-  const units = unitIds.map((id) => findUnit(world, id)).filter((u): u is Unit => u !== undefined && u.hp > 0);
+  const units = movableUnits(world, unitIds);
   if (units.length > 1) {
     let any = false;
     // 나눠 준 칸이 벽 너머라 못 가면 찍은 곳으로
@@ -167,6 +169,17 @@ export function tooCloseToResource(world: World, kind: BuildingKind, x: number, 
   return world.nodes.some((n) => n.kind === 'mineral' && near(n)) || geyserTiles(world.map).some(near);
 }
 
+/** 이 칸이 비었거나, 그 건물을 바로 올릴 수 있는 다 지은 내 건물이 있는지 (강화벽 ← 간이벽) */
+export function isBuildableTile(world: World, kind: BuildingKind, x: number, y: number): boolean {
+  return isWalkable(world, x, y) || replaceable(world, kind, { x, y }) !== undefined;
+}
+
+function replaceable(world: World, kind: BuildingKind, at: Point): Building | undefined {
+  const under = BUILDINGS[kind].over;
+  const b = under === undefined ? undefined : buildingAt(world, at.x, at.y);
+  return b && b.kind === under && b.complete && b.owner === 'player' ? b : undefined;
+}
+
 /**
  * 이 자리(왼쪽 위 칸)에 건물을 놓을 수 있는지.
  * 모든 칸이 밟을 수 있는 땅이어야 하고, builderIds 가 아닌 유닛이 그 안에 서 있으면 안 된다.
@@ -178,7 +191,7 @@ export function canPlace(world: World, kind: BuildingKind, at: Point, builderIds
   if (spec.onGeyser) return geyserAt(world, at) !== undefined && buildingAt(world, at.x, at.y) === undefined;
   for (let y = at.y; y < at.y + spec.height; y++) {
     for (let x = at.x; x < at.x + spec.width; x++) {
-      if (!isWalkable(world, x, y) || tooCloseToResource(world, kind, x, y)) return false;
+      if (!isBuildableTile(world, kind, x, y) || tooCloseToResource(world, kind, x, y)) return false;
     }
   }
   if (world.creatures.some((c) => c.hp > 0 && inRect(rect, Math.round(c.x), Math.round(c.y)))) return false;
@@ -258,6 +271,13 @@ export function commandBuild(
   const selfBuild = owner === 'player' && isFirstCommandCenter(world, kind);
   if (kind === 'commandCenter' && owner === 'player') world.commandCenterPlaced = true;
   const building = createBuilding(world.nextId++, kind, at, selfBuild, owner);
+  const under = replaceable(world, kind, at);
+  if (under) {
+    // 벽을 올리는 동안에도 간이벽만큼은 버틴다
+    removeBuilding(world, under);
+    building.replacedHp = under.hp;
+    building.hp = Math.max(building.hp, under.hp);
+  }
   addBuilding(world, building);
   if (selfBuild) {
     // 혼자 지어지므로 짓는 유닛은 필요 없다. 자리 안에 서 있던 유닛만 둘레로 걸어 나온다 (stepBuild 가 바로 놓아 줌)
@@ -280,7 +300,7 @@ export function commandCancelBuild(world: World, buildingId: number): boolean {
   if (world.outcome !== 'playing') return false;
   const b = world.buildings.find((x) => x.id === buildingId);
   if (!b || b.complete || b.owner !== 'player') return false;
-  removeBuilding(world, b);
+  clearSite(world, b);
   refund(stockOf(world, b.owner), costOf(BUILDINGS[b.kind]), BUILD_CANCEL_REFUND);
   if (b.selfBuild && !world.buildings.some((x) => x.kind === 'commandCenter' && x.owner === 'player')) world.commandCenterPlaced = false;
   return true;
@@ -346,13 +366,27 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   const damaged = there && there.complete && there.hp < there.maxHp ? there : undefined;
   // 다 지은 성한 내 정제소: 일꾼은 가스를 뜬다 (다쳤으면 먼저 고치고, 다 고치면 가스로: construction.stepRepair)
   const refinery = !damaged && there && there.complete && there.owner === 'player' && BUILDINGS[there.kind].onGeyser ? there : undefined;
+  // 다친 내 차량: 지휘관·일꾼이 고친다
+  const onTile = node || there ? undefined : unitAt(world, tile.x, tile.y, 'player');
+  const hurtVehicle = onTile && isVehicle(onTile.kind) && onTile.hp < onTile.maxHp ? onTile : undefined;
   const doers = node
     ? units.filter((u) => canGather(u, node.kind))
     : refinery
       ? units.filter((u) => u.kind === 'worker')
       : site || damaged
         ? units.filter(canBuild)
-        : [];
+        : hurtVehicle
+          ? units.filter((u) => canBuild(u) && u !== hurtVehicle)
+          : [];
+  // 내 벙커를 찍으면 쏠 수 있는 보병은 탄다 (자리가 없으면 곁으로 걸어감)
+  if (there && !site && there.owner === 'player' && BUILDINGS[there.kind].holds) {
+    const boarders = units.filter(canBoard).map((u) => u.id);
+    if (commandBoard(world, boarders, there.id)) {
+      const rest = units.map((u) => u.id).filter((id) => !boarders.includes(id));
+      if (rest.length > 0) commandSmart(world, rest, tile);
+      return true;
+    }
+  }
   const walkers = units.filter((u) => !doers.includes(u)).map((u) => u.id);
   const doerIds = doers.map((u) => u.id);
   let any = walkers.length > 0 && commandMove(world, walkers, tile);
@@ -360,6 +394,7 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   if (site && doerIds.length > 0) any = orderBuild(world, doerIds, site) || any;
   if (refinery && doerIds.length > 0) any = commandGatherGas(world, doerIds, refinery.id) || any;
   if (damaged && doerIds.length > 0) any = commandRepair(world, doerIds, damaged.id) || any;
+  if (hurtVehicle && doerIds.length > 0) any = commandRepair(world, doerIds, hurtVehicle.id) || any;
   return any || buildings.length > 0;
 }
 
@@ -371,6 +406,11 @@ function enemyBuildingAt(world: World, tile: Point): number | undefined {
 /** 살아 있는 내 유닛만 (명령 공통) */
 function liveUnits(world: World, unitIds: readonly number[]): Unit[] {
   return unitIds.map((id) => findUnit(world, id)).filter((u): u is Unit => u !== undefined && u.hp > 0);
+}
+
+/** 살아 있고 움직일 수 있는 유닛만 (고정 모드 전차는 스타처럼 이동 명령을 안 받는다) */
+function movableUnits(world: World, unitIds: readonly number[]): Unit[] {
+  return liveUnits(world, unitIds).filter((u) => !isRooted(u));
 }
 
 /** 하던 일을 비우고 새 명령 */
@@ -397,7 +437,7 @@ export function commandAttack(world: World, unitIds: readonly number[], targetId
 /** 공격하며 이동: 가는 길에 만나는 괴물과 싸운다 */
 export function commandAttackMove(world: World, unitIds: readonly number[], target: Point): boolean {
   if (world.outcome !== 'playing' || !inBounds(world.map.grid, target.x, target.y)) return false;
-  const units = liveUnits(world, unitIds);
+  const units = movableUnits(world, unitIds);
   // 이동처럼 도착 칸을 나눠 준다 (한 점에 몰리지 않게, 11/26 사용자 제보). 나눠 준 칸에 못 가면 찍은 곳으로
   for (const [u, spot] of assignSpots(world, units, target)) {
     const reachable = spot !== undefined && pathToward(world, unitTile(u), spot, gateBreaker(u)) !== null;
@@ -406,12 +446,18 @@ export function commandAttackMove(world: World, unitIds: readonly number[], targ
   return units.length > 0;
 }
 
-/** 수리: 다 지은 내 건물을 고친다 (지휘관·일꾼만, 미네랄이 듦) */
-export function commandRepair(world: World, unitIds: readonly number[], buildingId: number): boolean {
+/** 수리: 다 지은 내 건물이나 다친 내 차량을 고친다 (지휘관·일꾼만, 미네랄이 듦) */
+export function commandRepair(world: World, unitIds: readonly number[], targetId: number): boolean {
   if (world.outcome !== 'playing') return false;
-  const b = world.buildings.find((x) => x.id === buildingId);
-  if (!b || !b.complete || b.hp >= b.maxHp) return false;
   const units = liveUnits(world, unitIds).filter(canBuild);
-  for (const u of units) reorder(u, { type: 'repair', buildingId });
+  const vehicle = findUnit(world, targetId);
+  if (vehicle) {
+    if (!isVehicle(vehicle.kind) || vehicle.hp <= 0 || vehicle.hp >= vehicle.maxHp) return false;
+    for (const u of units) reorder(u, { type: 'repairUnit', unitId: targetId });
+    return units.length > 0;
+  }
+  const b = world.buildings.find((x) => x.id === targetId);
+  if (!b || !b.complete || b.hp >= b.maxHp) return false;
+  for (const u of units) reorder(u, { type: 'repair', buildingId: targetId });
   return units.length > 0;
 }

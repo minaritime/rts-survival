@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { BUILDINGS, type BuildingKind } from '../data/buildings.ts';
 import { TILE_SIZE } from '../data/constants.ts';
-import { canPlace, commandBuild, tooCloseToResource } from '../sim/commands.ts';
+import { canPlace, commandBuild, isBuildableTile, tooCloseToResource } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
-import { isWalkable, type World } from '../sim/world.ts';
+import type { World } from '../sim/world.ts';
 import { canAfford, costOf } from '../sim/cost.ts';
 import type { ScreenPoint } from './coords.ts';
 import { DEPTH } from './palette.ts';
@@ -22,6 +22,10 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   refinery: { done: 'refinery', frame: 'frame_2' },
   farm: { done: 'farm', frame: 'frame_2' },
   storage: { done: 'storage', frame: 'frame_2' },
+  factory: { done: 'factory', frame: 'frame_3' },
+  vehicleLab: { done: 'vehicle_lab', frame: 'frame_2' },
+  reinforcedWall: { done: 'reinforced_wall', frame: 'frame_1' },
+  bunker: { done: 'bunker', frame: 'frame_2' },
 };
 
 export interface Placement {
@@ -122,7 +126,7 @@ export function createPlacement(scene: Phaser.Scene, deps: PlacementDeps): Place
       for (let y = at.y; y < at.y + spec.height; y++) {
         for (let x = at.x; x < at.x + spec.width; x++) {
           // 정제소는 분출구 위인지로만 (분출구 칸은 늘 막혀 있음)
-          const tileOk = spec.onGeyser ? ok : affordable && isWalkable(world, x, y) && !tooCloseToResource(world, kind, x, y);
+          const tileOk = spec.onGeyser ? ok : affordable && isBuildableTile(world, kind, x, y) && !tooCloseToResource(world, kind, x, y);
           tiles.fillStyle(tileOk ? 0x52c41a : 0xff4d4f, 0.28);
           tiles.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
         }

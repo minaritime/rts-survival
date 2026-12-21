@@ -1,12 +1,12 @@
-import { BUILDINGS, FEEDER, type BuildingKind, FARM } from '../../data/buildings.ts';
+import { BUILDINGS, BUNKER_RANGE_BONUS, FEEDER, type BuildingKind, FARM } from '../../data/buildings.ts';
 import { COMMANDER } from '../../data/commander.ts';
-import { isSoldier, UNITS, type UnitKind } from '../../data/units.ts';
+import { isSoldier, isVehicle, UNITS, type UnitKind } from '../../data/units.ts';
 import { GAS } from '../../data/resources.ts';
 import { UPGRADES } from '../../data/upgrades.ts';
 import { researchRatio } from '../../sim/research.ts';
 import { CREATURES } from '../../data/monsters.ts';
 import { BUILDING_ATTACK } from '../../data/combat.ts';
-import type { Building, Creature, Owner, ResourceNode, Unit } from '../../sim/entities.ts';
+import type { Building, Creature, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
 import { berryMaxAt } from '../../sim/systems/berries.ts';
@@ -20,6 +20,8 @@ import type { ControlGroups } from '../controlGroups.ts';
 /** 유닛이 지금 하는 일 */
 export function describeOrder(world: World, unit: Unit): string {
   const order = unit.order;
+  if (unit.shiftSeconds > 0) return unit.sieged ? '고정을 푸는 중' : '땅에 고정하는 중';
+  if (unit.sieged) return unit.engageId !== null || order.type === 'attack' ? '고정 모드로 포격 중' : '고정 모드';
   if (order.type === 'idle') return unit.engageId !== null ? '싸우는 중' : '대기 중';
   if (order.type === 'move') return '이동 중';
   if (order.type === 'hold') return unit.engageId !== null ? (unit.kind === 'medic' ? '제자리에서 고치는 중' : '제자리에서 싸우는 중') : '위치 지키는 중';
@@ -29,6 +31,11 @@ export function describeOrder(world: World, unit: Unit): string {
   }
   if (order.type === 'attackMove') return unit.engageId !== null ? '싸우는 중' : '공격하며 이동 중';
   const going = unit.path.length > 0;
+  if (order.type === 'board') return '벙커로 가는 중';
+  if (order.type === 'repairUnit') {
+    const u = world.units.find((x) => x.id === order.unitId);
+    return u ? `${unitName(u.kind)} ${going ? '고치러 가는 중' : '고치는 중'}` : '대기 중';
+  }
   if (order.type === 'repair') {
     const b = world.buildings.find((x) => x.id === order.buildingId);
     if (!b) return '대기 중';
@@ -87,6 +94,14 @@ export function buildingRole(kind: BuildingKind): string {
       return `${FARM.intervalSeconds}초마다 식량 ${FARM.food} (분당 ${(FARM.food * 60) / FARM.intervalSeconds}). 줄지 않습니다`;
     case 'storage':
       return `식량 한도 +${BUILDINGS.storage.foodCapBonus}`;
+    case 'factory':
+      return '차량(정찰 차량·포격 전차)을 뽑습니다';
+    case 'vehicleLab':
+      return '차량 공격·방어를 연구합니다. 다 지으면 공장에서 포격 전차를 뽑을 수 있습니다';
+    case 'reinforcedWall':
+      return '튼튼한 벽. 간이벽 위에 바로 올릴 수 있습니다';
+    case 'bunker':
+      return `보병 ${BUILDINGS.bunker.holds}명이 들어가 안에서 쏩니다. 사거리 +${BUNKER_RANGE_BONUS}`;
   }
 }
 
@@ -176,7 +191,7 @@ export function describeSelection(world: World, selected: ReadonlySet<number>): 
   const unit = units[0];
   if (unit) {
     const title = unit.owner === 'enemy' ? `적 ${unitName(unit.kind)}` : unitName(unit.kind);
-    const upgrades = isSoldier(unit.kind) ? upgradeLine(world, unit.owner) : '';
+    const upgrades = upgradeLine(world, unit);
     return { title, status: describeOrder(world, unit) + upgrades };
   }
   const b = buildings[0]!;
@@ -193,11 +208,15 @@ function describeResearch(b: Building): string | null {
   return `${UPGRADES[b.research.kind].name} ${b.research.level}단계 연구 중 ${Math.floor(researchRatio(b) * 100)}%`;
 }
 
-/** 보병 업그레이드 단계 줄. 하나도 안 했으면 빈 글 */
-function upgradeLine(world: World, owner: Owner): string {
-  const done = world.upgrades[owner];
-  if (done.infantryAttack === 0 && done.infantryArmor === 0) return '';
-  return `\n공격 +${done.infantryAttack} · 방어 +${done.infantryArmor}`;
+/** 보병·차량 업그레이드 단계 줄. 하나도 안 했거나 받지 않는 유닛이면 빈 글 */
+function upgradeLine(world: World, unit: Unit): string {
+  const done = world.upgrades[unit.owner];
+  const levels = isSoldier(unit.kind)
+    ? { attack: done.infantryAttack, armor: done.infantryArmor }
+    : isVehicle(unit.kind)
+      ? { attack: done.vehicleAttack, armor: done.vehicleArmor }
+      : { attack: 0, armor: 0 };
+  return levels.attack === 0 && levels.armor === 0 ? '' : `\n공격 +${levels.attack} · 방어 +${levels.armor}`;
 }
 
 const CARRY_TEXT: Readonly<Record<Unit['carryKind'], string>> = {

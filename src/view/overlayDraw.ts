@@ -1,9 +1,12 @@
 import type Phaser from 'phaser';
+import { BUILDINGS } from '../data/buildings.ts';
+import { SIEGE_ATTACK } from '../data/combat.ts';
 import { TILE_SIZE } from '../data/constants.ts';
+import { SIEGE_SHIFT_SECONDS } from '../data/units.ts';
 import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
 import { GAS } from '../data/resources.ts';
-import type { Shot, World } from '../sim/world.ts';
+import { shotTicks, type Shot, type World } from '../sim/world.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
@@ -78,10 +81,29 @@ function drawSpit(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
   g.fillCircle(tx, ty, 6 * fade + 3);
 }
 
-/** 총알 선(노랑) / 근접 타격(빨간 불꽃) / 화염 / 치료 / 침. 0.2초 동안 흐려지며 사라짐 */
+/** 포탄 (고정 전차): 높이 휘어 날아간 연기 줄 + 맞은 곳 폭발 고리. 다른 공격보다 크게 */
+function drawShell(g: Phaser.GameObjects.Graphics, s: Shot, fade: number): void {
+  const fx = tileToPx(s.fromX);
+  const fy = tileToPx(s.fromY) - 34;
+  const tx = tileToPx(s.toX);
+  const ty = tileToPx(s.toY) - 6;
+  const lift = Math.hypot(tx - fx, ty - fy) * 0.22;
+  for (let i = 1; i < 10; i++) {
+    const t = i / 10;
+    g.fillStyle(0xd9d9d9, 0.45 * fade * t);
+    g.fillCircle(fx + (tx - fx) * t, fy + (ty - fy) * t - Math.sin(t * Math.PI) * lift, 2 + t * 2);
+  }
+  const r = SIEGE_ATTACK.splash! * TILE_SIZE;
+  g.fillStyle(0xff7a1a, 0.4 * fade);
+  g.fillEllipse(tx, ty, r * 2 * (1.1 - fade * 0.4), r * 1.4 * (1.1 - fade * 0.4));
+  g.fillStyle(0xfff1b8, 0.9 * fade);
+  g.fillCircle(tx, ty, 12 * fade + 3);
+}
+
+/** 총알 선(노랑) / 근접 타격(빨간 불꽃) / 화염 / 치료 / 침 / 포탄. 잠깐(world.shotTicks) 흐려지며 사라짐 */
 function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
   for (const s of world.shots) {
-    const fade = 1 - (world.tick - s.tick) / 4;
+    const fade = 1 - (world.tick - s.tick) / shotTicks(s);
     const tx = tileToPx(s.toX);
     const ty = tileToPx(s.toY) - 16;
     if (s.kind === 'flame') {
@@ -94,6 +116,10 @@ function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
     }
     if (s.kind === 'spit') {
       drawSpit(g, s, fade);
+      continue;
+    }
+    if (s.kind === 'shell') {
+      drawShell(g, s, fade);
       continue;
     }
     if (s.melee) {
@@ -110,9 +136,10 @@ function drawShots(g: Phaser.GameObjects.Graphics, world: World): void {
 
 function drawProgress(g: Phaser.GameObjects.Graphics, world: World, unit: Unit, x: number, y: number): void {
   const order = unit.order;
-  if (unit.workSeconds <= 0) return;
   let ratio: number;
-  if (order.type === 'gatherGas') ratio = Math.min(1, unit.workSeconds / GAS.workSeconds);
+  if (unit.shiftSeconds > 0) ratio = 1 - unit.shiftSeconds / SIEGE_SHIFT_SECONDS; // 전차가 고정하거나 푸는 중
+  else if (unit.workSeconds <= 0) return;
+  else if (order.type === 'gatherGas') ratio = Math.min(1, unit.workSeconds / GAS.workSeconds);
   else if (order.type === 'gather') {
     const node = world.nodes.find((n) => n.id === order.nodeId);
     if (!node) return;
@@ -122,6 +149,19 @@ function drawProgress(g: Phaser.GameObjects.Graphics, world: World, unit: Unit, 
   g.fillRect(x - 16, y - 44, 32, 5);
   g.fillStyle(PALETTE.progress, 1);
   g.fillRect(x - 16, y - 44, 32 * ratio, 5);
+}
+
+/** 벙커: 탄 자리는 채운 네모, 빈 자리는 테두리만 (지붕 위) */
+function drawGarrison(top: Phaser.GameObjects.Graphics, b: Building): void {
+  const seats = BUILDINGS[b.kind].holds ?? 0;
+  const x0 = (b.x + b.width / 2) * TILE_SIZE - (seats * 11 - 3) / 2;
+  const y = b.y * TILE_SIZE - 22;
+  for (let i = 0; i < seats; i++) {
+    top.fillStyle(i < b.garrison.length ? PALETTE.selection : PALETTE.barBack, i < b.garrison.length ? 1 : 0.6);
+    top.fillRect(x0 + i * 11, y, 8, 8);
+    top.lineStyle(1, 0x000000, 0.9);
+    top.strokeRect(x0 + i * 11, y, 8, 8);
+  }
 }
 
 /** 건물: 고르면 자리 둘레에 초록 테두리, 짓는 중이면 위에 진행 막대 */
@@ -134,6 +174,7 @@ function drawBuilding(top: Phaser.GameObjects.Graphics, b: Building, selected: b
   }
   if (b.complete) {
     if (selected || b.hp < b.maxHp) drawHpBar(top, (b.x + b.width / 2) * T, b.y * T - 10, b.width * T * 0.7, b.hp, b.maxHp);
+    if (b.owner === 'player') drawGarrison(top, b);
     return;
   }
   const w = b.width * T * 0.8;

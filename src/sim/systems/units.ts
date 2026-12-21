@@ -2,13 +2,15 @@ import { COMMANDER } from '../../data/commander.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { UNITS } from '../../data/units.ts';
 import { pathToFreeSide, stepHarvest, yieldIfMineralBusy } from './harvest.ts';
-import { canGather, goIdle, isHarvesting, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
+import { canGather, goIdle, isHarvesting, isRooted, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
 import { stepGasHarvest } from './gasHarvest.ts';
 import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
 import { findPath } from '../path.ts';
 import { isWalkable, ownGateAt, removeNode, type World } from '../world.ts';
 import { markBerryEmptied } from './berries.ts';
-import { stepBuild, stepRepair } from './construction.ts';
+import { stepBuild, stepRepair, stepRepairUnit } from './construction.ts';
+import { boardArrived, stepBoard } from './bunker.ts';
+import { stepSiege } from './siege.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
 import { isStarving } from './hunger.ts';
 import { collideCrowd, trackBlocked } from './spacing.ts';
@@ -40,6 +42,7 @@ function rejoinPath(world: World, unit: Unit): void {
   if (!isWalkable(world, here.x, here.y) || !isWalkable(world, next.x, next.y) || canStepToward(world, unit, next)) return;
   const path = findPath(walkableFrom(world, here, gateBreaker(unit)), here, unit.path[unit.path.length - 1]!);
   if (path !== null && path.length > 0) unit.path = path;
+  else handleBlockedPath(world, unit); // 목적지가 그사이 막혔다: 옛 길을 두면 틱마다 다시 찾게 된다
 }
 
 /** 경로를 따라 distance 만큼 걷는다 */
@@ -176,7 +179,7 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
     unit.prevX = unit.x;
     unit.prevY = unit.y;
     unit.cooldown = Math.max(0, unit.cooldown - dt);
-    if (unit.hp <= 0) continue;
+    if (unit.hp <= 0 || stepSiege(world, unit, dt)) continue;
     walk(world, unit, speedOf(world, unit) * dt);
 
     const order = unit.order;
@@ -199,6 +202,12 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
       case 'repair':
         stepRepair(world, unit, order.buildingId, dt);
         break;
+      case 'repairUnit':
+        stepRepairUnit(world, unit, order.unitId, dt);
+        break;
+      case 'board':
+        stepBoard(world, unit, order.buildingId);
+        break;
       case 'attack':
         stepAttackOrder(world, unit, order.targetId);
         break;
@@ -210,8 +219,9 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
         break;
     }
   }
+  boardArrived(world);
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
-  // 위치 지키는 유닛은 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
-  collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold');
+  // 위치 지키는 유닛과 고정 모드 전차는 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
+  collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold' || isRooted(u));
   for (const u of world.units) trackBlocked(u, speedOf(world, u) * dt, dt);
 }

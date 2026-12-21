@@ -3,16 +3,20 @@ import { commandCancelTrain } from '../../sim/commands.ts';
 import type { Building } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import type { World } from '../../sim/world.ts';
-import { PRODUCTION_QUEUE_MAX } from '../../data/units.ts';
+import { BUILDINGS } from '../../data/buildings.ts';
+import { PRODUCTION_QUEUE_MAX, type UnitKind } from '../../data/units.ts';
+import { commandUnload } from '../../sim/systems/bunker.ts';
 import { iconKey } from '../assets.ts';
 import type { ScreenPoint } from '../coords.ts';
 import { contains, type HudLayout, type Rect } from './layout.ts';
+import { gaugeColor, gaugeRatio } from './selectionModel.ts';
 import { COLOR, RADIUS, SPACE } from './tokens.ts';
 import { makeFixer } from './widgets.ts';
 
 /**
  * 생산 대기열 아이콘 줄 (스타식): 건물 하나를 고르면 선택 정보 칸에 칸 5개.
  * 맨 앞 칸은 진행 막대, 보급이 모자라면 막대가 경고색. 칸을 누르면 그 유닛을 취소(미네랄 환불).
+ * 벙커면 탄 보병 칸 (칸마다 체력 막대). 칸을 누르면 그 한 명만 내린다.
  */
 export interface QueueRow {
   update(world: World, selected: ReadonlySet<number>, cursor: ScreenPoint, active: boolean): void;
@@ -28,11 +32,24 @@ const BAR = 5;
 /** 선택 정보 칸 위쪽에서 줄까지 (제목 + 상태 두 줄 아래) */
 const ROW_TOP = 100;
 
-/** 대기열을 보여 줄 건물: 내 건물 하나만 골랐고 다 지었고 줄이 있을 때 (적 건물 줄은 보이지도, 취소되지도 않게) */
+/** 칸 줄을 보여 줄 건물: 내 건물 하나만 골랐고 다 지었고 줄이나 탄 유닛이 있을 때 (적 건물 줄은 보이지도, 취소되지도 않게) */
 function queuedBuilding(world: World, selected: ReadonlySet<number>): Building | undefined {
   if (selected.size !== 1) return undefined;
   const b = world.buildings.find((x) => selected.has(x.id) && x.owner === 'player');
-  return b && b.complete && b.trainQueue.length > 0 ? b : undefined;
+  return b && b.complete && (b.trainQueue.length > 0 || isBunker(b)) ? b : undefined;
+}
+
+function isBunker(b: Building): boolean {
+  return BUILDINGS[b.kind].holds !== undefined;
+}
+
+/** 칸마다 넣을 유닛 */
+function kindsIn(b: Building): readonly UnitKind[] {
+  return isBunker(b) ? b.garrison.map((u) => u.kind) : b.trainQueue;
+}
+
+function seatsOf(b: Building): number {
+  return BUILDINGS[b.kind].holds ?? PRODUCTION_QUEUE_MAX;
 }
 
 export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Scene2D.Camera): QueueRow {
@@ -53,7 +70,7 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       const b = shown ? queuedBuilding(world, selected) : undefined;
       const hover = b && active ? slotAt(cursor) : -1;
       const blocked = b ? isSupplyBlocked(world, b) : false;
-      const key = b ? `${b.id}|${b.trainQueue.join(',')}|${b.trainProgress.toFixed(2)}|${hover}|${blocked}` : '';
+      const key = b ? `${b.id}|${kindsIn(b).join(',')}|${b.garrison.map((u) => Math.ceil(u.hp)).join(',')}|${b.trainProgress.toFixed(2)}|${hover}|${blocked}` : '';
       if (key === drawn) return;
       drawn = key;
       g.clear();
@@ -61,22 +78,34 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       for (const icon of icons) icon.setVisible(false);
       if (!b) return;
 
-      slots.forEach((r, i) => {
-        const kind = b.trainQueue[i];
+      const kinds = kindsIn(b);
+      const bunker = isBunker(b);
+      slots.slice(0, seatsOf(b)).forEach((r, i) => {
+        const kind = kinds[i];
         const hovered = i === hover && kind !== undefined;
+        const first = i === 0 && !bunker;
         g.fillStyle(kind === undefined ? COLOR.panel : COLOR.panelRaised, 1);
         g.fillRoundedRect(r.x, r.y, r.width, r.height, RADIUS.button);
-        const border = hovered ? COLOR.dangerNum : i === 0 ? COLOR.accentNum : COLOR.border;
-        g.lineStyle(hovered || i === 0 ? 2 : 1, border, kind === undefined ? 0.5 : 1);
+        const border = hovered ? (bunker ? COLOR.quest : COLOR.dangerNum) : first ? COLOR.accentNum : COLOR.border;
+        g.lineStyle(hovered || first ? 2 : 1, border, kind === undefined ? 0.5 : 1);
         g.strokeRoundedRect(r.x + 0.5, r.y + 0.5, r.width - 1, r.height - 1, RADIUS.button);
         if (kind === undefined) return;
         icons[i]!
           .setTexture(iconKey(kind))
           .setDisplaySize(ICON, ICON)
-          .setPosition(r.x + r.width / 2, r.y + r.height / 2 - (i === 0 ? 2 : 0))
-          .setAlpha(i === 0 ? 1 : 0.75)
+          .setPosition(r.x + r.width / 2, r.y + r.height / 2 - (first || bunker ? 2 : 0))
+          .setAlpha(first || bunker ? 1 : 0.75)
           .setVisible(true);
-        if (i === 0) {
+        if (bunker) {
+          const inside = b.garrison[i]!;
+          const gauge = { value: inside.hp, max: inside.maxHp };
+          g.fillStyle(COLOR.barBack, 0.8);
+          g.fillRect(r.x + 3, r.y + r.height - BAR - 3, r.width - 6, BAR);
+          g.fillStyle(gaugeColor(gauge), 1);
+          g.fillRect(r.x + 3, r.y + r.height - BAR - 3, (r.width - 6) * gaugeRatio(gauge), BAR);
+          return;
+        }
+        if (first) {
           // 진행 막대 (칸 아래쪽 안)
           const bw = r.width - 6;
           g.fillStyle(COLOR.barBack, 0.8);
@@ -96,8 +125,8 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       const b = queuedBuilding(world, selected);
       if (!b || !shown) return false;
       const i = slotAt(at);
-      if (i < 0 || b.trainQueue[i] === undefined) return false;
-      return commandCancelTrain(world, b.id, i);
+      if (i < 0 || kindsIn(b)[i] === undefined) return false;
+      return isBunker(b) ? commandUnload(world, b.id, i) : commandCancelTrain(world, b.id, i);
     },
     layout(layout) {
       const sel = layout.selection;

@@ -69,7 +69,7 @@ export function createHud(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Sce
       const { world, selected } = cb.getState();
       const only = card.pick(world, selected, at);
       if (only !== null) cb.selectOnly(only);
-      else if (!queue.click(world, selected, at)) commands.click(getContext(), at);
+      else if (!queue.click(world, selected, at)) commands.click(at);
     }
   });
   scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.F10).on('down', (_k: unknown, e: KeyboardEvent) => {

@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../../data/buildings.ts';
-import { isSoldier, UNITS } from '../../data/units.ts';
-import { MIN_DAMAGE } from '../../data/upgrades.ts';
+import { isSoldier, isVehicle, UNITS } from '../../data/units.ts';
+import { MIN_DAMAGE, type UpgradeKind } from '../../data/upgrades.ts';
 import {
   AUTO_ACQUIRE_EXTRA,
   BUILDING_ARMOR,
@@ -15,7 +15,7 @@ import {
   type AttackSpec,
 } from '../../data/combat.ts';
 import { RAID } from '../../data/enemy.ts';
-import { createNode, goIdle, isMonster, unitTile, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
+import { createNode, goIdle, isMonster, unitTile, weaponOf, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
 import { tileIndex, type Point } from '../grid.ts';
 import { gateBreaker, pathToward } from '../navigation.ts';
 import { countsAsBase, findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
@@ -24,6 +24,8 @@ import { forgetProvoker, provoke, provoker } from './provoke.ts';
 import { refundResearch } from '../research.ts';
 import { healInPlace, stepMedic } from './heal.ts';
 import { recomputeFoodCap } from './support.ts';
+import { spillGarrison } from './bunker.ts';
+import { isVisibleAt } from '../vision.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
 import { NIGHT } from '../../data/environment.ts';
 
@@ -51,10 +53,10 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
   noteEnemyHit(world, from, target);
   if (!isBuilding && !('width' in target) && isPlayerFighter(from)) provoke(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
-  const flame = spec.splash !== undefined;
+  const flame = spec.splash !== undefined && spec.projectile === undefined;
   const kind = flame ? 'flame' : spec.projectile;
   world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(kind ? { kind } : {}) });
-  if (flame && isUnit(from)) splash(world, from, to, target, spec);
+  if (spec.splash !== undefined && isUnit(from)) splash(world, from, to, target, spec);
 }
 
 /** 내 쪽이 적 유닛·건물을 때렸으면 적 머리가 알게 적어 둔다 (enemyArmy.defend 가 반응) */
@@ -72,7 +74,7 @@ function isPlayerFighter(from: Point | Unit | Building): from is Unit | Building
 
 /** 길을 막은 자기 관문벽을 친다 (적이 고원 밖으로 나갈 때, 12/03). 공격이 없는 유닛(치료병)은 무너질 때까지 기다린다 */
 export function breakGate(world: World, unit: Unit, gate: Building): void {
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec || unit.cooldown > 0) return;
   strike(world, unit, gate, spec, true);
   unit.cooldown = spec.cooldown;
@@ -87,7 +89,7 @@ function hit(world: World, from: Point, target: Unit | Building | Creature, spec
   target.hp -= armor > 0 ? Math.max(MIN_DAMAGE, raw - armor) : raw;
 }
 
-/** 범위 공격 (화염병): 맞은 곳 spec.splash 칸 안의 다른 적(괴물·다른 편 유닛)도 같은 피해. 같은 편은 안 다침 */
+/** 범위 공격 (화염병, 고정 전차): 맞은 곳 spec.splash 칸 안의 다른 적(괴물·다른 편 유닛)도 같은 피해. 같은 편은 안 다침 */
 function splash(world: World, attacker: Unit, at: Point, main: Unit | Building | Creature, spec: AttackSpec): void {
   const radius = spec.splash ?? 0;
   for (const m of hostileMobiles(world, attacker.owner)) {
@@ -106,16 +108,21 @@ function isCreatureAttacker(from: Point): from is Creature {
   return 'retreating' in from;
 }
 
-/** 보병 공격 업그레이드: 때리는 쪽이 보병이면 그 편의 단계만큼 (포탑·괴물은 0) */
+/** 공격 업그레이드: 때리는 쪽이 보병·차량이면 그 편의 단계만큼 (포탑·괴물은 0) */
 function attackBonus(world: World, from: Point): number {
-  if (!isUnit(from) || !isSoldier(from.kind)) return 0;
-  return world.upgrades[from.owner].infantryAttack;
+  return isUnit(from) ? upgradeOf(world, from, 'infantryAttack', 'vehicleAttack') : 0;
 }
 
-/** 보병 방어 업그레이드: 맞는 쪽이 보병이면 그 편의 단계만큼 피해를 줄인다 */
+/** 방어 업그레이드: 맞는 쪽이 보병·차량이면 그 편의 단계만큼 피해를 줄인다 */
 function armorBonus(world: World, target: Unit | Building | Creature): number {
-  if (!isUnit(target) || !isSoldier(target.kind)) return 0;
-  return world.upgrades[target.owner].infantryArmor;
+  return isUnit(target) ? upgradeOf(world, target, 'infantryArmor', 'vehicleArmor') : 0;
+}
+
+/** 이 유닛이 받는 업그레이드 단계 (지휘관·일꾼은 0) */
+function upgradeOf(world: World, unit: Unit, infantry: UpgradeKind, vehicle: UpgradeKind): number {
+  const done = world.upgrades[unit.owner];
+  if (isSoldier(unit.kind)) return done[infantry];
+  return isVehicle(unit.kind) ? done[vehicle] : 0;
 }
 
 function isUnit(x: Point | Unit | Building | Creature): x is Unit {
@@ -148,7 +155,7 @@ function hostileMobiles(world: World, owner: Owner): Mobile[] {
 const UNREACHABLE_SECONDS = 3;
 
 /**
- * 이 거리 안에서 가장 가까운 상대 (skipId 는 뺌). 움직이는 상대 → 쏘는 건물(포탑) → 나머지 건물 차례 (스타처럼 싸우는 것부터).
+ * 이 거리 안에서 가장 가까운 상대 (skipId 와 sees 가 못 본다는 것은 뺌). 움직이는 상대 → 쏘는 건물(포탑) → 나머지 건물 차례 (스타처럼 싸우는 것부터).
  */
 function nearestFoe(
   world: World,
@@ -157,13 +164,14 @@ function nearestFoe(
   y: number,
   within: number,
   skipId: number | null = null,
+  sees: (t: Mobile | Building) => boolean = () => true,
 ): Mobile | Building | undefined {
   let best: Mobile | Building | undefined;
   let bestD = within;
   for (const c of hostileMobiles(world, owner)) {
     if (c.id === skipId) continue;
     const d = Math.hypot(c.x - x, c.y - y);
-    if (d <= bestD) {
+    if (d <= bestD && sees(c)) {
       best = c;
       bestD = d;
     }
@@ -174,7 +182,7 @@ function nearestFoe(
     if (b.owner === owner || b.hp <= 0 || b.id === skipId) continue;
     const d = distanceToBuilding(b, x, y);
     const armed = isArmedBuilding(b);
-    if (d > within || (bestArmed && !armed)) continue;
+    if (d > within || (bestArmed && !armed) || !sees(b)) continue;
     if ((armed && !bestArmed) || d <= bestD) {
       best = b;
       bestD = d;
@@ -189,9 +197,9 @@ export function findTarget(world: World, id: number): Mobile | Building | undefi
   return findCreature(world, id) ?? findUnit(world, id) ?? world.buildings.find((b) => b.id === id);
 }
 
-/** 다 지은 포탑처럼 쏘는 건물 */
+/** 다 지은 포탑이나 쏘는 보병이 탄 벙커 */
 export function isArmedBuilding(b: Building): boolean {
-  return b.complete && BUILDING_ATTACK[b.kind] !== undefined;
+  return b.complete && (BUILDING_ATTACK[b.kind] !== undefined || b.garrison.some((u) => attackOf(u.kind) !== undefined));
 }
 
 function isBuilding(t: Mobile | Building): t is Building {
@@ -203,7 +211,7 @@ function isBuilding(t: Mobile | Building): t is Building {
  * 쫓아갈 길이 없으면 false (상대를 놓아 줌).
  */
 function engage(world: World, unit: Unit, target: Mobile): boolean {
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec) return false;
   const d = Math.hypot(target.x - unit.x, target.y - unit.y);
   if (withinRange(spec, d)) {
@@ -244,7 +252,7 @@ export function stepAttackOrder(world: World, unit: Unit, targetId: number): voi
 
 /** 건물 곁(사거리 안)으로 가서 친다. 갈 길이 없으면 false */
 function engageBuilding(world: World, unit: Unit, b: Building): boolean {
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec) return false;
   if (withinRange(spec, distanceToBuilding(b, unit.x, unit.y))) {
     unit.path = [];
@@ -269,7 +277,7 @@ function distanceTo(unit: Unit, target: Mobile | Building): number {
 function keepEngaged(world: World, unit: Unit): boolean {
   if (unit.engageId === null) return false;
   const target = findTarget(world, unit.engageId);
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec) return false;
   const retreating = target !== undefined && 'retreating' in target && target.retreating;
   // 나를 때린 것은 사거리가 나보다 길어도 끝까지 쫓아간다 (포탑)
@@ -300,7 +308,7 @@ function turnOnProvoker(world: World, unit: Unit): void {
 
 /** 사거리 + 2 안의 상대(괴물·다른 편)를 알아챈다 */
 function acquire(world: World, unit: Unit): boolean {
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec) return false;
   const skip = world.tick < unit.unreachableUntil ? unit.unreachableId : null;
   const found = nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + AUTO_ACQUIRE_EXTRA, skip);
@@ -329,13 +337,38 @@ export function stepHold(world: World, unit: Unit): void {
     healInPlace(world, unit, TICK_SECONDS);
     return;
   }
-  const spec = attackOf(unit.kind);
+  const spec = weaponOf(unit);
   if (!spec) return;
   const kept = unit.engageId === null ? undefined : findTarget(world, unit.engageId);
-  const inRange = (t: Mobile | Building): boolean => t.hp > 0 && withinRange(spec, distanceTo(unit, t));
-  const target = kept && kept !== unit && inRange(kept) ? kept : nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + RANGE_SLACK);
+  const target = kept && kept !== unit && canHit(world, unit, kept, spec)
+    ? kept
+    : nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + RANGE_SLACK, null, (t) => sees(world, unit, t));
   unit.engageId = target?.id ?? null;
   if (!target || unit.cooldown > 0) return;
+  strike(world, unit, target, spec, isBuilding(target));
+  unit.cooldown = spec.cooldown;
+}
+
+/** 사거리 안의 살아 있는, 보이는 상대인지 */
+function canHit(world: World, unit: Unit, t: Mobile | Building, spec: AttackSpec): boolean {
+  return t.hp > 0 && withinRange(spec, distanceTo(unit, t)) && sees(world, unit, t);
+}
+
+/** 고정 모드 전차는 사거리가 시야보다 길어서 안개 속은 못 쏜다. 나머지는 늘 true */
+function sees(world: World, unit: Unit, t: Mobile | Building): boolean {
+  if (!unit.sieged || unit.owner !== 'player') return true;
+  return isBuilding(t) ? isVisibleAt(world, t.x + (t.width - 1) / 2, t.y + (t.height - 1) / 2) : isVisibleAt(world, t.x, t.y);
+}
+
+/** 움직일 수 없는 유닛(고정 모드)의 공격 명령: 닿으면 쏘고, 안 닿으면 명령을 버리고 제자리에서 지킨다 */
+export function stepRootedAttack(world: World, unit: Unit, targetId: number): void {
+  const spec = weaponOf(unit);
+  const target = findTarget(world, targetId);
+  if (!spec || !target || target === unit || !canHit(world, unit, target, spec)) {
+    goIdle(unit);
+    return;
+  }
+  if (unit.cooldown > 0) return;
   strike(world, unit, target, spec, isBuilding(target));
   unit.cooldown = spec.cooldown;
 }
@@ -362,27 +395,27 @@ export function stepTurrets(world: World, dt: number): void {
     const spec = BUILDING_ATTACK[b.kind];
     if (!spec || !b.complete) continue;
     b.cooldown = Math.max(0, b.cooldown - dt);
-    if (b.cooldown > 0) continue;
-    let best: Mobile | undefined;
-    let bestD = Infinity;
-    for (const c of hostileMobiles(world, b.owner)) {
-      const d = distanceToBuilding(b, c.x, c.y);
-      if (withinRange(spec, d) && d < bestD) {
-        best = c;
-        bestD = d;
-      }
-    }
-    const from = { ...b, x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
-    b.cooldown = spec.cooldown;
-    if (best) {
-      strike(world, from, best, spec, false);
-      continue;
-    }
-    // 움직이는 상대가 없으면 사거리 안 다른 편 건물을 쏜다 (11/29 사용자 요청)
-    const site = nearestFoeBuilding(world, b, spec);
-    if (site) strike(world, from, site, spec, true);
-    else b.cooldown = 0;
+    if (b.cooldown <= 0 && fireFrom(world, b, b, spec)) b.cooldown = spec.cooldown;
   }
+}
+
+/** 건물(포탑·벙커) 한가운데에서 shooter 가 쏜다. 쏠 상대가 없으면 false */
+export function fireFrom(world: World, b: Building, shooter: Building | Unit, spec: AttackSpec): boolean {
+  let best: Mobile | undefined;
+  let bestD = Infinity;
+  for (const c of hostileMobiles(world, b.owner)) {
+    const d = distanceToBuilding(b, c.x, c.y);
+    if (withinRange(spec, d) && d < bestD) {
+      best = c;
+      bestD = d;
+    }
+  }
+  const from = { ...shooter, x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
+  // 움직이는 상대가 없으면 사거리 안 다른 편 건물을 쏜다 (11/29 사용자 요청)
+  const target = best ?? nearestFoeBuilding(world, b, spec);
+  if (!target) return false;
+  strike(world, from, target, spec, isBuilding(target));
+  return true;
 }
 
 /** 포탑 사거리 안(칸 사이 거리)의 다른 편 건물 중 가장 가까운 것 */
@@ -462,6 +495,7 @@ export function removeDead(world: World): void {
     refundResearch(world, b);
     if (b.owner === 'player') raid(world, b);
     removeBuilding(world, b);
+    spillGarrison(world, b);
     if (b.owner === 'player') {
       world.stats.buildingsLost += 1;
       lostBuilding = true;
