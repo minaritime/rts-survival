@@ -216,6 +216,7 @@ export function describeGroups(groups: ControlGroups): string {
 /** 괴물·사냥감 설명 (체력은 막대로 따로 그린다) */
 export function describeCreature(c: Creature): SelectionText {
   const spec = CREATURES[c.kind];
-  const attack = spec.attack ? `\n공격 ${spec.attack.damage}` + (spec.attack.buildingFactor ? `, 건물에 ${spec.attack.buildingFactor}배` : '') : '';
-  return { title: spec.name, status: `${spec.role}${attack}` };
+  const attack = spec.attack ? `\n공격 ${Math.round(spec.attack.damage * c.power)}` + (spec.attack.buildingFactor ? `, 건물에 ${spec.attack.buildingFactor}배` : '') : '';
+  const stronger = c.power > 1 ? ` (강화 +${Math.round((c.power - 1) * 100)}%)` : '';
+  return { title: `${spec.name}${stronger}`, status: `${spec.role}${attack}` };
 }

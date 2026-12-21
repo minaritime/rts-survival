@@ -13,6 +13,9 @@ import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 /** 한 틱에 이만큼(칸)도 안 움직였으면 서 있는 것으로 그린다 (살짝 밀릴 때 걷는 그림·방향이 떨리지 않게) */
 const MOVE_EPSILON = 0.02;
 
+/** 괴물이 강해진 배율이 1 늘 때 그림이 커지는 비율 */
+const POWER_SCALE = 0.3;
+
 /** 걷기 그림이 넘어가는 속도 (장/초) */
 const WALK_FPS = 8;
 
@@ -157,7 +160,8 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       if (c.retreating) retreating.add(c.id);
       let sprite = creatureSprites.get(c.id);
       if (!sprite) {
-        sprite = scene.add.sprite(0, 0, c.kind);
+        // 강해진 괴물은 조금 크게 (뒤 공격일수록)
+        sprite = scene.add.sprite(0, 0, c.kind).setScale(1 + (c.power - 1) * POWER_SCALE);
         creatureSprites.set(c.id, sprite);
       }
       const { x, y } = unitScreenPos(c, alpha);

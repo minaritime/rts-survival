@@ -24,6 +24,8 @@ export interface WaveAlert {
 }
 
 const RED = 0xff4d4f;
+/** 한꺼번에 공격이 오는 방향 수의 최대 (북·동·서) */
+const MAX_WAYS = 3;
 const BAR = { width: 120, height: 5 } as const;
 const ROW_Y = TOP_BAR_HEIGHT + 8;
 
@@ -44,12 +46,15 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   // 지도 위 표시 (미니맵은 minimap.ts 가 따로 깜박임)
   const onMap = scene.add.graphics().setDepth(DEPTH.topOverlay);
   minimapCamera.ignore(onMap);
-  const countdown = scene.add
-    .text(0, 0, '', { ...textStyle(FONT.large * 1.4, '#ff4d4f'), fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 })
-    .setOrigin(0.5)
-    .setDepth(DEPTH.topOverlay + 1)
-    .setVisible(false);
-  minimapCamera.ignore(countdown);
+  // 한꺼번에 오는 방향마다 하나씩
+  const countdowns = Array.from({ length: MAX_WAYS }, () =>
+    scene.add
+      .text(0, 0, '', { ...textStyle(FONT.large * 1.4, '#ff4d4f'), fontStyle: 'bold', stroke: '#000000', strokeThickness: 5 })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.topOverlay + 1)
+      .setVisible(false),
+  );
+  minimapCamera.ignore(countdowns);
 
   // 화면에 붙는 것: 가장자리 화살표, 위 가운데 줄
   const fix = makeFixer(minimapCamera, DEPTH.hud + 1);
@@ -64,7 +69,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [countdown, surviveText, monsterIcon, waveText, nightText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText]) o.setVisible(false);
   };
 
   /** 모래시계 (글 대신) */
@@ -97,7 +102,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   };
 
   /** 입구 표시 + 화면 밖이면 가장자리 화살표 */
-  const drawGateAlert = (world: World, gates: readonly Point[], secondsLeft: number, timeMs: number): void => {
+  const drawGateAlert = (world: World, gates: readonly Point[], countdown: Phaser.GameObjects.Text, secondsLeft: number, timeMs: number): void => {
     const pulse = 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220));
     const T = TILE_SIZE;
     const xs = gates.map((g) => g.x);
@@ -166,7 +171,10 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
 
       const warning = waveWarning(world, now);
-      if (warning) drawGateAlert(world, world.map.features.entrances[warning.direction], warning.secondsLeft, timeMs);
+      warning?.directions.forEach((d, i) => {
+        const gates = world.map.features.entrances[d];
+        if (gates.length > 0) drawGateAlert(world, gates, countdowns[i]!, warning.secondsLeft, timeMs);
+      });
 
       // 위 가운데: [모래시계 남은 생존 시간]  [괴물 다음 공격까지 / 공격 중 괴물 수]
       const alive = world.creatures.filter((c) => c.hp > 0 && isMonster(c) && !c.retreating).length;

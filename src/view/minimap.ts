@@ -60,7 +60,7 @@ export function createMinimap(
     const warning = waveWarning(world, elapsedSeconds(world));
     if (warning) {
       dots.fillStyle(0xff4d4f, 0.4 + 0.6 * Math.abs(Math.sin(timeMs / 250)));
-      for (const g of world.map.features.entrances[warning.direction]) dots.fillRect((g.x - 1) * T, (g.y - 1) * T, 3 * T, 3 * T);
+      for (const g of warning.directions.flatMap((d) => world.map.features.entrances[d])) dots.fillRect((g.x - 1) * T, (g.y - 1) * T, 3 * T, 3 * T);
     }
     // 가스 분출구 (정제소가 서면 건물 색이 덮음)
     dots.fillStyle(0x36cfc9, 1);

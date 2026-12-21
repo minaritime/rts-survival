@@ -223,6 +223,8 @@ export interface Creature {
   prevY: number;
   hp: number;
   readonly maxHp: number;
+  /** 강해진 배율 (체력·공격). 뒤 공격일수록 크다 (waves.ts). 보통 1 */
+  readonly power: number;
   path: Point[];
   targetId: number | null;
   cooldown: number;
@@ -240,7 +242,7 @@ export interface Creature {
   provokedUntil: number;
 }
 
-export function createCreature(id: number, kind: CreatureKind, at: Point): Creature {
+export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1): Creature {
   const spec = CREATURES[kind];
   return {
     id,
@@ -249,8 +251,9 @@ export function createCreature(id: number, kind: CreatureKind, at: Point): Creat
     y: at.y,
     prevX: at.x,
     prevY: at.y,
-    hp: spec.maxHp,
-    maxHp: spec.maxHp,
+    hp: Math.round(spec.maxHp * power),
+    maxHp: Math.round(spec.maxHp * power),
+    power,
     path: [],
     targetId: null,
     cooldown: 0,

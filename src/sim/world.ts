@@ -15,10 +15,9 @@ import {
   type ResourceNode,
   type Unit,
 } from './entities.ts';
-import { pickOne } from './random.ts';
 import { stepCreatures } from './systems/creatures.ts';
 import { removeDead, stepTurrets } from './systems/combat.ts';
-import { stepWaves } from './systems/waves.ts';
+import { pickDirections, stepWaves } from './systems/waves.ts';
 import { inBounds, isPassable, tileIndex, type Point } from './grid.ts';
 import type { MapDef } from './mapLoader.ts';
 import { stepBerries } from './systems/berries.ts';
@@ -141,7 +140,8 @@ export interface WaveState {
   /** 지난 공격 시각 (아직 없으면 0 = 판 시작). 다음 공격까지 막대에 씀 */
   lastAt: number;
   /** 다음 공격이 오는 방향 (30초 전에 알린다) */
-  direction: Direction;
+  /** 다음 공격이 올 방향들 (뒤로 갈수록 여러 방향에서 한꺼번에) */
+  directions: readonly Direction[];
   /** 생존형: 이 시각(초)까지 버티면 괴물이 물러가고 승리. null 이면 끝없음 */
   surviveSeconds: number | null;
   /** 괴물이 물러가기 시작한 시각. 아직이면 null */
@@ -264,7 +264,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     lockedBuildings: new Set(),
     vision: null,
     night: null,
-    waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, direction: 'north', surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
+    waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
     rngState: seed,
@@ -279,8 +279,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
   addNodes(world, 'berry', map.features.berries);
   addNodes(world, 'debris', map.features.debris);
   for (const p of map.features.hunts) world.creatures.push(createCreature(world.nextId++, 'grazer', p));
-  const directions = entranceDirections(world);
-  if (directions.length > 0) world.waves.direction = pickOne(world, directions);
+  if (entranceDirections(world).length > 0) world.waves.directions = pickDirections(world, 1);
   if (enemyPlan) setupEnemy(world, enemyPlan);
   return world;
 }

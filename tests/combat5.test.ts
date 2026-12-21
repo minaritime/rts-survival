@@ -69,11 +69,11 @@ describe('공격 일정 (기획.md 8-1)', () => {
     const world = newWorld();
     world.waves.enabled = true;
     sendCommanderAway(world);
-    const dir = world.waves.direction;
+    const dir = world.waves.directions[0]!;
     run(world, WAVES.firstSeconds - WAVES.warnSeconds - 1);
     expect(waveWarning(world, WAVES.firstSeconds - WAVES.warnSeconds - 1)).toBeNull();
     run(world, 2);
-    expect(waveWarning(world, WAVES.firstSeconds - WAVES.warnSeconds + 1)?.direction).toBe(dir);
+    expect(waveWarning(world, WAVES.firstSeconds - WAVES.warnSeconds + 1)?.directions).toEqual([dir]);
     run(world, WAVES.warnSeconds);
     const spawned = monsters(world);
     expect(spawned).toHaveLength(4);
@@ -92,7 +92,7 @@ describe('공격 일정 (기획.md 8-1)', () => {
       sendCommanderAway(w);
       const dirs: string[] = [];
       for (let i = 0; i < 4; i++) {
-        dirs.push(w.waves.direction);
+        dirs.push(...w.waves.directions);
         w.waves.nextAt = w.tick / 20 + 0.05;
         run(w, 0.1);
         w.creatures.splice(0); // 괴물은 치우고 방향만 본다

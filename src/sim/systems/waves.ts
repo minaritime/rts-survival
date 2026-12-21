@@ -5,7 +5,7 @@ import { entranceDirections, type Direction, type World } from '../world.ts';
 
 /**
  * 생존형 괴물 공격 일정 (기획.md 8-1).
- * n 번째 공격 가치 = 4 x 1.3^(n-1). 6:00 첫 공격, 90초마다. 3번째부터 돌진형이 섞인다.
+ * n 번째 공격 가치 = firstValue x growth^(n-1). 뒤로 갈수록 여러 방향에서 한꺼번에, 더 강해진 괴물이 온다 (12/21 사용자 요청, 2스테이지).
  * 다음 공격 방향은 미리 정해 두고 30초 전부터 화면이 알린다 (waveWarning).
  */
 
@@ -24,32 +24,61 @@ export function startWaves(world: World, plan: WavePlan): void {
   w.surviveSeconds = plan.surviveSeconds;
 }
 
+/** 그 번째 공격에서 이 괴물이 차지하는 가치 비율 */
+function shareAt(n: number, from: number, [start, step, max]: WavePlan['chargerShare']): number {
+  return Math.min(max, start + step * (n - from));
+}
+
 /** n 번째 공격에 올 괴물 수 */
 export function waveComposition(n: number, plan: WavePlan = STAGE1_WAVES): Readonly<Record<MonsterKind, number>> {
   const value = waveValue(n, plan);
-  const charger =
-    n >= plan.chargerFromWave ? Math.max(1, Math.round((value * WAVES.chargerShare) / CREATURES.charger.value)) : 0;
-  const spitter =
-    plan.spitterFromWave !== null && n >= plan.spitterFromWave
-      ? Math.max(1, Math.round((value * WAVES.spitterShare) / CREATURES.spitter.value))
-      : 0;
+  const countOf = (kind: 'charger' | 'spitter', from: number | null, curve: WavePlan['chargerShare']): number =>
+    from === null || n < from ? 0 : Math.max(1, Math.round((value * shareAt(n, from, curve)) / CREATURES[kind].value));
+  const charger = countOf('charger', plan.chargerFromWave, plan.chargerShare);
+  const spitter = countOf('spitter', plan.spitterFromWave, plan.spitterShare);
   const swarm = Math.max(1, Math.round(value - charger * CREATURES.charger.value - spitter * CREATURES.spitter.value));
   return { swarm, charger, spitter };
 }
 
-/** 괴물을 그 방향 입구 칸들에 나눠 세운다 (겹치지 않게 조금씩 흩뜨림) */
-export function spawnWave(world: World, n: number, direction: Direction): void {
-  const gates = world.map.features.entrances[direction];
-  if (gates.length === 0) return;
-  const comp = waveComposition(n, world.waves.plan);
+/** n 번째 공격 괴물의 체력·공격 배율 */
+export function waveStrength(n: number, plan: WavePlan): number {
+  return 1 + plan.strengthPerWave * (n - 1);
+}
+
+/** n 번째 공격이 몇 방향에서 오는지 */
+export function waveWays(n: number, plan: WavePlan): number {
+  if (plan.threeWaysFromWave !== null && n >= plan.threeWaysFromWave) return 3;
+  return plan.twoWaysFromWave !== null && n >= plan.twoWaysFromWave ? 2 : 1;
+}
+
+/** 서로 다른 방향 count 개를 고른다 (맵에 입구가 모자라면 있는 만큼) */
+export function pickDirections(world: World, count: number): Direction[] {
+  let left = entranceDirections(world);
+  const picked: Direction[] = [];
+  while (picked.length < count && left.length > 0) {
+    const d = pickOne(world, left);
+    picked.push(d);
+    left = left.filter((x) => x !== d);
+  }
+  return picked;
+}
+
+/** 괴물을 방향마다 고루 나눠 그 입구 칸들에 세운다 (겹치지 않게 조금씩 흩뜨림) */
+export function spawnWave(world: World, n: number, directions: readonly Direction[]): void {
+  const sides = directions.map((d) => world.map.features.entrances[d]).filter((gates) => gates.length > 0);
+  if (sides.length === 0) return;
+  const { plan } = world.waves;
+  const comp = waveComposition(n, plan);
   const kinds: MonsterKind[] = [
     ...Array<MonsterKind>(comp.charger).fill('charger'),
     ...Array<MonsterKind>(comp.spitter).fill('spitter'),
     ...Array<MonsterKind>(comp.swarm).fill('swarm'),
   ];
+  const power = waveStrength(n, plan);
   kinds.forEach((kind, i) => {
-    const gate = gates[i % gates.length]!;
-    const c = createCreature(world.nextId++, kind, gate);
+    const gates = sides[i % sides.length]!;
+    const gate = gates[Math.floor(i / sides.length) % gates.length]!;
+    const c = createCreature(world.nextId++, kind, gate, power);
     c.x += (nextRandom(world) - 0.5) * 0.6;
     c.y += (nextRandom(world) - 0.5) * 0.6;
     c.prevX = c.x;
@@ -89,11 +118,11 @@ export function stepWaves(world: World, now: number): void {
     return;
   }
   if (now < w.nextAt || !hasMoreWaves(world)) return;
-  spawnWave(world, w.number, w.direction);
+  spawnWave(world, w.number, w.directions);
   w.lastAt = w.nextAt;
   w.number += 1;
   w.nextAt += intervalAfter(w.nextAt, w.surviveSeconds, w.plan);
-  w.direction = pickOne(world, entranceDirections(world));
+  w.directions = pickDirections(world, waveWays(w.number, w.plan));
 }
 
 /** 물러가는 동안: 다 빠지거나 정한 시간이 지나면 승리 */
@@ -102,12 +131,12 @@ function stepRetreat(world: World, now: number): void {
   if (!left || now >= world.waves.retreatAt! + WAVES.retreatSeconds) world.outcome = 'victory';
 }
 
-/** 공격이 30초 안에 오면 방향과 남은 초. 아니면 null */
-export function waveWarning(world: World, now: number): { direction: Direction; secondsLeft: number } | null {
+/** 공격이 30초 안에 오면 방향들과 남은 초. 아니면 null */
+export function waveWarning(world: World, now: number): { directions: readonly Direction[]; secondsLeft: number } | null {
   const w = world.waves;
   if (!hasMoreWaves(world)) return null;
   const left = w.nextAt - now;
-  return left > 0 && left <= WAVES.warnSeconds ? { direction: w.direction, secondsLeft: left } : null;
+  return left > 0 && left <= WAVES.warnSeconds ? { directions: w.directions, secondsLeft: left } : null;
 }
 
 /** 지난 공격(첫 공격이면 판 시작)부터 다음 공격까지 얼마나 왔는지 0~1 (최후의 파도에서 간격이 줄어도 맞게) */

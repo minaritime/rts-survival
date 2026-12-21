@@ -271,7 +271,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 ## 2스테이지 숲 (2026-12-07 사용자 요청)
 - 사용자 선택: **시야(안개)부터 새로 만들어 밤을 넣고**, 농장·저장고·침 뱉기 괴물도 이번에. 순서 = 지도·공격 → 농장·저장고 → 침 뱉기 → 시야 → 밤
 - 지도 `src/maps/map2.ts` (64x48, 머리 주석에 길목·입구·배급처 자리). 괴물 입구 **북·동·서 세 방향**(지도 글자 `W` 서쪽 입구 새로 넣음, `Direction` 에 'west'). 지형 `npm run art:terrain2` (`render_terrain.py` 넷째 인자 `forest`: `#` 칸 = 침엽수 숲, 가장자리에 빛나는 버섯)
-- 공격 일정은 스테이지마다 `WavePlan` (`data/monsters.ts` STAGE1_WAVES·STAGE2_WAVES, `waves.startWaves`). 2맵 = 18분, 5:00 첫 공격, 75초마다, 8 x 1.18^(n-1) (기획.md 8-1). 경고·최후의 파도·물러가기는 `WAVES` 공용
+- 공격 일정은 스테이지마다 `WavePlan` (`data/monsters.ts` STAGE1_WAVES·STAGE2_WAVES, `waves.startWaves`). 2맵 = 18분, 5:00 첫 공격, 55초마다, 10 x 1.16^(n-1), 5번째부터 두 방향·10번째부터 세 방향에서 한꺼번에, 번째마다 괴물 체력·공격 +6% (12/21 사용자 요청으로 올림. 맞춘 방법 = `tests/defenseModel.ts` 자동 수비: 본진만이면 17분대에 뚫리고 확장하면 버팀). 경고·최후의 파도·물러가기는 `WAVES` 공용
 - 판 고르기 `GameScene.MODES` 의 stage2 (`?stage=2`, 시작·일시정지 창 [2 숲])
 - **농장** (2x2, 100, 30초, 체력 200, 사령부 필요, 버튼 F): 다 지은 뒤 30초마다 식량 6 (`FARM`, `support.stepFarms`, `Building.growSeconds`). **저장고** (2x2, 75, 20초, 250, 버튼 G): 식량 한도 +100씩 합(`foodCapBonus`, `support.recomputeFoodCap` 이 한도를 다시 셈, 전에는 combat.ts 에 있었음)
 - **스테이지가 여는 건물** `STAGE_UNLOCKS`(농장·저장고) → `world.lockedBuildings`. 튜토리얼·1맵은 잠김(버튼 안 보이고 `commandBuild` 가 막음), 2·3맵은 열림. 적 AI 는 상관없음

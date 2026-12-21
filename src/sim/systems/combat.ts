@@ -81,7 +81,7 @@ export function breakGate(world: World, unit: Unit, gate: Building): void {
 /** 한 대: 공격 유형·업그레이드를 셈해 체력을 깎는다 */
 function hit(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   const factor = isBuilding ? (spec.buildingFactor ?? 1) : 1;
-  const raw = (spec.damage + attackBonus(world, from)) * factor * damageMultiplier(spec.type ?? 'normal', armorOf(target)) * nightFury(world, from);
+  const raw = (spec.damage + attackBonus(world, from)) * factor * damageMultiplier(spec.type ?? 'normal', armorOf(target)) * monsterFury(world, from);
   const armor = armorBonus(world, target);
   // 방어 업그레이드로 깎일 때만 최소 피해를 둔다
   target.hp -= armor > 0 ? Math.max(MIN_DAMAGE, raw - armor) : raw;
@@ -96,9 +96,10 @@ function splash(world: World, attacker: Unit, at: Point, main: Unit | Building |
   }
 }
 
-/** 밤에는 괴물 공격 +25% (기획.md 9장) */
-function nightFury(world: World, from: Point): number {
-  return world.night?.active && isCreatureAttacker(from) ? NIGHT.monsterDamage : 1;
+/** 괴물 공격 배율: 뒤 공격일수록 강해진 만큼(power), 밤에는 +25% (기획.md 9장) */
+function monsterFury(world: World, from: Point): number {
+  if (!isCreatureAttacker(from)) return 1;
+  return from.power * (world.night?.active ? NIGHT.monsterDamage : 1);
 }
 
 function isCreatureAttacker(from: Point): from is Creature {

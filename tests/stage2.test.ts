@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { STAGE2_WAVES } from '../src/data/monsters.ts';
+import { CREATURES, STAGE2_WAVES } from '../src/data/monsters.ts';
 import { MAP2_ROWS } from '../src/maps/map2.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { findPath, findPathNextTo } from '../src/sim/path.ts';
-import { startWaves, waveComposition } from '../src/sim/systems/waves.ts';
+import { spawnWave, startWaves } from '../src/sim/systems/waves.ts';
 import { createWorld, elapsedSeconds, entranceDirections, isWalkable, type World } from '../src/sim/world.ts';
 import { commander, run } from './helpers.ts';
 
@@ -33,24 +33,37 @@ describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
     }
   });
 
-  test('공격: 5:00 첫 공격, 75초마다, 끝나기 2분 전(16:00)부터 37.5초마다, 18분에 끝', () => {
+  test('공격: 5:00 첫 공격, 55초마다, 끝나기 2분 전(16:00)부터 27.5초마다, 18분에 끝', () => {
     const world = stage2();
     const c = commander(world);
     c.hp = 1e9; // 공격 일정만 본다
     const times: number[] = [];
+    const ways: number[] = [];
     let last = world.waves.number;
     while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE2_WAVES.surviveSeconds) {
       world.satiety = 100;
+      const coming = world.waves.directions;
       run(world, 1);
+      world.creatures.splice(0); // 쌓이면 느려지기만 한다
       if (world.waves.number !== last) {
         times.push(Math.round(elapsedSeconds(world)));
+        ways.push(new Set(coming).size);
         last = world.waves.number;
       }
     }
-    expect(times).toEqual([300, 375, 450, 525, 600, 675, 750, 825, 900, 975, 1013, 1050]);
-    expect(times.at(-1)!).toBeLessThan(STAGE2_WAVES.surviveSeconds);
-    // 가치 8 x 1.18^(n-1): 11번째(16:00 무렵)는 약 42 (기획.md 8-1 "마지막 무렵 가치")
-    const c11 = waveComposition(11, STAGE2_WAVES);
-    expect(c11.swarm + c11.charger * 3 + c11.spitter * 2).toBeGreaterThanOrEqual(41);
+    expect(times).toEqual([300, 355, 410, 465, 520, 575, 630, 685, 740, 795, 850, 905, 960, 988, 1015, 1043, 1070]);
+    // 5번째부터 두 방향, 10번째부터 세 방향에서 한꺼번에
+    expect(ways).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3]);
+  });
+
+  test('뒤 공격일수록 괴물이 강하다 (체력·공격 +6%씩), 여러 방향에 고루 나뉜다', () => {
+    const world = stage2();
+    spawnWave(world, 11, ['north', 'west']);
+    const swarm = world.creatures.filter((m) => m.kind === 'swarm');
+    expect(swarm[0]!.maxHp).toBe(Math.round(CREATURES.swarm.maxHp * 1.6));
+    expect(swarm[0]!.power).toBeCloseTo(1.6, 5);
+    const monsters = world.creatures.filter((m) => m.kind !== 'grazer');
+    const north = monsters.filter((m) => m.y < 3).length;
+    expect(Math.abs(north * 2 - monsters.length)).toBeLessThanOrEqual(1);
   });
 });

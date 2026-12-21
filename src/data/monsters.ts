@@ -82,10 +82,6 @@ export const WAVES = {
   warnSeconds: 30,
   /** 이 번째 공격부터 돌진형이 섞인다 */
   chargerFromWave: 3,
-  /** 돌진형이 차지하는 가치 비율 */
-  chargerShare: 0.3,
-  /** 침 뱉기가 차지하는 가치 비율 (기획서에 없어 임시, 12/07) */
-  spitterShare: 0.25,
   /** 끝나기 전 이 초 동안은 공격 간격이 절반 ("최후의 파도", 기획.md 8-1) */
   finalSeconds: 120,
   /** 시간이 다 되면 괴물이 물러가는 시간. 이만큼 지나거나 다 빠지면 승리 (기획.md 4장) */
@@ -105,9 +101,19 @@ export interface WavePlan {
   readonly chargerFromWave: number;
   /** 이 번째 공격부터 침 뱉기 (기획.md 8-1: 5번째부터). null 이면 안 나옴 */
   readonly spitterFromWave: number | null;
+  /** 돌진형·침 뱉기가 차지하는 가치 비율: [처음 나올 때, 공격마다 느는 값, 상한] */
+  readonly chargerShare: ShareCurve;
+  readonly spitterShare: ShareCurve;
+  /** 이 번째 공격부터 두 방향, 세 방향에서 한꺼번에 온다. null 이면 늘 한 방향 */
+  readonly twoWaysFromWave: number | null;
+  readonly threeWaysFromWave: number | null;
+  /** 공격이 거듭될수록 괴물이 강해진다: 번째마다 체력·공격이 이 비율씩 (0 이면 그대로) */
+  readonly strengthPerWave: number;
   /** 이 시각(초)까지 버티면 승리 */
   readonly surviveSeconds: number;
 }
+
+type ShareCurve = readonly [start: number, step: number, max: number];
 
 /** 1맵 초원: 15분, 6:00 첫 공격, 90초마다, 4 x 1.3^(n-1) */
 export const STAGE1_WAVES: WavePlan = {
@@ -118,16 +124,30 @@ export const STAGE1_WAVES: WavePlan = {
   chargerFromWave: WAVES.chargerFromWave,
   // 1맵은 튜토리얼 구간이라 떼거리·돌진형만 (지금까지와 같게)
   spitterFromWave: null,
+  chargerShare: [0.3, 0, 0.3],
+  spitterShare: [0.25, 0, 0.25],
+  twoWaysFromWave: null,
+  threeWaysFromWave: null,
+  strengthPerWave: 0,
   surviveSeconds: STAGE1_SURVIVE_SECONDS,
 };
 
-/** 2맵 숲: 18분, 5:00 첫 공격, 75초마다, 8 x 1.18^(n-1) (기획.md 8-1) */
+/**
+ * 2맵 숲: 18분, 5:00 첫 공격, 55초마다, 10 x 1.16^(n-1) (기획.md 8-1).
+ * 2026-12-21 사용자 요청으로 올림 (전에는 75초마다 8 x 1.18^(n-1), 한 방향, 강화 없음):
+ * 자동 수비(tests/defenseModel.ts)로 재서, 본진만으로는 17분대에 뚫리고 확장하고 지키면 버티게 맞췄다
+ */
 export const STAGE2_WAVES: WavePlan = {
   firstSeconds: 300,
-  intervalSeconds: 75,
-  firstValue: 8,
-  growth: 1.18,
+  intervalSeconds: 55,
+  firstValue: 10,
+  growth: 1.16,
   chargerFromWave: 3,
   spitterFromWave: 5,
+  chargerShare: [0.25, 0.02, 0.4],
+  spitterShare: [0.2, 0.02, 0.35],
+  twoWaysFromWave: 5,
+  threeWaysFromWave: 10,
+  strengthPerWave: 0.06,
   surviveSeconds: 18 * 60,
 };
