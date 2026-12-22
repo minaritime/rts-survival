@@ -18,7 +18,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const shot = (name) => page.screenshot({ path: join(outDir, name) });
 
 await page.goto(url, { waitUntil: 'networkidle' });
-await page.waitForTimeout(1200);
+await page.waitForFunction(() => window.__rtsGame?.scene.getScene('game')?.children?.getByName('pause-button'));
 const button = await page.evaluate(() => {
   const b = window.__rtsGame.scene.getScene('game').children.getByName('pause-button').getBounds();
   return { x: b.centerX, y: b.centerY };
@@ -94,20 +94,20 @@ await page.waitForTimeout(400);
 await shot('3b-night.png');
 if (!night) errors.push('5:40 인데 밤이 아님');
 
-// 5번째 공격(10:00)부터 침 뱉기: 본진 북쪽 틈에 간이벽과 소총병을 두고 다가올 때까지
+// 5번째 공격(10:00)부터 침 뱉기: 본진 뒷문(2칸)에 간이벽과 소총병을 두고 다가올 때까지
 const spit = await page.evaluate(async () => {
   const s = window.__rtsGame.scene.getScene('game');
   const { createBuilding, createTrainedUnit } = await import('/src/sim/entities.ts');
   const { addBuilding, stepWorld } = await import('/src/sim/world.ts');
   const w = s.world;
-  for (const x of [13, 14, 15]) {
-    const b = createBuilding(w.nextId++, 'barricade', { x, y: 25 });
+  for (const x of [9, 10]) {
+    const b = createBuilding(w.nextId++, 'barricade', { x, y: 27 });
     b.complete = true;
     b.progress = 1;
     b.hp = b.maxHp;
     addBuilding(w, b);
   }
-  for (const x of [13, 15]) w.units.push(createTrainedUnit(w.nextId++, 'rifleman', { x, y: 28 }));
+  for (const x of [8, 11]) w.units.push(createTrainedUnit(w.nextId++, 'rifleman', { x, y: 29 }));
   const limit = 20 * 720;
   let shots = 0;
   while (w.tick < limit) {

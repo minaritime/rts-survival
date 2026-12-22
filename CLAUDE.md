@@ -270,7 +270,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 
 ## 2스테이지 숲 (2026-12-07 사용자 요청)
 - 사용자 선택: **시야(안개)부터 새로 만들어 밤을 넣고**, 농장·저장고·침 뱉기 괴물도 이번에. 순서 = 지도·공격 → 농장·저장고 → 침 뱉기 → 시야 → 밤
-- 지도 `src/maps/map2.ts` (64x48, 머리 주석에 길목·입구·배급처 자리). 괴물 입구 **북·동·서 세 방향**(지도 글자 `W` 서쪽 입구 새로 넣음, `Direction` 에 'west'). 지형 `npm run art:terrain2` (`render_terrain.py` 넷째 인자 `forest`: `#` 칸 = 침엽수 숲, 가장자리에 빛나는 버섯)
+- 지도 `src/maps/map2.ts` (64x48, 머리 주석에 길목·입구·배급처 자리). **12/22 배치 바꿈** (사용자: 초반 스테이지라 내게 유리하게, 크기는 그대로): 앞마당이 본진 동쪽에 붙어 크게 이어지고, 밖으로 나가는 구멍은 본진 뒷문 2칸·앞마당 북쪽 3칸·동쪽 3칸. 옛 남동 확장은 먼 확장으로 남음. 위쪽 바깥(입구·바깥 배급처)은 그대로. 괴물 입구 **북·동·서 세 방향**(지도 글자 `W` 서쪽 입구 새로 넣음, `Direction` 에 'west'). 지형 `npm run art:terrain2` (`render_terrain.py` 넷째 인자 `forest`: `#` 칸 = 침엽수 숲, 가장자리에 빛나는 버섯)
 - 공격 일정은 스테이지마다 `WavePlan` (`data/monsters.ts` STAGE1_WAVES·STAGE2_WAVES, `waves.startWaves`). 2맵 = 18분, 5:00 첫 공격, 55초마다, 10 x 1.16^(n-1), 5번째부터 두 방향·10번째부터 세 방향에서 한꺼번에, 번째마다 괴물 체력·공격 +6% (12/21 사용자 요청으로 올림. 맞춘 방법 = `tests/defenseModel.ts` 자동 수비: 본진만이면 17분대에 뚫리고 확장하면 버팀). 경고·최후의 파도·물러가기는 `WAVES` 공용
 - 판 고르기 `GameScene.MODES` 의 stage2 (`?stage=2`, 시작·일시정지 창 [2 숲])
 - **농장** (2x2, 100, 30초, 체력 200, 사령부 필요, 버튼 F): 다 지은 뒤 30초마다 식량 6 (`FARM`, `support.stepFarms`, `Building.growSeconds`). **저장고** (2x2, 75, 20초, 250, 버튼 G): 식량 한도 +100씩 합(`foodCapBonus`, `support.recomputeFoodCap` 이 한도를 다시 셈, 전에는 combat.ts 에 있었음)
@@ -284,7 +284,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - 점검: `tests/stage2.test.ts`, `tests/farm.test.ts`, `tests/spitter.test.ts`, `tests/vision.test.ts`, `node scripts/shot-stage2.mjs`(개발 서버 필요, 5장)
 
 ## 2스테이지 난이도·적 반응·이동·시점·알림 (2026-12-21 사용자 요청)
-- **2스테이지 공격**: 수치는 위 "2스테이지 숲" 절. 다시 맞출 때는 `tests/balance18Main`(본진만 = 뚫림)·`balance18Expand`(확장 = 버팀)
+- **2스테이지 공격**: 수치는 위 "2스테이지 숲" 절. 다시 맞출 때는 `tests/balance18Main`(본진만 = 뚫림)·`balance18Expand`(앞마당 + 구멍에 포탑 = 버팀). 12/22 새 배치에서 잰 값(시드 1~4): 본진만 = 3판이 17:45~17:59 에 뚫림, 앞마당 + 포탑 25% = 4판 다 버팀(빠듯), 앞마당 + 병력만 = 1판만 버팀. 앞마당이 붙어 세 방향 괴물이 한 전선으로 모이기 때문. 옛 배치에서는 확장만 해도 넉넉히 버텼음. 공격 수치는 안 바꿈
 - **맞으면 때린 것에게** (`systems/provoke.ts`, 수치 `data/combat.ts` PROVOKE): 맞은 괴물·거울 적 병사와 둘레의 동료가 때린 유닛·포탑을 기억하고 그쪽으로 간다. 갈 길이 없으면 잊고(`forgetProvoker`) 막은 벽을 친다. 내 유닛은 해당 없음
 - **이동** (`systems/spacing.ts`, `steering.ts`, `path.ts`): 걷는 몸끼리는 목적지에 가까운 쪽이 먼저 가고 뒤가 기다린다. 오래 막히면 잠깐 겹쳐 지나감(`ghostSeconds`). 길 찾기는 숫자 표 재사용. 테스트 `tests/crowd.test.ts`
 - **시점**: 기본 확대율 0.7, 휠로 0.5~1.1 (`view/zoom.ts`). 확대율이 HUD 에 안 닿게 HUD 는 따로 된 카메라(`view/hudCamera.ts`, 새 HUD 물체는 꼭 `ui/widgets.makeFixer` 로)

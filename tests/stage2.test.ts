@@ -14,11 +14,11 @@ function stage2(): World {
 }
 
 describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
-  test('지도: 괴물 입구 세 방향, 배급처 셋, 가스 분출구 둘', () => {
+  test('지도: 괴물 입구 세 방향, 배급처 셋, 가스 분출구 셋(본진·앞마당·먼 확장)', () => {
     const world = stage2();
     expect(entranceDirections(world)).toEqual(['north', 'east', 'west']);
     expect(world.map.features.feeders).toHaveLength(3);
-    expect(world.map.features.geysers).toHaveLength(2);
+    expect(world.map.features.geysers).toHaveLength(3);
   });
 
   test('모든 입구·배급처·자원에서 시작 자리까지 길이 있다', () => {
