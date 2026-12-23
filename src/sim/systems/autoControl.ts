@@ -2,6 +2,7 @@ import { AUTO } from '../../data/autoControl.ts';
 import type { TrainableKind } from '../../data/units.ts';
 import { commandCancelTrain, commandTrain, missingUnitRequirement } from '../commands.ts';
 import { goIdle, type Building, type Unit } from '../entities.ts';
+import { rectDistance } from '../path.ts';
 import type { World } from '../world.ts';
 import { stepAutoSoldiers } from './autoSoldiers.ts';
 import { stepAutoWorkers } from './autoWorkers.ts';
@@ -36,6 +37,8 @@ export function commandKeep(world: World, buildingId: number, kind: TrainableKin
   const b = world.buildings.find((x) => x.id === buildingId);
   if (world.outcome !== 'playing' || !b || b.owner !== 'player' || !b.complete || !canTrain(b, kind)) return false;
   if (delta > 0 && missingUnitRequirement(world, kind) !== null) return false;
+  // 사령부 일꾼 수는 미네랄 수로 정해진다 (workerTarget)
+  if (b.kind === 'commandCenter' && kind === 'worker') return false;
   const before = b.keep[kind] ?? 0;
   const after = Math.max(0, Math.min(AUTO.keepMax, before + delta));
   if (after === before) return false;
@@ -73,11 +76,20 @@ export function hasFollowers(world: World): boolean {
   return world.units.some((u) => u.following && u.hp > 0);
 }
 
-/** 모자란 유닛을 건물마다 하나씩 예약한다. 사령부는 처음 다 지으면 일꾼 유지 수를 기본값으로 */
+/** 사령부가 유지할 일꾼 수 = 곁의 미네랄 덩어리 수 + 덤 (가스 3 + 짓기·고치기 2) */
+export function workerTarget(world: World, base: Building): number {
+  const near = world.nodes.filter((n) => n.kind === 'mineral' && n.amount > 0 && rectDistance(base, n.x, n.y) <= AUTO.mineralRadius);
+  return near.length + AUTO.workerExtra;
+}
+
+/** 모자란 유닛을 건물마다 하나씩 예약한다. 사령부의 일꾼 수는 늘 workerTarget 으로 맞춘다 */
 function autoTrain(world: World): void {
   for (const b of world.buildings) {
     if (b.owner !== 'player' || !b.complete) continue;
-    if (b.kind === 'commandCenter' && b.keep.worker === undefined) b.keep = { ...b.keep, worker: AUTO.workerKeepDefault };
+    if (b.kind === 'commandCenter') {
+      const target = workerTarget(world, b);
+      if (b.keep.worker !== target) b.keep = { ...b.keep, worker: target };
+    }
     if (b.trainQueue.length > 0) continue;
     for (const [kind, n] of Object.entries(b.keep) as [TrainableKind, number][]) {
       if (n > 0 && keptCount(world, b, kind) < n && commandTrain(world, b.id, kind)) break;

@@ -14,6 +14,7 @@ import { ARMOR_NAME, SIEGE_ATTACK, UNIT_ARMOR, UNIT_ATTACK } from '../../data/co
 import { canBuild, type Building, type Unit } from '../../sim/entities.ts';
 import { commandSiege } from '../../sim/systems/siege.ts';
 import { commandUnload } from '../../sim/systems/bunker.ts';
+import { AUTO } from '../../data/autoControl.ts';
 import { commandFollow, commandKeep, commandRecall, hasFollowers, isControllable, keptCount } from '../../sim/systems/autoControl.ts';
 import type { World } from '../../sim/world.ts';
 import { iconKey } from '../assets.ts';
@@ -300,8 +301,31 @@ function followButton(world: World): CommandButton {
   };
 }
 
+/** 자동 판 사령부의 일꾼: 미네랄 수 + 덤으로 정해져 바꿀 수 없음 (숫자만 보임) */
+function workerKeepButton(b: Building, world: World): CommandButton {
+  const { row, col } = TRAIN_BUTTONS.worker;
+  const target = b.keep.worker ?? 0;
+  return {
+    row,
+    col,
+    icon: iconKey('worker'),
+    count: target,
+    enabled: true,
+    tooltip: {
+      title: `${UNITS.worker.name} (${hotkeyOf(row, col)})`,
+      status: [
+        `유지 ${target}명 = 곁의 미네랄 ${target - AUTO.workerExtra}개 + ${AUTO.workerExtra}, 지금 ${keptCount(world, b, 'worker')}명`,
+        `덤 ${AUTO.workerExtra}명은 가스 ${AUTO.gasWorkersPerRefinery}명(정제소를 지은 뒤)과 짓기·고치기 ${AUTO.crewPerBase}명`,
+        `${costLine(costOf(UNITS.worker))}, 만드는 시간 ${UNITS.worker.trainSeconds}초, 보급 ${UNITS.worker.supply}`,
+      ].join('\n'),
+    },
+    run: () => undefined,
+  };
+}
+
 /** 자동 판 생산 건물: 누르면 유지 수 +1 (모자란 만큼 알아서 뽑음) */
 function keepButton(kind: TrainableKind, b: Building, world: World): CommandButton {
+  if (b.kind === 'commandCenter' && kind === 'worker') return workerKeepButton(b, world);
   const spec = UNITS[kind];
   const { row, col } = TRAIN_BUTTONS[kind];
   const missing = missingUnitRequirement(world, kind);
@@ -371,7 +395,8 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
   const trains = BUILDINGS[first.kind].trains ?? [];
   if (trains.length === 0) return researchButtons(world, first);
   if (world.autoControl) {
-    const less = trains.filter((k) => (first.keep[k] ?? 0) > 0).map((k) => keepLessButton(k, first));
+    const fixed = (k: TrainableKind): boolean => first.kind === 'commandCenter' && k === 'worker';
+    const less = trains.filter((k) => !fixed(k) && (first.keep[k] ?? 0) > 0).map((k) => keepLessButton(k, first));
     return [...trains.map((k) => keepButton(k, first, world)), ...less];
   }
   return [...trains.map((k) => trainButton(k, same, world)), cancelButton(same)];
