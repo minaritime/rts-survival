@@ -306,7 +306,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 
 ## 지휘관만 조작 시제품 (2026-12-23 사용자 제안: RTS 색을 줄이고 서바이벌 쪽으로)
 - 기획은 기획.md 2-3. `world.autoControl` (기본 꺼짐), **1스테이지만 켬** (`GameScene.MODES` 의 `auto`). 튜토리얼은 아직 옛 RTS 조작을 가르침
-- sim: `systems/autoControl.ts`(0.5초마다 `stepAutoControl`, `stepProduction` 다음): `isControllable`(자동 판이면 지휘관만), `commandKeep`(유지 수 ±1, 줄이면 예약 환불), `commandFollow`·`commandRecall`·`hasFollowers`, 모자란 유닛 자동 예약. `autoWorkers.ts`(정제소 3 → 수리(건물마다 1) → 짓기 → 미네랄. 짓기·고치기는 사령부마다 2명, 괴물이 와도 고침. 고치다 죽으면 `world.repairHold` 에 넣어 괴물이 다 죽을 때까지 안 보냄, 보낸 기록 `world.autoRepairs`). 사령부 일꾼 유지 수 = 곁 미네랄 수 + 5 (`workerTarget`, 버튼은 숫자만), `autoSoldiers.ts`(깃발 지키기·따라가기). 수치 `data/autoControl.ts` 전부 임시
+- sim: `systems/autoControl.ts`(0.5초마다 `stepAutoControl`, `stepProduction` 다음): `isControllable`(자동 판이면 지휘관만), `commandKeep`(유지 수 ±1, 줄이면 예약 환불), `commandFollow`·`commandRecall`·`hasFollowers`, 모자란 유닛 자동 예약. `autoWorkers.ts`(짓기 돕기 → 정제소 → 수리 → 미네랄), `autoSoldiers.ts`(깃발 지키기·따라가기). 수치 `data/autoControl.ts` 전부 임시
 - 새 필드: `Building.keep`(종류별 유지 수), `Unit.homeId`(나온 건물, production 이 넣음)·`following`. 깃발 = 건물 rally 점, 없으면 건물 앞 칸
 - 화면: 상자 고르기·명령은 `isControllable` 로 거름(`unitInput.myUnits`/`orderable`, `GameScene.builders`, 정지·지키기). 일꾼·병사를 누르면 정보만. 명령 칸: 지휘관 D = 따라와/돌아가(H 지키기 대신), 생산 건물 = 유닛 버튼(누르면 유지 +1, 칸 오른쪽 아래 숫자) + 아랫줄 −1(`CommandButton.count`, 기호 `follow`·`recall`·`minus`)
 - 점검 `tests/autoControl.test.ts`, `node scripts/shot-auto.mjs`(개발 서버 필요, 3장)

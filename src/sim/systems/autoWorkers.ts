@@ -2,13 +2,12 @@ import { AUTO } from '../../data/autoControl.ts';
 import { BUILDINGS } from '../../data/buildings.ts';
 import { commandGather, commandGatherGas, commandRepair, orderBuild } from '../commands.ts';
 import { isMonster, type Building, type Unit } from '../entities.ts';
+import { rectDistance } from '../path.ts';
 import type { World } from '../world.ts';
 
 /**
  * 자동 일꾼 (지휘관만 조작하는 판, autoControl.ts).
- * 할 일 차례: 정제소 채우기 → 다친 건물 고치기 → 짓는 자리 → 남는 일꾼은 미네랄.
- * 짓기·고치기는 사령부마다 2명까지 (AUTO.crewPerBase). 다친 건물 하나에 한 명, 괴물이 와도 고친다.
- * 고치던 일꾼이 괴물이 살아 있는 동안 죽으면 그 건물에는 새로 보내지 않고, 괴물이 다 죽으면 다시 보낸다 (2026-12-23 사용자 확정).
+ * 할 일 차례: 짓는 자리 돕기 → 정제소 채우기 → 다친 건물 고치기 (둘레에 괴물이 없을 때) → 남는 일꾼은 미네랄.
  * 쉬는 일꾼을 먼저 쓰고, 모자라면 미네랄 캐던 일꾼을 데려온다 (들고 있던 것은 그대로)
  */
 
@@ -33,28 +32,15 @@ function count(workers: readonly Unit[], test: (u: Unit) => boolean): number {
   return workers.filter(test).length;
 }
 
-/** 짓기·고치기 일꾼 자리: 사령부마다 crewPerBase, 지금 그 일을 하는 일꾼 수 */
-interface Crew {
-  readonly cap: number;
-  used: number;
-}
-
-function crewOf(world: World, workers: readonly Unit[]): Crew {
-  const bases = world.buildings.filter((b) => b.owner === 'player' && b.kind === 'commandCenter' && b.complete).length;
-  return { cap: bases * AUTO.crewPerBase, used: count(workers, (u) => u.order.type === 'build' || u.order.type === 'repair') };
-}
-
-/** 지휘관이 놓고 떠난 자리를 짓는다 (혼자 지어지는 첫 사령부는 빼고). 자리마다 한 명씩 먼저, 남으면 더 붙인다 */
-function staffSites(world: World, workers: readonly Unit[], free: Unit[], crew: Crew): void {
-  const sites = world.buildings.filter((b) => b.owner === 'player' && !b.complete && !b.selfBuild);
-  for (let want = 1; want <= crew.cap; want++) {
-    for (const b of sites) {
-      if (crew.used >= crew.cap) return;
-      if (count(workers, (u) => u.order.type === 'build' && u.order.buildingId === b.id) >= want) continue;
+/** 지휘관이 놓고 떠난 자리를 짓는다 (혼자 지어지는 첫 사령부는 빼고) */
+function staffSites(world: World, workers: readonly Unit[], free: Unit[]): void {
+  for (const b of world.buildings) {
+    if (b.owner !== 'player' || b.complete || b.selfBuild) continue;
+    const have = count(workers, (u) => u.order.type === 'build' && u.order.buildingId === b.id);
+    for (let i = have; i < AUTO.buildersPerSite; i++) {
       const w = pickWorker(free, b);
       if (!w) return;
       orderBuild(world, [w.id], b);
-      crew.used += 1;
     }
   }
 }
@@ -71,32 +57,19 @@ function staffRefineries(world: World, workers: readonly Unit[], free: Unit[]): 
   }
 }
 
-function monstersAlive(world: World): boolean {
-  return world.creatures.some((c) => isMonster(c) && c.hp > 0 && !c.retreating);
+function isSafe(world: World, b: Building): boolean {
+  return !world.creatures.some((c) => isMonster(c) && c.hp > 0 && !c.retreating && rectDistance(b, Math.round(c.x), Math.round(c.y)) <= AUTO.repairSafeRadius);
 }
 
-/** 고치러 보낸 일꾼 살피기: 괴물이 있을 때 죽었으면 그 건물은 잠시 맡기지 않는다. 괴물이 다 죽으면 풀어 준다 */
-function trackRepairs(world: World, workers: readonly Unit[]): void {
-  const alive = monstersAlive(world);
-  for (const [workerId, buildingId] of world.autoRepairs) {
-    const w = workers.find((u) => u.id === workerId);
-    if (!w && alive) world.repairHold.add(buildingId);
-    if (!w || w.order.type !== 'repair' || w.order.buildingId !== buildingId) world.autoRepairs.delete(workerId);
-  }
-  if (!alive) world.repairHold.clear();
-}
-
-/** 다친 건물 하나에 한 명씩 */
-function repairBuildings(world: World, workers: readonly Unit[], free: Unit[], crew: Crew): void {
-  const hurt = world.buildings.filter((b) => b.owner === 'player' && b.complete && b.hp < b.maxHp && !world.repairHold.has(b.id));
+function repairBuildings(world: World, workers: readonly Unit[], free: Unit[]): void {
+  let repairing = count(workers, (u) => u.order.type === 'repair');
+  const hurt = world.buildings.filter((b) => b.owner === 'player' && b.complete && b.hp < b.maxHp && isSafe(world, b));
   for (const b of hurt) {
-    if (crew.used >= crew.cap || world.stock.mineral < 1) return;
+    if (repairing >= AUTO.repairers || world.stock.mineral < 1) return;
     if (workers.some((u) => u.order.type === 'repair' && u.order.buildingId === b.id)) continue;
     const w = pickWorker(free, b);
     if (!w) return;
-    if (!commandRepair(world, [w.id], b.id)) continue;
-    world.autoRepairs.set(w.id, b.id);
-    crew.used += 1;
+    if (commandRepair(world, [w.id], b.id)) repairing += 1;
   }
 }
 
@@ -118,10 +91,8 @@ function mineMinerals(world: World, workers: readonly Unit[]): void {
 export function stepAutoWorkers(world: World): void {
   const workers = world.units.filter((u) => u.owner === 'player' && u.kind === 'worker' && u.hp > 0);
   const free = workers.filter((u) => u.order.type === 'idle' || u.order.type === 'gather');
-  trackRepairs(world, workers);
+  staffSites(world, workers, free);
   staffRefineries(world, workers, free);
-  const crew = crewOf(world, workers);
-  repairBuildings(world, workers, free, crew);
-  staffSites(world, workers, free, crew);
+  repairBuildings(world, workers, free);
   mineMinerals(world, workers);
 }

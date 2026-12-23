@@ -42,49 +42,16 @@ describe('지휘관만 조작하는 판 (12/23)', () => {
     expect(isControllable(w, worker)).toBe(true);
   });
 
-  it('일꾼은 알아서 미네랄을 캐고, 사령부는 곁의 미네랄 수 + 5 만큼 뽑는다', () => {
+  it('일꾼은 알아서 미네랄을 캐고, 사령부는 일꾼 유지 수(기본 5)만큼 뽑는다', () => {
     const w = world();
-    w.stock.mineral = 2000;
     const cc = done(w, 'commandCenter', 12, 19);
     const worker = unit(w, 'worker', 16, 24, cc);
     run(w, 1);
     expect(worker.order.type).toBe('gather');
-    const minerals = w.nodes.filter((n) => n.kind === 'mineral' && n.x === 7 && n.y >= 18 && n.y <= 25).length;
-    expect(cc.keep.worker).toBe(minerals + 5);
-    expect(commandKeep(w, cc.id, 'worker', -1)).toBe(false);
-  });
-
-  it('다친 건물 하나에 한 명씩, 사령부 하나면 둘까지 괴물이 곁에 있어도 고친다', () => {
-    const w = world();
-    w.stock.mineral = 2000;
-    const cc = done(w, 'commandCenter', 12, 19);
-    const workers = [0, 1, 2, 3].map((i) => unit(w, 'worker', 16 + i, 24, cc));
-    const hurt = [done(w, 'supplyDepot', 24, 17), done(w, 'supplyDepot', 27, 17), done(w, 'supplyDepot', 24, 20)];
-    for (const b of hurt) b.hp = b.maxHp / 2;
-    w.creatures.push(createCreature(w.nextId++, 'swarm', { x: 26, y: 23 }));
-    run(w, 0.5);
-    const repairing = workers.filter((u) => u.order.type === 'repair');
-    expect(repairing).toHaveLength(2);
-    expect(new Set(repairing.map((u) => (u.order.type === 'repair' ? u.order.buildingId : 0))).size).toBe(2);
-  });
-
-  it('고치다 괴물에게 죽으면 괴물이 다 죽을 때까지 그 건물에 새로 보내지 않는다', () => {
-    const w = world();
-    w.stock.mineral = 2000;
-    const cc = done(w, 'commandCenter', 12, 19);
-    const workers = [0, 1, 2].map((i) => unit(w, 'worker', 16 + i, 24, cc));
-    const depot = done(w, 'supplyDepot', 24, 17);
-    depot.hp = depot.maxHp / 2;
-    const monster = createCreature(w.nextId++, 'swarm', { x: 40, y: 40 });
-    w.creatures.push(monster);
-    run(w, 0.5);
-    const fixer = workers.find((u) => u.order.type === 'repair')!;
-    fixer.hp = 0;
-    run(w, 1);
-    expect(w.units.some((u) => u.kind === 'worker' && u.order.type === 'repair')).toBe(false);
-    monster.hp = 0;
-    run(w, 1);
-    expect(w.units.some((u) => u.kind === 'worker' && u.order.type === 'repair' && u.order.buildingId === depot.id)).toBe(true);
+    expect(cc.keep.worker).toBe(5);
+    runUntil(w, () => w.units.filter((u) => u.kind === 'worker').length >= 5, 120);
+    run(w, 20);
+    expect(w.units.filter((u) => u.kind === 'worker')).toHaveLength(5);
   });
 
   it('지휘관이 놓고 떠난 자리는 일꾼이 와서 짓는다', () => {
