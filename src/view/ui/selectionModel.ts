@@ -18,19 +18,17 @@ export interface PickedItem {
   readonly icon: string;
   /** 체력. 자원처럼 체력이 없으면 null */
   readonly hp: Gauge | null;
-  /** 괴물·사냥감·거울 적이면 true (빨간 테두리) */
+  /** 괴물·거울 적이면 true (빨간 테두리) */
   readonly foe: boolean;
-  /** 적 전용 아이콘이 없는 거울 적(지휘관 등)이라 붉은 색을 곱해야 하면 true. 괴물은 제 그림이 따로 있어 false */
+  /** 적 전용 아이콘이 없는 거울 적이라 붉은 색을 곱해야 하면 true. 괴물은 제 그림이 따로 있어 false */
   readonly tinted: boolean;
   /** 장갑 (정보 칸 아이콘). 자원은 null */
   readonly armor: ArmorType | null;
 }
 
-/** 고른 것들: 지휘관 → 다른 내 유닛 → 내 건물 → 괴물·사냥감 → 자원 순 */
+/** 고른 것들: 유닛 → 건물 → 괴물 → 자원 순 */
 export function pickedItems(world: World, selected: ReadonlySet<number>): PickedItem[] {
-  const units = world.units
-    .filter((u) => selected.has(u.id) && u.hp > 0)
-    .sort((a, b) => Number(b.id === world.commanderId) - Number(a.id === world.commanderId));
+  const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0);
   return [
     ...units.map((u) => ({ id: u.id, icon: iconKey(u.kind, u.owner === 'enemy'), hp: { value: u.hp, max: u.maxHp }, foe: u.owner === 'enemy', tinted: needsEnemyIconTint(u.kind, u.owner === 'enemy'), armor: UNIT_ARMOR[u.kind] })),
     ...world.buildings

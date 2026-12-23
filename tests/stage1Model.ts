@@ -6,8 +6,7 @@ import { commander, newWorld, run, runUntil } from './helpers.ts';
 
 /**
  * 1맵 15분 자동 시뮬레이션 (시제품.md 5장, 기획.md 11-2).
- * 기대: 지휘관 혼자면 뚫림 / 소총병 8 + 포탑 2 + 사령부면 버팀.
- * 식량은 신경 쓰지 않게 넉넉히 채워 둔다 (전투만 본다).
+ * 기대: 시작 기지(사령부 + 일꾼)만이면 뚫림 / 소총병 8 + 포탑 2 + 사령부면 버팀.
  */
 
 export const FIFTEEN_MINUTES = 15 * 60;
@@ -15,18 +14,15 @@ export const FIFTEEN_MINUTES = 15 * 60;
 function quick(world: World, kind: Parameters<typeof commandBuild>[2], at: { x: number; y: number }): void {
   world.stock.mineral += BUILDINGS[kind].mineral;
   world.tutorialRules = true;
-  const b = commandBuild(world, [world.commanderId], kind, at);
+  const b = commandBuild(world, [commander(world).id], kind, at);
   if (!b) throw new Error(`${kind} 못 지음 ${at.x},${at.y}`);
   runUntil(world, () => b.complete, 60);
   world.tutorialRules = false;
 }
 
-/** 식량을 늘 채워 굶어 죽지 않게 */
-export function runFed(world: World, seconds: number): void {
-  for (let t = 0; t < seconds && world.outcome === 'playing'; t += 5) {
-    world.satiety = 100;
-    run(world, 5);
-  }
+/** 판이 끝나면 멈추고 seconds 만큼 돌린다 */
+export function runPlaying(world: World, seconds: number): void {
+  for (let t = 0; t < seconds && world.outcome === 'playing'; t += 5) run(world, 5);
 }
 
 export function report(name: string, world: World): string {
@@ -44,10 +40,8 @@ export function holdsRecommended(n: number): boolean {
   for (let i = 0; i < 8; i++) {
     world.units.push(createTrainedUnit(world.nextId++, 'rifleman', { x: 16 + (i % 4), y: 21 + Math.floor(i / 4) }));
   }
-  commander(world).x = 14;
-  commander(world).y = 22;
   world.waves.enabled = true;
-  runFed(world, FIFTEEN_MINUTES);
+  runPlaying(world, FIFTEEN_MINUTES);
   console.info(report(`권장 수비 ${n + 1}`, world));
   return world.outcome === 'playing';
 }

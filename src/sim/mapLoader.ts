@@ -6,10 +6,7 @@ export type TileKind =
   | 'cliff'
   | 'start'
   | 'mineral'
-  | 'feeder'
-  | 'berry'
   | 'debris'
-  | 'hunt'
   | 'geyser'
   | 'entranceNorth'
   | 'entranceEast'
@@ -20,10 +17,7 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   '#': 'cliff',
   S: 'start',
   M: 'mineral',
-  F: 'feeder',
-  B: 'berry',
   D: 'debris',
-  H: 'hunt',
   G: 'geyser',
   N: 'entranceNorth',
   E: 'entranceEast',
@@ -33,10 +27,7 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
 export interface MapFeatures {
   readonly start: Point;
   readonly minerals: readonly Point[];
-  readonly feeders: readonly Point[];
-  readonly berries: readonly Point[];
   readonly debris: readonly Point[];
-  readonly hunts: readonly Point[];
   /** 가스 분출구 (2x2, 왼쪽 위 칸). 정제소를 그 위에 짓는다 */
   readonly geysers: readonly Point[];
   readonly entrances: {
@@ -102,10 +93,7 @@ export function parseMap(rows: readonly string[]): MapDef {
     features: {
       start: starts[0]!,
       minerals: collect(kinds, 'mineral'),
-      feeders: collect(kinds, 'feeder'),
-      berries: collect(kinds, 'berry'),
       debris: collect(kinds, 'debris'),
-      hunts: collect(kinds, 'hunt'),
       geysers: collectGeysers(kinds),
       entrances: {
         north: collect(kinds, 'entranceNorth'),

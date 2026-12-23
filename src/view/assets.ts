@@ -7,11 +7,10 @@ import type Phaser from 'phaser';
 export const SPRITE_FRAME = 96;
 
 /**
- * 방향 시트: 줄 = 방향 0~7 (0 동, 시계 방향), 칸 = 장 (commander 는 0 서 있기, 1~4 걷기).
+ * 방향 시트: 줄 = 방향 0~7 (0 동, 시계 방향), 칸 = 장.
  * turret 이면 칸 = 포탑이 차체보다 몇 방향 더 돌았는지 (전차). size = 한 장 크기 (없으면 SPRITE_FRAME)
  */
 export const SHEETS = {
-  commander: { frames: 5 },
   worker: { frames: 5 },
   rifleman: { frames: 5 },
   assault: { frames: 5 },
@@ -20,7 +19,6 @@ export const SHEETS = {
   scout: { frames: 1 },
   tank: { frames: 8, turret: true },
   tank_siege: { frames: 8, turret: true, size: 144 },
-  grazer: { frames: 1 },
   swarm: { frames: 5 },
   charger: { frames: 5 },
   spitter: { frames: 5 },
@@ -28,7 +26,6 @@ export const SHEETS = {
 
 /** 명령 버튼 아이콘 (art/tools/make-icons.mjs). 게임 안 이름(BuildingKind·UnitKind) → 그림 파일 이름 */
 const ICON_FILES: Readonly<Record<string, string>> = {
-  campfire: 'campfire',
   barricade: 'barricade',
   scrapTurret: 'scrap_turret',
   turret: 'turret',
@@ -37,8 +34,6 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   barracks: 'barracks',
   infantryLab: 'infantry_lab',
   refinery: 'refinery',
-  farm: 'farm',
-  storage: 'storage',
   factory: 'factory',
   vehicleLab: 'vehicle_lab',
   reinforcedWall: 'reinforced_wall',
@@ -51,20 +46,16 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   assault: 'assault',
   medic: 'medic',
   flamer: 'flamer',
-  commander: 'commander',
   swarm: 'swarm',
   charger: 'charger',
   spitter: 'spitter',
-  grazer: 'grazer',
   mineral: 'mineral_0',
-  berry: 'berry_full',
   debris: 'debris_0',
-  meat: 'meat',
 };
 
 /**
  * 거울 적 전용 그림이 있는 것 (render_sprites.py ENEMY_NAMES, 이름 = <원래 이름>_enemy).
- * 바이저·불빛은 빨강, 사람의 어깨·팔다리와 건물의 장갑판은 검붉게. 없는 것(지휘관·배급처)은 붉은 색 곱하기로
+ * 바이저·불빛은 빨강, 사람의 어깨·팔다리와 건물의 장갑판은 검붉게. 없는 것은 붉은 색 곱하기로
  */
 const ENEMY_ART: ReadonlySet<string> = new Set([
   'worker',
@@ -74,7 +65,6 @@ const ENEMY_ART: ReadonlySet<string> = new Set([
   'flamer',
   'command_center',
   'command_center_frame',
-  'campfire',
   'barricade',
   'scrap_turret',
   'supply_depot',
@@ -82,8 +72,6 @@ const ENEMY_ART: ReadonlySet<string> = new Set([
   'turret',
   'infantry_lab',
   'refinery',
-  'farm',
-  'storage',
   'frame_1',
   'frame_2',
   'frame_3',
@@ -118,18 +106,11 @@ export const IMAGES = [
   'mineral_0',
   'mineral_1',
   'mineral_2',
-  'berry_full',
-  'berry_half',
-  'berry_empty',
   'debris_0',
   'debris_1',
-  'feeder_on',
-  'feeder_off',
-  'meat',
   // 건물: 3x3 칸, 그림 192x288 (그림 한가운데 = 건물 자리 한가운데)
   'command_center',
   'command_center_frame',
-  'campfire',
   'barricade',
   'scrap_turret',
   'supply_depot',
@@ -137,8 +118,6 @@ export const IMAGES = [
   'turret',
   'infantry_lab',
   'refinery',
-  'farm',
-  'storage',
   'factory',
   'vehicle_lab',
   'reinforced_wall',

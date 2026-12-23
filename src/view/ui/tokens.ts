@@ -19,7 +19,6 @@ export const COLOR = {
   danger: '#ff4d4f',
   dangerNum: 0xff4d4f,
   hp: 0x52c41a,
-  satiety: 0xfaad14,
   barBack: 0x000000,
   /** 튜토리얼 화살표·목표 테두리 */
   quest: 0xffd54f,

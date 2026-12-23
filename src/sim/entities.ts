@@ -1,8 +1,7 @@
 import { BUILDINGS, type BuildingKind } from '../data/buildings.ts';
 import { attackOf, SIEGE_ATTACK, type AttackSpec } from '../data/combat.ts';
-import { COMMANDER } from '../data/commander.ts';
-import { CREATURES, GRAZER, type CreatureKind } from '../data/monsters.ts';
-import { BERRY, DEBRIS } from '../data/resources.ts';
+import { CREATURES, type CreatureKind } from '../data/monsters.ts';
+import { DEBRIS } from '../data/resources.ts';
 import { UNITS, type TrainableKind, type UnitKind } from '../data/units.ts';
 import type { Point } from './grid.ts';
 
@@ -17,7 +16,7 @@ export type Order =
   /** 다 지은 내 정제소에서 가스를 떠 나른다 (일꾼만) */
   | { readonly type: 'gatherGas'; readonly buildingId: number }
   | { readonly type: 'build'; readonly buildingId: number }
-  /** 괴물·사냥감 하나를 쫓아가 공격 */
+  /** 괴물 하나를 쫓아가 공격 */
   | { readonly type: 'attack'; readonly targetId: number }
   /** 공격하며 이동: 가는 길에 괴물을 만나면 싸우고, 다 잡으면 다시 간다 */
   | { readonly type: 'attackMove'; readonly target: Point }
@@ -55,14 +54,10 @@ export interface Building {
   trainStarted: boolean;
   /** 집결 지점: 나온 유닛이 갈 곳 (땅) 또는 캘 자원 */
   rally: Rally | null;
-  /** 혼자 지어지는 건물 (첫 사령부). 곁에 짓는 유닛이 없어도 진행된다 */
-  readonly selfBuild: boolean;
   /** 공격하는 건물(포탑)이 다시 쏘기까지 남은 초 */
   cooldown: number;
   /** 연구 중인 업그레이드 (한 건물에 하나씩). seconds = 지금까지 한 시간 */
   research: { readonly kind: UpgradeKind; readonly level: number; seconds: number } | null;
-  /** 농장: 다음 수확까지 쌓인 초 */
-  growSeconds: number;
   /** 벙커에 탄 유닛 (world.units 에서는 빠져 있다. systems/bunker.ts) */
   readonly garrison: Unit[];
   /** 이 건물이 올라앉은 간이벽의 체력 (강화벽). 짓다 취소하면 되돌려 놓는다. 아니면 null */
@@ -74,7 +69,7 @@ export type Rally = { readonly kind: 'point'; readonly x: number; readonly y: nu
 /** 지을 때 체력은 10% 에서 시작해 진행률만큼 찬다 (스타식) */
 export const BUILD_START_HP_RATIO = 0.1;
 
-export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBuild = false, owner: Owner = 'player'): Building {
+export function createBuilding(id: number, kind: BuildingKind, at: Point, owner: Owner = 'player'): Building {
   const spec = BUILDINGS[kind];
   return {
     id,
@@ -92,10 +87,8 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBu
     trainProgress: 0,
     trainStarted: false,
     rally: null,
-    selfBuild,
     cooldown: 0,
     research: null,
-    growSeconds: 0,
     garrison: [],
     replacedHp: null,
   };
@@ -127,8 +120,8 @@ export interface Unit {
   buildQueue: number[];
   /** 일꾼이 들고 있는 양 (사령부에 내려놓으면 0) */
   carry: number;
-  /** 들고 있는 것: 미네랄, 또는 적 일꾼이 덤불에서 딴 식량 */
-  carryKind: 'mineral' | 'food' | 'gas';
+  /** 들고 있는 것: 미네랄 또는 가스 */
+  carryKind: 'mineral' | 'gas';
   /** 다시 쏘기까지 남은 초 */
   cooldown: number;
   /**
@@ -150,8 +143,8 @@ export interface Unit {
   shiftSeconds: number;
 }
 
-/** meat = 사냥감을 잡으면 남는 고기 (지휘관이 주워 먹는다) */
-export type NodeKind = 'mineral' | 'berry' | 'debris' | 'meat';
+/** debris = 잔해 (일꾼이 뒤지면 미네랄이 한 번에 들어옴) */
+export type NodeKind = 'mineral' | 'debris';
 
 /** 채집할 수 있는 것. 칸 하나를 차지하고 그 칸은 지나갈 수 없다. */
 export interface ResourceNode {
@@ -161,10 +154,6 @@ export interface ResourceNode {
   readonly y: number;
   /** 남은 양. 미네랄은 고갈이 없어서 Infinity */
   amount: number;
-  /** 열매 덤불: 비운 횟수 (다시 차는 시간이 길어짐) */
-  timesEmptied: number;
-  /** 열매 덤불: 다시 차는 시각 (초). 차 있으면 null */
-  regrowAt: number | null;
 }
 
 function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, owner: Owner = 'player'): Unit {
@@ -197,10 +186,6 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
   };
 }
 
-export function createCommander(id: number, at: Point): Unit {
-  return createUnitWith(id, 'commander', at, COMMANDER.maxHp);
-}
-
 /** 건물에서 뽑은 유닛 */
 export function createTrainedUnit(id: number, kind: TrainableKind, at: Point, owner: Owner = 'player'): Unit {
   return createUnitWith(id, kind, at, UNITS[kind].maxHp, owner);
@@ -218,26 +203,21 @@ export function isRooted(unit: Unit): boolean {
 
 /** 건물을 지을 수 있는 유닛 */
 export function canBuild(unit: Unit): boolean {
-  return unit.kind === 'commander' || unit.kind === 'worker';
+  return unit.kind === 'worker';
 }
 
-/**
- * 이 자원을 캘 수 있는지: 지휘관은 손으로 전부, 일꾼은 미네랄만(사령부로 나름), 전투 유닛은 못 캠.
- * 적 일꾼은 열매도 따서 나른다 (기획.md 8-3: 적은 내 식량 수급을 방해하려고 덤불을 비운다)
- */
-/** 채집 중(미네랄·열매·가스). 유닛끼리·괴물과 밀어내기에서 빠진다 (스타처럼, 채집이 느려지지 않게) */
+/** 채집 중(미네랄·가스). 유닛끼리·괴물과 밀어내기에서 빠진다 (스타처럼, 채집이 느려지지 않게) */
 export function isHarvesting(unit: Unit): boolean {
   return unit.order.type === 'gather' || unit.order.type === 'gatherGas';
 }
 
-export function canGather(unit: Unit, kind: NodeKind): boolean {
-  if (unit.kind === 'commander') return true;
-  if (unit.kind !== 'worker') return false;
-  return kind === 'mineral' || (kind === 'berry' && unit.owner === 'enemy');
+/** 이 자원을 캘 수 있는지: 일꾼만 (미네랄은 사령부로 나르고, 잔해는 뒤지면 바로 들어옴) */
+export function canGather(unit: Unit, _kind: NodeKind): boolean {
+  return unit.kind === 'worker';
 }
 
 /**
- * 괴물과 사냥감. 내 유닛과 달리 칸을 막지 않고 서로 겹쳐 지나간다.
+ * 괴물. 내 유닛과 달리 칸을 막지 않고 서로 겹쳐 지나간다.
  * 위치는 칸 좌표(소수). targetId 는 지금 노리는 내 유닛·건물.
  */
 export interface Creature {
@@ -256,8 +236,6 @@ export interface Creature {
   cooldown: number;
   /** 다음에 길을 다시 찾는 시각 (초) */
   repathAt: number;
-  /** 사냥감이 어슬렁거리는 중심 */
-  readonly home: Point;
   /** 퇴각 중 (6단계). 맵 밖으로 나가면 사라진다 */
   retreating: boolean;
   /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
@@ -284,7 +262,6 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
     targetId: null,
     cooldown: 0,
     repathAt: 0,
-    home: { x: at.x, y: at.y },
     retreating: false,
     blockedSeconds: 0,
     ghostSeconds: 0,
@@ -293,19 +270,13 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
   };
 }
 
-export function isMonster(c: Creature): boolean {
-  return c.kind !== 'grazer';
-}
-
 const START_AMOUNT: Readonly<Record<NodeKind, number>> = {
   mineral: Infinity,
-  berry: BERRY.startFruit,
   debris: DEBRIS.mineral,
-  meat: GRAZER.meat,
 };
 
 export function createNode(id: number, kind: NodeKind, at: Point): ResourceNode {
-  return { id, kind, x: at.x, y: at.y, amount: START_AMOUNT[kind], timesEmptied: 0, regrowAt: null };
+  return { id, kind, x: at.x, y: at.y, amount: START_AMOUNT[kind] };
 }
 
 /** 하던 일을 그만두고 선다 */

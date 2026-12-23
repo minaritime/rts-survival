@@ -1,5 +1,5 @@
 import { CREATURES, STAGE1_WAVES, WAVES, type MonsterKind, type WavePlan } from '../../data/monsters.ts';
-import { createCreature, isMonster } from '../entities.ts';
+import { createCreature } from '../entities.ts';
 import { nextRandom, pickOne } from '../random.ts';
 import { entranceDirections, type Direction, type World } from '../world.ts';
 
@@ -110,7 +110,6 @@ export function stepWaves(world: World, now: number): void {
     // 버텼다: 맵의 괴물이 모두 물러간다. 새 괴물은 더 안 나옴
     w.retreatAt = now;
     for (const c of world.creatures) {
-      if (!isMonster(c)) continue;
       c.retreating = true;
       c.path = [];
       c.targetId = null;
@@ -127,7 +126,7 @@ export function stepWaves(world: World, now: number): void {
 
 /** 물러가는 동안: 다 빠지거나 정한 시간이 지나면 승리 */
 function stepRetreat(world: World, now: number): void {
-  const left = world.creatures.some((c) => isMonster(c) && c.hp > 0);
+  const left = world.creatures.some((c) => c.hp > 0);
   if (!left || now >= world.waves.retreatAt! + WAVES.retreatSeconds) world.outcome = 'victory';
 }
 

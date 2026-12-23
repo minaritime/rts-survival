@@ -110,7 +110,7 @@ export function commandHold(world: World, unitIds: readonly number[]): boolean {
   return any;
 }
 
-/** 가스 채집: 다 지은 자기 편 정제소로 일꾼을 보낸다 (지휘관·병사는 안 감) */
+/** 가스 채집: 다 지은 자기 편 정제소로 일꾼을 보낸다 (병사는 안 감) */
 export function commandGatherGas(world: World, unitIds: readonly number[], refineryId: number): boolean {
   const refinery = world.buildings.find((b) => b.id === refineryId);
   if (!refinery || !refinery.complete || !BUILDINGS[refinery.kind].onGeyser) return false;
@@ -250,7 +250,7 @@ export function commandBuild(
   at: Point,
   queue = false,
 ): Building | null {
-  // 지을 수 있는 유닛(지휘관·일꾼)만 짓는다
+  // 지을 수 있는 유닛(일꾼)만 짓는다
   unitIds = unitIds.filter((id) => {
     const u = findUnit(world, id);
     return u !== undefined && canBuild(u);
@@ -267,10 +267,7 @@ export function commandBuild(
   // 둘레까지 갈 길이 없으면 미네랄만 나가고 영영 못 짓는다
   if (!canReachFootprint(world, unitIds, { x: at.x, y: at.y, width: spec.width, height: spec.height })) return null;
   pay(stock, costOf(spec));
-  // 첫 사령부 혼자 짓기는 나만 (적은 처음부터 기지가 있다)
-  const selfBuild = owner === 'player' && isFirstCommandCenter(world, kind);
-  if (kind === 'commandCenter' && owner === 'player') world.commandCenterPlaced = true;
-  const building = createBuilding(world.nextId++, kind, at, selfBuild, owner);
+  const building = createBuilding(world.nextId++, kind, at, owner);
   const under = replaceable(world, kind, at);
   if (under) {
     // 벽을 올리는 동안에도 간이벽만큼은 버틴다
@@ -279,36 +276,18 @@ export function commandBuild(
     building.hp = Math.max(building.hp, under.hp);
   }
   addBuilding(world, building);
-  if (selfBuild) {
-    // 혼자 지어지므로 짓는 유닛은 필요 없다. 자리 안에 서 있던 유닛만 둘레로 걸어 나온다 (stepBuild 가 바로 놓아 줌)
-    const inside = unitIds.filter((id) => {
-      const u = findUnit(world, id);
-      return u !== undefined && inRect(building, unitTile(u).x, unitTile(u).y);
-    });
-    orderBuild(world, inside, building, queue);
-  } else {
-    orderBuild(world, unitIds, building, queue);
-  }
+  orderBuild(world, unitIds, building, queue);
   return building;
 }
 
-/**
- * 짓는 중인 내 건물을 취소: 자리를 비우고 미네랄의 75% 를 돌려준다. 짓던 유닛은 줄의 다음 건물로 (stepBuild 가 처리).
- * 판의 첫 사령부를 취소하면 다음 사령부도 다시 첫 사령부처럼 혼자 빨리 지어진다
- */
+/** 짓는 중인 내 건물을 취소: 자리를 비우고 미네랄의 75% 를 돌려준다. 짓던 유닛은 줄의 다음 건물로 (stepBuild 가 처리) */
 export function commandCancelBuild(world: World, buildingId: number): boolean {
   if (world.outcome !== 'playing') return false;
   const b = world.buildings.find((x) => x.id === buildingId);
   if (!b || b.complete || b.owner !== 'player') return false;
   clearSite(world, b);
   refund(stockOf(world, b.owner), costOf(BUILDINGS[b.kind]), BUILD_CANCEL_REFUND);
-  if (b.selfBuild && !world.buildings.some((x) => x.kind === 'commandCenter' && x.owner === 'player')) world.commandCenterPlaced = false;
   return true;
-}
-
-/** 이번에 놓을 건물이 판의 첫 사령부인지 (혼자 빨리 지어짐, data/buildings.ts FIRST_COMMAND_CENTER) */
-export function isFirstCommandCenter(world: World, kind: BuildingKind): boolean {
-  return kind === 'commandCenter' && !world.commandCenterPlaced;
 }
 
 /** 생산: 건물 줄 뒤에 유닛을 세운다 (미네랄은 바로 냄). 못 하면 false */
@@ -356,7 +335,7 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
     .map((id) => findUnit(world, id))
     .filter((u): u is Unit => u !== undefined && u.hp > 0 && u.owner === 'player');
   if (units.length === 0) return buildings.length > 0;
-  // 괴물·사냥감·적 유닛·적 건물이면 모두 공격
+  // 괴물·적 유닛·적 건물이면 모두 공격
   const foeId = creatureAt(world, tile.x, tile.y)?.id ?? unitAt(world, tile.x, tile.y, 'enemy')?.id ?? enemyBuildingAt(world, tile);
   if (foeId !== undefined) return commandAttack(world, units.map((u) => u.id), foeId) || buildings.length > 0;
   // 자원이면 캘 수 있는 유닛만 캐고, 짓다 만 건물이면 짓고, 다친 건물이면 고친다 (지을 수 있는 유닛만). 나머지는 그쪽으로 걸어감
@@ -366,7 +345,7 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   const damaged = there && there.complete && there.hp < there.maxHp ? there : undefined;
   // 다 지은 성한 내 정제소: 일꾼은 가스를 뜬다 (다쳤으면 먼저 고치고, 다 고치면 가스로: construction.stepRepair)
   const refinery = !damaged && there && there.complete && there.owner === 'player' && BUILDINGS[there.kind].onGeyser ? there : undefined;
-  // 다친 내 차량: 지휘관·일꾼이 고친다
+  // 다친 내 차량: 일꾼이 고친다
   const onTile = node || there ? undefined : unitAt(world, tile.x, tile.y, 'player');
   const hurtVehicle = onTile && isVehicle(onTile.kind) && onTile.hp < onTile.maxHp ? onTile : undefined;
   const doers = node
@@ -422,7 +401,7 @@ function reorder(unit: Unit, order: Unit['order']): void {
   unit.engageId = null;
 }
 
-/** 공격: 괴물·사냥감·다른 편 유닛·건물 하나를 쫓아가 친다. 같은 편 건물이면 강제 공격 (A 다음 건물 클릭) */
+/** 공격: 괴물·다른 편 유닛·건물 하나를 쫓아가 친다. 같은 편 건물이면 강제 공격 (A 다음 건물 클릭) */
 export function commandAttack(world: World, unitIds: readonly number[], targetId: number): boolean {
   if (world.outcome !== 'playing') return false;
   const target = findTarget(world, targetId);
@@ -446,7 +425,7 @@ export function commandAttackMove(world: World, unitIds: readonly number[], targ
   return units.length > 0;
 }
 
-/** 수리: 다 지은 내 건물이나 다친 내 차량을 고친다 (지휘관·일꾼만, 미네랄이 듦) */
+/** 수리: 다 지은 내 건물이나 다친 내 차량을 고친다 (일꾼만, 미네랄이 듦) */
 export function commandRepair(world: World, unitIds: readonly number[], targetId: number): boolean {
   if (world.outcome !== 'playing') return false;
   const units = liveUnits(world, unitIds).filter(canBuild);

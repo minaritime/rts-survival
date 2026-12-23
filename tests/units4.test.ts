@@ -10,20 +10,21 @@ import {
 } from '../src/sim/commands.ts';
 import { createTrainedUnit, type Building } from '../src/sim/entities.ts';
 import { supplyCap, supplyUsed, type World } from '../src/sim/world.ts';
-import { newWorld, node, run, runUntil } from './helpers.ts';
+import { commander, newWorld, node, run, runUntil } from './helpers.ts';
 
 /** 사령부를 다 지어 둔 세계 (정상 규칙) */
 function withCommandCenter(): { world: World; cc: Building } {
   const world = newWorld();
   world.stock.mineral = 5000;
   world.tutorialRules = true;
-  const cc = commandBuild(world, [world.commanderId], 'commandCenter', { x: 10, y: 20 })!;
+  const cc = commandBuild(world, [commander(world).id], 'commandCenter', { x: 10, y: 20 })!;
   runUntil(world, () => cc.complete, 60);
   world.tutorialRules = false;
   return { world, cc };
 }
 
-const workers = (world: World) => world.units.filter((u) => u.kind === 'worker');
+/** 뽑은 일꾼만 (newWorld 의 시작 일꾼은 맨 앞이라 뺀다) */
+const workers = (world: World) => world.units.filter((u) => u.kind === 'worker').slice(1);
 
 describe('생산', () => {
   test('사령부에서 일꾼: 미네랄 50, 12초 뒤 사령부 옆에 나오고 보급 1', () => {
@@ -38,7 +39,7 @@ describe('생산', () => {
     const w = workers(world)[0]!;
     const d = Math.max(cc.x - w.x, 0, w.x - (cc.x + 2), cc.y - w.y, w.y - (cc.y + 2));
     expect(d).toBeLessThanOrEqual(1.01);
-    expect(supplyUsed(world)).toBe(1);
+    expect(supplyUsed(world)).toBe(2); // 시작 일꾼 + 1
   });
 
   test('줄은 5개까지, 하나씩 차례로', () => {
@@ -71,7 +72,7 @@ describe('생산', () => {
     world.stock.mineral = 10;
     expect(commandTrain(world, cc.id, 'worker')).toBe(false);
     world.stock.mineral = 1000;
-    const barracks = commandBuild(world, [world.commanderId], 'barracks', { x: 16, y: 26 })!;
+    const barracks = commandBuild(world, [commander(world).id], 'barracks', { x: 16, y: 26 })!;
     expect(commandTrain(world, barracks.id, 'rifleman')).toBe(false); // 아직 짓는 중
     world.tutorialRules = true;
     runUntil(world, () => barracks.complete, 60);
@@ -83,15 +84,15 @@ describe('생산', () => {
     world.tutorialRules = true; // 빨리
     for (let i = 0; i < 5; i++) commandTrain(world, cc.id, 'worker');
     runUntil(world, () => workers(world).length === 5, 60);
-    for (let i = 0; i < 5; i++) commandTrain(world, cc.id, 'worker');
-    runUntil(world, () => workers(world).length === 10, 60);
-    expect(supplyUsed(world)).toBe(supplyCap(world)); // 10 / 10
+    for (let i = 0; i < 4; i++) commandTrain(world, cc.id, 'worker');
+    runUntil(world, () => workers(world).length === 9, 60);
+    expect(supplyUsed(world)).toBe(supplyCap(world)); // 시작 일꾼 + 9 = 10 / 10
     commandTrain(world, cc.id, 'worker');
     run(world, 10);
-    expect(workers(world)).toHaveLength(10); // 보급 부족으로 멈춤
-    const depot = commandBuild(world, [world.commanderId], 'supplyDepot', { x: 16, y: 26 })!;
+    expect(workers(world)).toHaveLength(9); // 보급 부족으로 멈춤
+    const depot = commandBuild(world, [commander(world).id], 'supplyDepot', { x: 16, y: 26 })!;
     runUntil(world, () => depot.complete, 60);
-    runUntil(world, () => workers(world).length === 11, 30);
+    runUntil(world, () => workers(world).length === 10, 30);
   });
 });
 
@@ -147,7 +148,7 @@ describe('일꾼 채집 (8씩 캐서 사령부로 나름, 지휘관보다 조금
     const patch = node(world, 7, 21);
     commandGather(world, [w.id], patch.id);
     runUntil(world, () => w.workSeconds > 0, 30);
-    commandGather(world, [world.commanderId], patch.id);
+    commandGather(world, [commander(world).id], patch.id);
     for (let t = 0; t < 30 * 20; t++) {
       run(world, 1 / 20);
       expect(anyShared(world)).toBe(false);
@@ -243,16 +244,16 @@ describe('누가 무엇을 할 수 있나 (리뷰 반영)', () => {
     const world = newWorld();
     const mineral = world.nodes.find((n) => n.kind === 'mineral')!;
     const r = addRifleman(world, { x: 14, y: 25 });
-    commandSmart(world, [world.commanderId, r.id], { x: mineral.x, y: mineral.y });
-    expect(world.units.find((u) => u.id === world.commanderId)!.order.type).toBe('gather');
+    commandSmart(world, [commander(world).id, r.id], { x: mineral.x, y: mineral.y });
+    expect(world.units.find((u) => u.id === commander(world).id)!.order.type).toBe('gather');
     expect(r.order.type).toBe('move');
   });
 
   test('소총병은 짓다 만 건물을 우클릭해도 짓지 않는다', () => {
     const world = newWorld();
     world.stock.mineral = 5000;
-    const site = commandBuild(world, [world.commanderId], 'campfire', { x: 16, y: 26 })!;
-    commandMove(world, [world.commanderId], { x: 14, y: 30 });
+    const site = commandBuild(world, [commander(world).id], 'barricade', { x: 16, y: 26 })!;
+    commandMove(world, [commander(world).id], { x: 14, y: 30 });
     const r = addRifleman(world, { x: 14, y: 25 });
     commandSmart(world, [r.id], { x: site.x, y: site.y });
     expect(r.order.type).toBe('move');

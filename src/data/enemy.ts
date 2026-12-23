@@ -1,18 +1,11 @@
 import type { BuildingKind } from './buildings.ts';
 
 /**
- * 거울 적 기지 (기획.md 8-2, 8-3). 시간은 초.
- * 적은 지휘관이 없어서 굶지 않는다. 적이 식량을 모으는 까닭은 **내 식량 수급을 방해하려는 것** (2026-11-25 사용자 확정):
- * 덤불을 먼저 비우고, 배급처 곁에 건물을 지어 빼앗고, 내 사령부를 부수면 식량을 한 번에 빼앗아 간다.
+ * 거울 적 기지 (기획.md 8-2). 시간은 초.
  */
 export const ENEMY = {
   /** 시작 미네랄 */
   startMineral: 200,
-  /** 덤불에서 열매를 따 나르는 일꾼 수 (일꾼이 이보다 많을 때부터) */
-  foragers: 2,
-  foragersFromWorkers: 8,
-  /** 열매를 한 번에 이만큼까지 들고 사령부로 간다 */
-  foodPerTrip: 10,
   /** 다 지은 정제소마다 가스 일꾼 수 (일꾼이 gasFromWorkers 이상일 때부터) */
   gasWorkers: 3,
   gasFromWorkers: 10,
@@ -105,12 +98,6 @@ export const ENEMY_EXPAND = {
   workersPerBase: 16,
   maxWorkers: 32,
 } as const;
-
-/**
- * 약탈 (2026-11-25 사용자 확정: 건물을 부수면 한 번에).
- * 식량 한도를 주는 내 건물(사령부)이 부서질 때 적 유닛이 곁(radius 칸)에 있으면 내 저장 식량의 이 비율을 빼앗아 간다.
- */
-export const RAID = { stealRatio: 0.5, radius: 8 } as const;
 
 /** 적 건설 순서 한 줄: 시각이 되고 미네랄이 있으면 정해진 자리에 짓는다 */
 export interface BuildStep {

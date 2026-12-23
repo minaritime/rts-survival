@@ -5,7 +5,7 @@ import { createTrainedUnit, type Unit } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { pathToward } from '../src/sim/navigation.ts';
 import { buildingAt, createWorld, type World } from '../src/sim/world.ts';
-import { commander, run } from './helpers.ts';
+import { run } from './helpers.ts';
 
 /** 관문벽·입구 포탑 (2026-12-03 사용자 요청: 초반 러시 막기) + 맞으면 늘 반응 */
 
@@ -40,19 +40,19 @@ describe('관문벽', () => {
     expect(pathToward(w, start, cc, 'player')).not.toBeNull();
   });
 
-  it('두 입구 모두: 벽 밖에서 벽을 치는 지휘관은 입구 포탑에 맞는다', () => {
+  it('두 입구 모두: 벽 밖에서 벽을 치는 소총병은 입구 포탑에 맞는다', () => {
     for (const [at, gate] of [
       [{ x: 37, y: 15 }, { x: 41, y: 15 }],
       [{ x: 56, y: 27 }, { x: 56, y: 23 }],
     ] as const) {
       const w = newWorld();
       quietEnemy(w);
-      const c = commander(w);
-      c.x = at.x;
-      c.y = at.y;
+      const c = createTrainedUnit(w.nextId++, 'rifleman', at);
+      c.hp = 1000; // 맞는 동안 살아 있게
+      w.units.push(c);
       commandAttack(w, [c.id], buildingAt(w, gate.x, gate.y)!.id);
       run(w, 10);
-      expect(c.hp).toBeLessThanOrEqual(c.maxHp - 80);
+      expect(c.hp).toBeLessThanOrEqual(1000 - 80);
     }
   });
 

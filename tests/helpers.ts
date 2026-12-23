@@ -1,11 +1,17 @@
 import { TICKS_PER_SECOND } from '../src/data/constants.ts';
 import { MAP1_ROWS } from '../src/maps/map1.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
-import { commanderOf, createWorld, nodeAt, stepWorld, type World } from '../src/sim/world.ts';
-import type { ResourceNode, Unit } from '../src/sim/entities.ts';
+import { createWorld, nodeAt, stepWorld, type World } from '../src/sim/world.ts';
+import { createTrainedUnit, type ResourceNode, type Unit } from '../src/sim/entities.ts';
 
+/**
+ * 1맵, 시작 기지 없이 시작 자리(S)에 일꾼 하나만 (규칙 테스트용).
+ * 그 일꾼은 commander() 로 꺼낸다 (2026-12-23 지휘관을 없애기 전 테스트들이 "시작 자리의 한 유닛"을 쓰던 자리)
+ */
 export function newWorld(): World {
-  return createWorld(parseMap(MAP1_ROWS));
+  const world = createWorld(parseMap(MAP1_ROWS), 1, null, false);
+  world.units.push(createTrainedUnit(world.nextId++, 'worker', world.map.features.start));
+  return world;
 }
 
 /** seconds 만큼 틱을 돌린다 */
@@ -25,9 +31,10 @@ export function runUntil(world: World, done: () => boolean, limitSeconds: number
   return (world.tick - startTick) / TICKS_PER_SECOND;
 }
 
+/** 시작 자리에 둔 첫 일꾼 (newWorld) */
 export function commander(world: World): Unit {
-  const c = commanderOf(world);
-  if (!c) throw new Error('지휘관 없음');
+  const c = world.units.find((u) => u.owner === 'player' && u.kind === 'worker');
+  if (!c) throw new Error('시작 일꾼 없음');
   return c;
 }
 

@@ -1,12 +1,10 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../data/buildings.ts';
 import { TICKS_PER_SECOND, TICK_SECONDS } from '../data/constants.ts';
 import { UNITS, type TrainableKind } from '../data/units.ts';
-import { COMMANDER, START } from '../data/commander.ts';
+import { START } from '../data/resources.ts';
 import { STAGE1_WAVES, type WavePlan } from '../data/monsters.ts';
 import { ENEMY } from '../data/enemy.ts';
 import {
-  createCommander,
-  createCreature,
   createNode,
   type Building,
   type Creature,
@@ -20,36 +18,21 @@ import { removeDead, stepTurrets } from './systems/combat.ts';
 import { pickDirections, stepWaves } from './systems/waves.ts';
 import { inBounds, isPassable, tileIndex, type Point } from './grid.ts';
 import type { MapDef } from './mapLoader.ts';
-import { stepBerries } from './systems/berries.ts';
 import { stepProduction } from './systems/production.ts';
 import { stepResearch } from './research.ts';
 import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
-import { stepSelfBuild } from './systems/construction.ts';
-import { stepFarms, stepFeeders, stepHealing } from './systems/support.ts';
 import { stepNight, type NightState } from './night.ts';
 import { stepVision, type Vision } from './vision.ts';
-import { stepHunger } from './systems/hunger.ts';
 import { stepUnits } from './systems/units.ts';
 import { stepBunkers } from './systems/bunker.ts';
 import { setupEnemy, stepEnemyAi } from './ai/enemyAi.ts';
+import { setupPlayerBase } from './startBase.ts';
 import type { EnemyPlan } from '../maps/map3.ts';
 
 export type Outcome = 'playing' | 'defeat' | 'victory';
 
-/** 식량 배급처 (생존형 맵). 켜지면 식량이 들어온다 */
-export interface Feeder {
-  readonly x: number;
-  readonly y: number;
-  active: boolean;
-  /** 괴물이 근처에 있어 막힘 (5단계) */
-  blocked: boolean;
-  /** 켠 쪽. 나와 적이 같이 켜면 더 가까운 건물을 가진 쪽 (2026-11-25 사용자 확정). 꺼졌으면 null */
-  owner: Owner | null;
-}
-
 export interface Stock {
   mineral: number;
-  food: number;
   /** 가스 (2맵부터, 정제소) */
   gas: number;
 }
@@ -58,8 +41,6 @@ export interface Stock {
 export interface Stats {
   /** 미네랄 덩어리에서 캔 양 (잔해에서 얻은 것은 빼고) */
   mineralMined: number;
-  /** 열매를 딴 횟수 */
-  berriesPicked: number;
   /** 뒤진 잔해 수 */
   debrisLooted: number;
   /** 다 지은 건물 수 */
@@ -70,9 +51,7 @@ export interface Stats {
   unitsTrained: number;
   /** 잡은 괴물 수 */
   monstersKilled: number;
-  /** 잡은 사냥감 수 */
-  grazersHunted: number;
-  /** 잃은 내 유닛 수 (지휘관 빼고) */
+  /** 잃은 내 유닛 수 */
   unitsLost: number;
   /** 부서진 내 건물 수 */
   buildingsLost: number;
@@ -80,8 +59,6 @@ export interface Stats {
   enemyUnitsKilled: number;
   /** 부순 적 건물 수 (섬멸형) */
   enemyBuildingsDestroyed: number;
-  /** 적에게 빼앗긴 식량 (약탈) */
-  foodStolen: number;
 }
 
 /** 거울 적 (섬멸형). 머리(ai/enemyAi.ts)가 쓰는 상태 */
@@ -169,14 +146,6 @@ export function shotTicks(s: Shot): number {
   return s.kind === 'shell' ? 10 : 4;
 }
 
-/** 약탈 (화면에 잠깐 "-N" 을 띄움) */
-export interface Raid {
-  readonly x: number;
-  readonly y: number;
-  readonly amount: number;
-  readonly tick: number;
-}
-
 /** 내 유닛·건물·연구가 끝남 (화면이 미니맵에 잠깐 알림) */
 export type Notice = NoticeSubject & {
   readonly id: number;
@@ -210,17 +179,12 @@ export interface World {
   tick: number;
   readonly map: MapDef;
   readonly units: Unit[];
-  /** 괴물과 사냥감 */
+  /** 괴물 */
   readonly creatures: Creature[];
   readonly nodes: ResourceNode[];
   readonly buildings: Building[];
-  readonly feeders: Feeder[];
   readonly stock: Stock;
   readonly stats: Stats;
-  foodCap: number;
-  /** 지휘관 배부름 (0 ~ COMMANDER.maxSatiety) */
-  satiety: number;
-  readonly commanderId: number;
   outcome: Outcome;
   /** 튜토리얼 동안 켜짐: 짓기·채집이 빨라진다 (data/tutorial.ts). 튜토리얼이 끝나면 화면 쪽이 끈다 */
   tutorialRules: boolean;
@@ -238,13 +202,9 @@ export interface World {
   rngState: number;
   /** 최근 몇 틱의 공격 (화면 효과용) */
   shots: Shot[];
-  /** 최근 몇 초의 약탈 (화면 효과용) */
-  raids: Raid[];
   /** 최근에 끝난 것 (화면 알림용)과 지금까지 알린 수 */
   notices: Notice[];
   noticeCount: number;
-  /** 이 판에서 사령부를 한 번이라도 놓았는지 (첫 사령부만 혼자 빨리 지어짐) */
-  commandCenterPlaced: boolean;
   /** 자원·건물이 막고 있는 칸 (tileIndex). 지형 절벽은 map.grid 가 따로 막음 */
   readonly occupied: Set<number>;
   /** 편마다 다 마친 업그레이드 단계 (0 = 안 함) */
@@ -263,35 +223,28 @@ function noUpgrades(): Record<UpgradeKind, number> {
   return Object.fromEntries(UPGRADE_KINDS.map((k) => [k, 0])) as Record<UpgradeKind, number>;
 }
 
-export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null = null): World {
-  const commander = createCommander(1, map.features.start);
+/** startBase = false 면 시작 사령부·일꾼 없이 (규칙 테스트가 필요한 것만 직접 놓을 때) */
+export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null = null, startBase = true): World {
   const world: World = {
     tick: 0,
     map,
-    units: [commander],
+    units: [],
     creatures: [],
     nodes: [],
     buildings: [],
-    feeders: map.features.feeders.map((p) => ({ x: p.x, y: p.y, active: false, blocked: false, owner: null })),
-    stock: { mineral: START.mineral, food: START.food, gas: 0 },
+    stock: { mineral: START.mineral, gas: 0 },
     stats: {
       mineralMined: 0,
-      berriesPicked: 0,
       debrisLooted: 0,
       buildingsCompleted: 0,
       workerMineral: 0,
       unitsTrained: 0,
       monstersKilled: 0,
-      grazersHunted: 0,
       unitsLost: 0,
       buildingsLost: 0,
       enemyUnitsKilled: 0,
       enemyBuildingsDestroyed: 0,
-      foodStolen: 0,
     },
-    foodCap: START.pocketFoodCap,
-    satiety: COMMANDER.maxSatiety,
-    commanderId: commander.id,
     outcome: 'playing',
     tutorialRules: false,
     lockedBuildings: new Set(),
@@ -302,27 +255,24 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
     rngState: seed,
     shots: [],
-    raids: [],
     notices: [],
     noticeCount: 0,
-    commandCenterPlaced: false,
-    occupied: new Set([...map.features.feeders, ...geyserTiles(map)].map((p) => tileIndex(map.grid, p.x, p.y))),
+    occupied: new Set(geyserTiles(map).map((p) => tileIndex(map.grid, p.x, p.y))),
     upgrades: { player: noUpgrades(), enemy: noUpgrades() },
-    nextId: 2,
+    nextId: 1,
   };
   addNodes(world, 'mineral', map.features.minerals);
-  addNodes(world, 'berry', map.features.berries);
   addNodes(world, 'debris', map.features.debris);
-  for (const p of map.features.hunts) world.creatures.push(createCreature(world.nextId++, 'grazer', p));
   if (entranceDirections(world).length > 0) world.waves.directions = pickDirections(world, 1);
   if (enemyPlan) setupEnemy(world, enemyPlan);
+  if (startBase) setupPlayerBase(world);
   return world;
 }
 
 function createEnemyState(plan: EnemyPlan): EnemyState {
   return {
     plan,
-    stock: { mineral: ENEMY.startMineral, food: 0, gas: 0 },
+    stock: { mineral: ENEMY.startMineral, gas: 0 },
     nextThinkAt: 0,
     buildIndex: 0,
     stepWaitSince: null,
@@ -386,7 +336,7 @@ export function findCreature(world: World, id: number): Creature | undefined {
   return world.creatures.find((c) => c.id === id);
 }
 
-/** 이 칸 위(반 칸 안)에 있는 괴물·사냥감 중 가장 가까운 것 */
+/** 이 칸 위(반 칸 안)에 있는 괴물 중 가장 가까운 것 */
 export function creatureAt(world: World, x: number, y: number): Creature | undefined {
   let best: Creature | undefined;
   let bestD = 0.75;
@@ -414,10 +364,6 @@ export function unitAt(world: World, x: number, y: number, owner: Owner): Unit |
   return best;
 }
 
-export function commanderOf(world: World): Unit | undefined {
-  return findUnit(world, world.commanderId);
-}
-
 export function nodeAt(world: World, x: number, y: number): ResourceNode | undefined {
   if (!inBounds(world.map.grid, x, y)) return undefined;
   return world.nodes.find((n) => n.x === x && n.y === y);
@@ -433,12 +379,11 @@ export function supplyCap(world: World, owner: Owner = 'player'): number {
 }
 
 /**
- * 쓰는 보급: 살아 있는 생산 유닛(벙커에 탄 것 포함) + 건물에서 만들기 시작한 유닛 (스타처럼 시작할 때 보급을 차지).
- * 지휘관은 보급을 쓰지 않는다
+ * 쓰는 보급: 살아 있는 유닛(벙커에 탄 것 포함) + 건물에서 만들기 시작한 유닛 (스타처럼 시작할 때 보급을 차지)
  */
 export function supplyUsed(world: World, owner: Owner = 'player'): number {
   const units = world.units.reduce(
-    (sum, u) => sum + (u.kind !== 'commander' && u.hp > 0 && u.owner === owner ? UNITS[u.kind].supply : 0),
+    (sum, u) => sum + (u.hp > 0 && u.owner === owner ? UNITS[u.kind].supply : 0),
     0,
   );
   const training = world.buildings.reduce(
@@ -446,7 +391,7 @@ export function supplyUsed(world: World, owner: Owner = 'player'): number {
     0,
   );
   const inside = world.buildings.reduce(
-    (sum, b) => sum + (b.owner === owner ? b.garrison.reduce((s, u) => s + (u.kind === 'commander' ? 0 : UNITS[u.kind].supply), 0) : 0),
+    (sum, b) => sum + (b.owner === owner ? b.garrison.reduce((s, u) => s + UNITS[u.kind].supply, 0) : 0),
     0,
   );
   return units + training + inside;
@@ -504,8 +449,7 @@ export function stepWorld(world: World): void {
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);
-  stepSelfBuild(world, TICK_SECONDS);
-  stepUnits(world, TICK_SECONDS, now);
+  stepUnits(world, TICK_SECONDS);
   stepTurrets(world, TICK_SECONDS);
   stepBunkers(world, TICK_SECONDS);
   // 공격 일정 먼저: 시간이 다 된 틱에는 괴물이 때리기 전에 물러가기 시작하게
@@ -513,19 +457,10 @@ export function stepWorld(world: World): void {
   stepCreatures(world, TICK_SECONDS, now);
   removeDead(world);
   if (world.outcome !== 'playing') return;
-  stepBerries(world, now);
-  stepFeeders(world, TICK_SECONDS);
-  stepFarms(world, TICK_SECONDS);
-  stepHealing(world, TICK_SECONDS);
-  stepHunger(world, TICK_SECONDS);
   stepVision(world, now);
   if (world.shots.length > 0) world.shots = world.shots.filter((s) => world.tick - s.tick < shotTicks(s));
   if (world.notices.length > 0) world.notices = world.notices.filter((n) => world.tick - n.tick < NOTICE_TICKS);
-  if (world.raids.length > 0) world.raids = world.raids.filter((r) => world.tick - r.tick < RAID_SHOW_TICKS);
 }
-
-/** 약탈 표시를 남기는 틱 (3초) */
-export const RAID_SHOW_TICKS = 3 * TICKS_PER_SECOND;
 
 export function elapsedSeconds(world: World): number {
   return world.tick / TICKS_PER_SECOND;

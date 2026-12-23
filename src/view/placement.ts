@@ -11,7 +11,6 @@ import { DEPTH } from './palette.ts';
 const T = TILE_SIZE;
 /** 건물 그림 키 (assets.ts IMAGES) */
 export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame: string }>> = {
-  campfire: { done: 'campfire', frame: 'frame_1' },
   barricade: { done: 'barricade', frame: 'frame_1' },
   scrapTurret: { done: 'scrap_turret', frame: 'frame_1' },
   commandCenter: { done: 'command_center', frame: 'command_center_frame' },
@@ -20,8 +19,6 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   turret: { done: 'turret', frame: 'frame_2' },
   infantryLab: { done: 'infantry_lab', frame: 'frame_2' },
   refinery: { done: 'refinery', frame: 'frame_2' },
-  farm: { done: 'farm', frame: 'frame_2' },
-  storage: { done: 'storage', frame: 'frame_2' },
   factory: { done: 'factory', frame: 'frame_3' },
   vehicleLab: { done: 'vehicle_lab', frame: 'frame_2' },
   reinforcedWall: { done: 'reinforced_wall', frame: 'frame_1' },
@@ -96,7 +93,7 @@ export function createPlacement(scene: Phaser.Scene, deps: PlacementDeps): Place
     if (!pointer.leftButtonDown() || deps.isBlockedAt(deps.cursorAt())) return;
     const at = spotUnderCursor();
     if (!at) return;
-    // Shift: 지휘관이 지금 짓는 것을 마친 뒤 차례로 짓게 줄 세우고, 계속 놓을 수 있게 고르기를 유지 (벽 쌓기)
+    // Shift: 일꾼이 지금 짓는 것을 마친 뒤 차례로 짓게 줄 세우고, 계속 놓을 수 있게 고르기를 유지 (벽 쌓기)
     const shift = (pointer.event as MouseEvent | undefined)?.shiftKey ?? false;
     const placed = commandBuild(deps.getWorld(), deps.getBuilders(), kind, at, shift);
     if (placed && !shift) cancel(); // 못 놓으면(빨강·미네랄 부족) 계속 고르는 중
@@ -113,7 +110,7 @@ export function createPlacement(scene: Phaser.Scene, deps: PlacementDeps): Place
     cancel,
     update() {
       tiles.clear();
-      // 숫자키 등으로 지휘관이 선택에서 빠지면 놓을 일꾼이 없으니 취소 (그냥 두면 클릭이 조용히 무시됨)
+      // 숫자키 등으로 일꾼이 선택에서 빠지면 놓을 일꾼이 없으니 취소 (그냥 두면 클릭이 조용히 무시됨)
       if (kind && deps.getBuilders().length === 0) cancel();
       ghost.setVisible(kind !== null && deps.isActive());
       const at = spotUnderCursor();

@@ -27,9 +27,7 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
   const gasIcon = fix(scene.add.image(0, 0, 'geyser').setDisplaySize(ICON * 1.3, ICON * 1.7).setVisible(false));
   const gas = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
   let hasGas = false;
-  const foodIcon = fix(scene.add.image(0, 0, 'berry_full').setDisplaySize(ICON * 1.4, ICON * 1.4));
   const supply = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
-  const food = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
   // 경과 시간은 스타2처럼 미니맵 바로 위 왼쪽 (layout.clock)
   // 아래 판 바탕보다 먼저 만들어지므로 한 단 위에 그려야 가려지지 않는다
   const clock = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 1)).setDepth(DEPTH.hud + 1);
@@ -59,9 +57,6 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     gasIcon.setPosition(x, mid).setVisible(hasGas);
     gas.setPosition(x + ICON / 2 + SPACE.xs, mid).setVisible(hasGas);
     if (hasGas) x += 110;
-    foodIcon.setPosition(x, mid);
-    food.setPosition(x + ICON / 2 + SPACE.xs, mid);
-    x += 130;
     supply.setPosition(x - ICON / 2, mid);
   };
 
@@ -74,9 +69,7 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
       }
       mineral.setText(String(Math.floor(world.stock.mineral)));
       gas.setText(String(Math.floor(world.stock.gas)));
-      const foodFull = world.stock.food >= world.foodCap;
-      food.setText(`${Math.floor(world.stock.food)} / ${world.foodCap}`).setColor(foodFull ? COLOR.warning : COLOR.text);
-      // 보급: 쓰는 양(생산 유닛, 지휘관은 안 씀) / 상한. 꽉 차면 경고색
+      // 보급: 쓰는 양 / 상한. 꽉 차면 경고색
       const used = supplyUsed(world);
       const cap = supplyCap(world);
       supply.setText(`보급 ${used} / ${cap}`).setColor(cap > 0 && used >= cap ? COLOR.warning : COLOR.text);

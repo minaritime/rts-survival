@@ -1,4 +1,3 @@
-import { BUILDINGS } from '../../data/buildings.ts';
 import { isSoldier, isVehicle, UNITS } from '../../data/units.ts';
 import { MIN_DAMAGE, type UpgradeKind } from '../../data/upgrades.ts';
 import {
@@ -14,16 +13,14 @@ import {
   type ArmorType,
   type AttackSpec,
 } from '../../data/combat.ts';
-import { RAID } from '../../data/enemy.ts';
-import { createNode, goIdle, isMonster, unitTile, weaponOf, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
-import { tileIndex, type Point } from '../grid.ts';
+import { goIdle, unitTile, weaponOf, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
+import type { Point } from '../grid.ts';
 import { gateBreaker, pathToward } from '../navigation.ts';
-import { countsAsBase, findCreature, findUnit, isWalkable, removeBuilding, stockOf, type World } from '../world.ts';
+import { countsAsBase, findCreature, findUnit, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { forgetProvoker, provoke, provoker } from './provoke.ts';
 import { refundResearch } from '../research.ts';
 import { healInPlace, stepMedic } from './heal.ts';
-import { recomputeFoodCap } from './support.ts';
 import { spillGarrison } from './bunker.ts';
 import { isVisibleAt } from '../vision.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
@@ -33,7 +30,7 @@ import { NIGHT } from '../../data/environment.ts';
  * 전투 (기획.md 3·5·6장 수치, data/combat.ts).
  * - 내 유닛: 공격 명령 / 공격하며 이동 / 가만히 있다가 사거리 안 괴물을 알아채고 싸움 (일꾼은 알아서 싸우지 않음)
  * - 포탑: 사거리 안 가장 가까운 괴물을 쏨
- * - 죽음: 유닛·건물·괴물을 치우고, 사냥감은 고기를 남긴다. 지휘관이 죽으면 패배
+ * - 죽음: 유닛·건물·괴물을 치운다. 내 건물이 하나도 안 남으면 패배
  */
 
 /** 점에서 건물 사각형까지 거리 (칸) */
@@ -118,7 +115,7 @@ function armorBonus(world: World, target: Unit | Building | Creature): number {
   return isUnit(target) ? upgradeOf(world, target, 'infantryArmor', 'vehicleArmor') : 0;
 }
 
-/** 이 유닛이 받는 업그레이드 단계 (지휘관·일꾼은 0) */
+/** 이 유닛이 받는 업그레이드 단계 (일꾼은 0) */
 function upgradeOf(world: World, unit: Unit, infantry: UpgradeKind, vehicle: UpgradeKind): number {
   const done = world.upgrades[unit.owner];
   if (isSoldier(unit.kind)) return done[infantry];
@@ -136,9 +133,9 @@ export function armorOf(target: Unit | Building | Creature): ArmorType {
   return CREATURE_ARMOR[target.kind];
 }
 
-/** 살아 있는 괴물 (사냥감 빼고) */
+/** 살아 있는 괴물 */
 function liveMonsters(world: World): Creature[] {
-  return world.creatures.filter((c) => c.hp > 0 && isMonster(c) && !c.retreating);
+  return world.creatures.filter((c) => c.hp > 0 && !c.retreating);
 }
 
 /** 움직이는 싸움 상대: 괴물 또는 다른 편 유닛 */
@@ -192,7 +189,7 @@ function nearestFoe(
   return best;
 }
 
-/** id 로 싸움 상대 찾기: 괴물·사냥감, 유닛, 건물 (id 는 판 전체에서 하나뿐) */
+/** id 로 싸움 상대 찾기: 괴물, 유닛, 건물 (id 는 판 전체에서 하나뿐) */
 export function findTarget(world: World, id: number): Mobile | Building | undefined {
   return findCreature(world, id) ?? findUnit(world, id) ?? world.buildings.find((b) => b.id === id);
 }
@@ -440,50 +437,11 @@ function rectGap(a: Building, b: Building): number {
   return Math.hypot(dx, dy);
 }
 
-/** 사냥감이 죽은 자리(막혔으면 가까운 빈 칸)에 고기를 남긴다 */
-function dropMeat(world: World, at: Point): void {
-  for (let r = 0; r <= 2; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const x = at.x + dx;
-        const y = at.y + dy;
-        if (!isWalkable(world, x, y)) continue;
-        if (world.units.some((u) => Math.round(u.x) === x && Math.round(u.y) === y)) continue;
-        const meat = createNode(world.nextId++, 'meat', { x, y });
-        world.nodes.push(meat);
-        world.occupied.add(tileIndex(world.map.grid, x, y));
-        return;
-      }
-    }
-  }
-}
-
-/**
- * 약탈 (2026-11-25 사용자 확정: 건물을 부수면 한 번에): 식량 한도를 주는 내 건물이 부서질 때
- * 곁에 적 유닛이 있으면 내 저장 식량의 절반을 빼앗아 간다. 적은 그 식량을 쓰지 않는다 (내 수급을 끊는 것이 목적)
- */
-function raid(world: World, b: Building): void {
-  if (!world.enemy || BUILDINGS[b.kind].foodCap === undefined) return;
-  const near = world.units.some((u) => u.owner === 'enemy' && u.hp > 0 && distanceToBuilding(b, u.x, u.y) <= RAID.radius);
-  if (!near) return;
-  const amount = Math.floor(world.stock.food * RAID.stealRatio);
-  if (amount <= 0) return;
-  world.stock.food -= amount;
-  world.enemy.stock.food += amount;
-  world.stats.foodStolen += amount;
-  world.raids.push({ x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2, amount, tick: world.tick });
-}
-
-/** 체력이 0 이 된 것을 치운다. 지휘관이면 패배 */
+/** 체력이 0 이 된 것을 치운다. 내 건물이 하나도 안 남으면 패배 (스타식, 2026-12-23) */
 export function removeDead(world: World): void {
   for (let i = world.units.length - 1; i >= 0; i--) {
     const u = world.units[i]!;
     if (u.hp > 0) continue;
-    if (u.id === world.commanderId) {
-      u.hp = 0;
-      if (world.outcome === 'playing') world.outcome = 'defeat';
-      continue;
-    }
     world.units.splice(i, 1);
     if (u.owner === 'player') world.stats.unitsLost += 1;
     else world.stats.enemyUnitsKilled += 1;
@@ -493,7 +451,6 @@ export function removeDead(world: World): void {
     if (b.hp > 0) continue;
     for (const kind of b.trainQueue) refund(stockOf(world, b.owner), costOf(UNITS[kind]));
     refundResearch(world, b);
-    if (b.owner === 'player') raid(world, b);
     removeBuilding(world, b);
     spillGarrison(world, b);
     if (b.owner === 'player') {
@@ -501,7 +458,7 @@ export function removeDead(world: World): void {
       lostBuilding = true;
     } else world.stats.enemyBuildingsDestroyed += 1;
   }
-  if (lostBuilding) recomputeFoodCap(world);
+  if (lostBuilding && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'player')) world.outcome = 'defeat';
   if (world.objective === 'annihilate' && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'enemy' && countsAsBase(b))) {
     world.outcome = 'victory';
   }
@@ -509,10 +466,6 @@ export function removeDead(world: World): void {
     const c = world.creatures[i]!;
     if (c.hp > 0) continue;
     world.creatures.splice(i, 1);
-    if (isMonster(c)) world.stats.monstersKilled += 1;
-    else {
-      world.stats.grazersHunted += 1;
-      dropMeat(world, { x: Math.round(c.x), y: Math.round(c.y) });
-    }
+    world.stats.monstersKilled += 1;
   }
 }

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
-import { isMonster } from '../sim/entities.ts';
 import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
 import { nextNightChange, nightWarning } from '../sim/night.ts';
@@ -178,7 +177,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       });
 
       // 위 가운데: [모래시계 남은 생존 시간]  [괴물 다음 공격까지 / 공격 중 괴물 수]
-      const alive = world.creatures.filter((c) => c.hp > 0 && isMonster(c) && !c.retreating).length;
+      const alive = world.creatures.filter((c) => c.hp > 0 && !c.retreating).length;
       const more = hasMoreWaves(world);
       const survive = w.surviveSeconds !== null ? formatClock(Math.ceil(w.surviveSeconds - now)) : null;
       const waveLabel = alive > 0 ? `${alive}` : more ? formatClock(Math.ceil(w.nextAt - now)) : null;

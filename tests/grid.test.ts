@@ -48,7 +48,7 @@ describe('1맵 지형 (시제품.md 2장)', () => {
   const { grid, features } = map;
   const north = features.entrances.north[0]!;
   const east = features.entrances.east[0]!;
-  const meadow = features.hunts[0]!;
+  const meadow = { x: 5, y: 44 }; // 남쪽 풀밭
   const northChoke = line([26, 27, 28, 29], 12);
   const eastChoke = column(44, [20, 21, 22, 23]);
   const southPassage = line([12, 13], 36);
@@ -76,9 +76,4 @@ describe('1맵 지형 (시제품.md 2장)', () => {
     expect(canReach(sealed, north, meadow)).toBe(false);
   });
 
-  test('바깥 배급처 2곳은 길목 밖, 본진 배급처는 안', () => {
-    const sealed = withBlocked(grid, [...northChoke, ...eastChoke]);
-    const insideBase = features.feeders.filter((f) => canReach(sealed, features.start, f));
-    expect(insideBase).toEqual([{ x: 10, y: 28 }]);
-  });
 });

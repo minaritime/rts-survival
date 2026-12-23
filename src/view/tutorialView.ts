@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { QuestTarget, QuestView } from '../tutorial/quests.ts';
-import { commanderOf, type World } from '../sim/world.ts';
+import { findUnit, type World } from '../sim/world.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { DEPTH } from './palette.ts';
 import type { HudLayout } from './ui/layout.ts';
@@ -77,7 +77,7 @@ export function createTutorialView(
   const targetPoint = (target: QuestTarget, world: World, alpha: number): { x: number; y: number } | null => {
     if (target === null || target.kind === 'minimap') return null;
     if (target.kind === 'tile') return { x: tileToPx(target.x), y: tileToPx(target.y) - 30 };
-    const c = commanderOf(world);
+    const c = findUnit(world, target.id);
     if (!c || c.hp <= 0) return null;
     const p = unitScreenPos(c, alpha);
     return { x: p.x, y: p.y - 44 };

@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest';
-import { FIFTEEN_MINUTES, holdsRecommended, report, runFed } from './stage1Model.ts';
-import { newWorld } from './helpers.ts';
+import { FIFTEEN_MINUTES, holdsRecommended, report, runPlaying } from './stage1Model.ts';
+import { createWorld } from '../src/sim/world.ts';
+import { parseMap } from '../src/sim/mapLoader.ts';
+import { MAP1_ROWS } from '../src/maps/map1.ts';
 
-test('지휘관 혼자 (건물 없음): 15분 안에 죽는다', () => {
-  const world = newWorld();
+test('시작 기지(사령부 + 일꾼)만이면 15분 안에 진다', () => {
+  const world = createWorld(parseMap(MAP1_ROWS));
   world.waves.enabled = true;
-  runFed(world, FIFTEEN_MINUTES);
-  console.info(report('지휘관 혼자', world));
+  runPlaying(world, FIFTEEN_MINUTES);
+  console.info(report('시작 기지만', world));
   expect(world.outcome).toBe('defeat');
 });
 

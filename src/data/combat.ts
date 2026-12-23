@@ -32,9 +32,8 @@ export interface AttackSpec {
   readonly projectile?: 'spit' | 'shell';
 }
 
-/** 유닛 장갑 (기획.md 5-1 표. 지휘관은 표에 없어 경장) */
+/** 유닛 장갑 (기획.md 5-1 표) */
 export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
-  commander: 'light',
   worker: 'light',
   rifleman: 'light',
   assault: 'heavy',
@@ -44,12 +43,11 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   tank: 'heavy',
 };
 
-/** 괴물·사냥감 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
+/** 괴물 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
 export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
   swarm: 'light',
   charger: 'heavy',
   spitter: 'light',
-  grazer: 'light',
 };
 
 /** 건물은 모두 중장 (스타처럼) */
@@ -58,9 +56,8 @@ export const BUILDING_ARMOR: ArmorType = 'heavy';
 /** 공격하는 유닛 (치료병 빼고 모두) */
 export type ArmedKind = Exclude<UnitKind, 'medic'>;
 
-/** 내 유닛 공격 (기획.md 3장 지휘관, 5-1 유닛표). 화염병 범위는 기획서에 없어 1칸 (2026-11-29 임시) */
+/** 내 유닛 공격 (기획.md 5-1 유닛표). 화염병 범위는 기획서에 없어 1칸 (2026-11-29 임시) */
 export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
-  commander: { damage: 10, range: 4, cooldown: 1 },
   worker: { damage: 5, range: 1, cooldown: 1 },
   rifleman: { damage: 6, range: 5, cooldown: 1 },
   assault: { damage: 10, range: 1, cooldown: 1 },

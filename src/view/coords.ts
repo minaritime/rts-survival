@@ -1,5 +1,5 @@
 import { TILE_SIZE } from '../data/constants.ts';
-/** 틱마다 움직이는 것 (유닛·괴물·사냥감) */
+/** 틱마다 움직이는 것 (유닛·괴물) */
 export interface Mover {
   readonly x: number;
   readonly y: number;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { STAGE1_SURVIVE_SECONDS, WAVES } from '../src/data/monsters.ts';
-import { createCreature, isMonster } from '../src/sim/entities.ts';
+import { createCreature } from '../src/sim/entities.ts';
 import { elapsedSeconds, type World } from '../src/sim/world.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../src/sim/systems/waves.ts';
 import { commander, newWorld, run, runUntil } from './helpers.ts';
@@ -25,7 +25,6 @@ describe('6단계: 15분 생존', () => {
     const times: number[] = [];
     let last = world.waves.number;
     while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE1_SURVIVE_SECONDS) {
-      world.satiety = 100;
       run(world, 1);
       if (world.waves.number !== last) {
         times.push(Math.round(elapsedSeconds(world)));
@@ -42,7 +41,7 @@ describe('6단계: 15분 생존', () => {
     for (let i = 0; i < 5; i++) world.creatures.push(createCreature(world.nextId++, 'swarm', { x: 30 + i, y: 8 }));
     run(world, 3);
     expect(world.waves.retreatAt).not.toBeNull();
-    expect(world.creatures.filter(isMonster).every((c) => c.retreating)).toBe(true);
+    expect(world.creatures.every((c) => c.retreating)).toBe(true);
     expect(waveWarning(world, elapsedSeconds(world))).toBeNull();
     expect(hasMoreWaves(world)).toBe(false);
     runUntil(world, () => world.outcome !== 'playing', WAVES.retreatSeconds + 1);

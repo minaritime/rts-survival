@@ -1,12 +1,11 @@
 import type { BuildingKind } from './buildings.ts';
 
 /**
- * 생산 유닛 수치 (기획.md 5장). 지휘관은 commander.ts.
- * 미네랄은 누가 캐든 한 번에 8 (2026-11-24 사용자 확정).
- * 일꾼은 지휘관(6초에 8, 반납 없음)보다 조금 느리다: 캐는 데 5.5초 + 사령부까지 오가는 시간.
+ * 생산 유닛 수치 (기획.md 5장).
+ * 미네랄은 한 번에 8 (2026-11-24 사용자 확정): 캐는 데 5.5초 + 사령부까지 오가는 시간.
  */
 export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank';
-export type UnitKind = 'commander' | TrainableKind;
+export type UnitKind = TrainableKind;
 
 export interface UnitSpec {
   readonly name: string;
@@ -57,7 +56,7 @@ export function isVehicle(kind: UnitKind): boolean {
 
 /** 생물 유닛 (치료병이 고칠 수 있음). 차량·비행이 생기면 그것들은 빠진다 */
 export function isBiological(kind: UnitKind): boolean {
-  return kind === 'commander' || kind === 'worker' || isSoldier(kind);
+  return kind === 'worker' || isSoldier(kind);
 }
 
 /** 일꾼 채집 */

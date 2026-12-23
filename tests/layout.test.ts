@@ -25,9 +25,9 @@ describe.each([
 ])('화면 %d x %d', (w, h) => {
   const layout = computeLayout(w, h);
   const screen = { x: 0, y: 0, width: w, height: h };
-  const bottomParts = [layout.minimap, layout.heroCard, layout.selection, layout.commandCard];
+  const bottomParts = [layout.minimap, layout.selection, layout.commandCard];
 
-  test('아래 판 네 칸은 서로 겹치지 않고 아래 판 안에 있다 (숨긴 칸은 너비 0)', () => {
+  test('아래 판 세 칸은 서로 겹치지 않고 아래 판 안에 있다 (숨긴 칸은 너비 0)', () => {
     for (let i = 0; i < bottomParts.length; i++) {
       if (bottomParts[i]!.width === 0) continue;
       expect(inside(layout.bottomPanel, bottomParts[i]!)).toBe(true);
@@ -38,7 +38,7 @@ describe.each([
     }
   });
 
-  test('왼쪽부터 미니맵 → 지휘관 카드 → 선택 정보 → 명령 버튼', () => {
+  test('왼쪽부터 미니맵 → 선택 정보 → 명령 버튼', () => {
     const xs = bottomParts.map((r) => r.x);
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
   });

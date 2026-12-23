@@ -21,7 +21,7 @@ function quietEnemy(mineral: number): World {
 }
 
 function placeDone(w: World, kind: BuildingKind, x: number, y: number) {
-  const b = createBuilding(w.nextId++, kind, { x, y }, false, 'enemy');
+  const b = createBuilding(w.nextId++, kind, { x, y }, 'enemy');
   b.complete = true;
   b.progress = 1;
   b.hp = b.maxHp;

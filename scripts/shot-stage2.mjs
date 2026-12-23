@@ -1,5 +1,5 @@
 /**
- * 2스테이지 숲 화면 점검 (개발 서버 필요): 시작 화면, 내 기지에 농장·저장고를 세우고 일꾼을 고른 명령 칸, 첫 공격.
+ * 2스테이지 숲 화면 점검 (개발 서버 필요): 시작 화면, 시작 기지에서 일꾼을 고른 명령 칸, 첫 공격, 밤, 침 뱉기.
  * node scripts/shot-stage2.mjs [주소] [폴더]
  */
 import { mkdirSync } from 'node:fs';
@@ -28,37 +28,20 @@ await page.mouse.move(640, 400);
 await page.waitForTimeout(500);
 await shot('1-start.png');
 
-// 내 기지: 사령부·농장·저장고·정제소를 다 지은 채로 + 일꾼 하나 골라 명령 칸에 농장(F)·저장고(G)가 보이는지
-const info = await page.evaluate(async () => {
+// 시작 기지(사령부 + 일꾼 4): 일꾼 하나를 골라 명령 칸을 본다
+const info = await page.evaluate(() => {
   const s = window.__rtsGame.scene.getScene('game');
-  const { createBuilding, createTrainedUnit } = await import('/src/sim/entities.ts');
-  const { addBuilding } = await import('/src/sim/world.ts');
-  const { recomputeFoodCap } = await import('/src/sim/systems/support.ts');
   const w = s.world;
-  const done = (kind, x, y) => {
-    const b = createBuilding(w.nextId++, kind, { x, y });
-    b.complete = true;
-    b.progress = 1;
-    b.hp = b.maxHp;
-    addBuilding(w, b);
-    return b;
-  };
-  done('commandCenter', 8, 33);
-  done('farm', 14, 38);
-  done('storage', 17, 38);
-  done('refinery', 7, 42);
-  recomputeFoodCap(w);
-  w.commandCenterPlaced = true;
-  const u = createTrainedUnit(w.nextId++, 'worker', { x: 13, y: 36 });
-  w.units.push(u);
-  s.cameras.main.centerOn(13 * 48, 37 * 48);
+  const cc = w.buildings.find((b) => b.owner === 'player' && b.kind === 'commandCenter');
+  const u = w.units.find((x) => x.owner === 'player' && x.kind === 'worker');
+  s.cameras.main.centerOn((cc.x + 1.5) * 48, (cc.y + 1.5) * 48);
   s.unitInput.selected.clear();
   s.unitInput.selected.add(u.id);
-  return { foodCap: w.foodCap, locked: [...w.lockedBuildings] };
+  return { cc: Boolean(cc?.complete), workers: w.units.filter((x) => x.owner === 'player').length, locked: [...w.lockedBuildings] };
 });
 await page.waitForTimeout(400);
-await shot('2-farm-storage.png');
-if (info.foodCap !== 150) errors.push(`식량 한도 ${info.foodCap} (150 이어야 함)`);
+await shot('2-start-base.png');
+if (!info.cc || info.workers !== 4) errors.push(`시작 기지가 이상함: 사령부 ${info.cc}, 일꾼 ${info.workers}`);
 if (info.locked.length > 0) errors.push(`2맵인데 잠긴 건물 ${info.locked}`);
 
 // 첫 공격 (5:00) 직후 북쪽 입구
@@ -66,10 +49,8 @@ await page.evaluate(async () => {
   const s = window.__rtsGame.scene.getScene('game');
   const { stepWorld } = await import('/src/sim/world.ts');
   const w = s.world;
-  const c = w.units.find((u) => u.id === w.commanderId);
-  c.hp = 1e9;
+  for (const b of w.buildings) b.hp = 1e9; // 내 건물이 다 부서져 판이 끝나지 않게
   while (w.tick < 20 * 303) {
-    w.satiety = 100;
     stepWorld(w);
   }
   const m = w.creatures.find((x) => x.kind === 'swarm');
@@ -84,7 +65,6 @@ const night = await page.evaluate(async () => {
   const { stepWorld } = await import('/src/sim/world.ts');
   const w = s.world;
   while (w.tick < 20 * 340) {
-    w.satiety = 100;
     stepWorld(w);
   }
   s.cameras.main.centerOn(13 * 48, 36 * 48);
@@ -111,7 +91,6 @@ const spit = await page.evaluate(async () => {
   const limit = 20 * 720;
   let shots = 0;
   while (w.tick < limit) {
-    w.satiety = 100;
     stepWorld(w);
     shots = w.shots.filter((x) => x.kind === 'spit').length;
     if (w.tick > 20 * 600 && shots > 0) break;

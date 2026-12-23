@@ -15,7 +15,7 @@ import { planResearch } from './enemyResearch.ts';
 
 /**
  * 거울 적 기지의 머리 (기획.md 8-2). 대본 + 상태 기계, 1초마다 생각한다.
- * 1. 일꾼: 사령부마다 16기(최대 40)까지 뽑고, 쉬는 일꾼은 미네랄로. 일꾼이 8기를 넘으면 2기는 덤불 열매를 따 나른다 (내 식량 수급 방해)
+ * 1. 일꾼: 사령부마다 16기(최대 40)까지 뽑고, 쉬는 일꾼은 미네랄로
  * 2. 건설: 맵 대본(buildOrder)의 시각이 되면 정해진 자리에. 보급이 모자라면 보급고를 더 짓는다
  * 3. 확장: 일꾼이 찼으면 맵의 확장 자리에 사령부 (시작 시각·간격은 시드 난수)
  * 4. 기지 포탑: 다 지은 사령부마다 곁에 하나는 꼭 (확장 기지 포함). 그다음 업그레이드 연구 (enemyResearch.ts, 가스는 정제소 일꾼 3기)
@@ -27,7 +27,7 @@ const MINERAL_RADIUS = 10;
 
 export function setupEnemy(world: World, plan: EnemyPlan): void {
   for (const s of plan.start) {
-    const b = createBuilding(world.nextId++, s.kind, s.at, false, 'enemy');
+    const b = createBuilding(world.nextId++, s.kind, s.at, 'enemy');
     b.progress = 1;
     b.complete = true;
     b.hp = b.maxHp;
@@ -82,18 +82,9 @@ export function stepEnemyAi(world: World, now: number): void {
 
 function manageWorkers(world: World): void {
   const workers = enemyUnits(world, 'worker');
-  const foraging = workers.filter((u) => isForaging(world, u)).length;
-  let wantForagers = workers.length >= ENEMY.foragersFromWorkers ? ENEMY.foragers - foraging : 0;
   if (workers.length >= ENEMY.gasFromWorkers) staffRefineries(world, workers);
   for (const w of workers) {
     if (w.order.type !== 'idle') continue;
-    if (wantForagers > 0) {
-      const bush = nearestBush(world, w);
-      if (bush && commandGather(world, [w.id], bush.id)) {
-        wantForagers -= 1;
-        continue;
-      }
-    }
     const mineral = nearestMineral(world, w);
     if (mineral) commandGather(world, [w.id], mineral.id);
   }
@@ -104,26 +95,11 @@ function staffRefineries(world: World, workers: readonly Unit[]): void {
   for (const r of enemyBuildings(world).filter((b) => b.kind === 'refinery' && b.complete)) {
     const staffed = workers.filter((u) => u.order.type === 'gatherGas' && u.order.buildingId === r.id).length;
     const spare = workers
-      .filter((u) => u.carry === 0 && (u.order.type === 'idle' || (u.order.type === 'gather' && !isForaging(world, u))))
+      .filter((u) => u.carry === 0 && (u.order.type === 'idle' || u.order.type === 'gather'))
       .sort((a, b) => rectDistance(r, Math.round(a.x), Math.round(a.y)) - rectDistance(r, Math.round(b.x), Math.round(b.y)))
       .slice(0, Math.max(0, ENEMY.gasWorkers - staffed));
     if (spare.length > 0) commandGatherGas(world, spare.map((u) => u.id), r.id);
   }
-}
-
-function isForaging(world: World, u: Unit): boolean {
-  if (u.order.type !== 'gather') return false;
-  const id = u.order.nodeId;
-  return world.nodes.some((n) => n.id === id && n.kind === 'berry');
-}
-
-/** 열매가 있는 덤불 중 가장 가까운 것 */
-/** 일꾼이 걸어 닿는 가장 가까운 열매 덤불 (관문벽이 서 있으면 고원 안 덤불만, 12/03) */
-function nearestBush(world: World, u: Unit): ResourceNode | undefined {
-  return world.nodes
-    .filter((n) => n.kind === 'berry' && n.amount > 0)
-    .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))
-    .find((n) => pathToward(world, unitTile(u), n) !== null);
 }
 
 /** 적 사령부 곁 미네랄 중 이 일꾼에게 가장 가까운 것 */
@@ -137,7 +113,7 @@ function nearestMineral(world: World, u: Unit): ResourceNode | undefined {
 /** 미네랄을 캐는 중이고 빈손인 일꾼 중 그 자리에 가장 가까운 것 (짓기에 뺀다) */
 function pickBuilder(world: World, at: Point): Unit | undefined {
   return enemyUnits(world, 'worker')
-    .filter((u) => u.carry === 0 && (u.order.type === 'idle' || (u.order.type === 'gather' && !isForaging(world, u))))
+    .filter((u) => u.carry === 0 && (u.order.type === 'idle' || u.order.type === 'gather'))
     .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
 }
 

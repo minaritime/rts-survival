@@ -1,25 +1,22 @@
-import { COMMANDER } from '../../data/commander.ts';
+import { DEBRIS } from '../../data/resources.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { UNITS } from '../../data/units.ts';
-import { pathToFreeSide, stepHarvest, yieldIfMineralBusy } from './harvest.ts';
-import { canGather, goIdle, isHarvesting, isRooted, isTouching, unitTile, type ResourceNode, type Unit } from '../entities.ts';
+import { mineSeconds, pathToFreeSide, stepHarvest } from './harvest.ts';
+import { canGather, goIdle, isHarvesting, isRooted, isTouching, unitTile, type NodeKind, type Unit } from '../entities.ts';
 import { stepGasHarvest } from './gasHarvest.ts';
 import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
 import { findPath } from '../path.ts';
-import { isWalkable, ownGateAt, removeNode, type World } from '../world.ts';
-import { markBerryEmptied } from './berries.ts';
+import { isWalkable, ownGateAt, removeNode, stockOf, type World } from '../world.ts';
 import { stepBuild, stepRepair, stepRepairUnit } from './construction.ts';
 import { boardArrived, stepBoard } from './bunker.ts';
 import { stepSiege } from './siege.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
-import { isStarving } from './hunger.ts';
 import { collideCrowd, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
 /** 유닛 하나의 이동 속도 (칸/초) */
-function speedOf(world: World, unit: Unit): number {
-  if (unit.kind !== 'commander') return UNITS[unit.kind].speed;
-  return isStarving(world) ? COMMANDER.speed * COMMANDER.starvingSpeedFactor : COMMANDER.speed;
+function speedOf(unit: Unit): number {
+  return UNITS[unit.kind].speed;
 }
 
 /**
@@ -85,78 +82,29 @@ function walk(world: World, unit: Unit, distance: number): void {
   }
 }
 
-/** 한 번 일을 마쳤을 때 얻는 것. 끝났으면(더 할 게 없으면) true */
-function finishWork(world: World, node: ResourceNode, nowSeconds: number): boolean {
-  switch (node.kind) {
-    case 'mineral':
-      world.stock.mineral += COMMANDER.mineralPerTrip;
-      world.stats.mineralMined += COMMANDER.mineralPerTrip;
-      return false;
-    case 'debris':
-      world.stock.mineral += node.amount;
-      world.stats.debrisLooted += 1;
-      removeNode(world, node);
-      return true;
-    case 'meat': {
-      // 고기: 열매처럼 조금씩 먹을거리로 넣는다. 다 주우면 사라짐
-      const room = Math.max(0, Math.floor(world.foodCap - world.stock.food));
-      const picked = Math.min(COMMANDER.berryPerPick, node.amount, room);
-      node.amount -= picked;
-      world.stock.food += picked;
-      if (node.amount <= 0) {
-        removeNode(world, node);
-        return true;
-      }
-      return pocketIsFull(world);
-    }
-    case 'berry': {
-      // 주머니에 안 들어가는 만큼은 따지 않고 덤불에 남겨 둔다
-      const room = Math.max(0, Math.floor(world.foodCap - world.stock.food));
-      const picked = Math.min(COMMANDER.berryPerPick, node.amount, room);
-      node.amount -= picked;
-      world.stock.food += picked;
-      world.stats.berriesPicked += 1;
-      if (node.amount <= 0) {
-        markBerryEmptied(node, nowSeconds);
-        return true;
-      }
-      return pocketIsFull(world);
-    }
-  }
+/** 잔해 뒤지기 시간. 튜토리얼 동안은 짧다 */
+function searchSeconds(world: World): number {
+  return DEBRIS.searchSeconds * (world.tutorialRules ? TUTORIAL_RULES.workTimeFactor : 1);
 }
 
-/** 식량이 한도까지 1 도 안 남았으면 가득 찬 것 (배급처가 소수로 채워 49.7 같은 값이 될 수 있음) */
-function pocketIsFull(world: World): boolean {
-  return world.foodCap - world.stock.food < 1;
-}
-
-const WORK_SECONDS = {
-  mineral: COMMANDER.mineralSeconds,
-  berry: COMMANDER.berrySeconds,
-  debris: COMMANDER.debrisSeconds,
-  meat: COMMANDER.berrySeconds,
-} as const;
-
-/** 한 번 일하는 데 걸리는 시간. 튜토리얼 동안은 짧다 */
-export function workSecondsFor(world: World, kind: ResourceNode['kind']): number {
-  return WORK_SECONDS[kind] * (world.tutorialRules ? TUTORIAL_RULES.workTimeFactor : 1);
+/** 한 번 일하는 데 걸리는 시간 (화면의 진행 막대) */
+export function workSecondsFor(world: World, kind: NodeKind): number {
+  return kind === 'debris' ? searchSeconds(world) : mineSeconds(world);
 }
 
 /** 채집 명령: 옆에 붙어 있으면 일하고, 아니면 다가간다 */
-function stepGather(world: World, unit: Unit, nodeId: number, dt: number, nowSeconds: number): void {
+function stepGather(world: World, unit: Unit, nodeId: number, dt: number): void {
   const node = world.nodes.find((n) => n.id === nodeId);
-  // 일꾼은 들고 사령부까지 나른다 (harvest.ts, 적 일꾼의 열매 포함). 덤불이 비어도 든 것은 내려놓으러 간다
-  if (unit.kind === 'worker' && node && canGather(unit, node.kind) && (node.amount > 0 || unit.carry > 0)) {
-    stepHarvest(world, unit, node, dt, nowSeconds);
-    return;
-  }
-  // 지휘관은 바로 들어온다
-  const nothingLeft = !node || node.amount <= 0;
-  const pocketFull = (node?.kind === 'berry' || node?.kind === 'meat') && pocketIsFull(world);
-  if (nothingLeft || pocketFull || !canGather(unit, node.kind)) {
+  if (!node || node.amount <= 0 || !canGather(unit, node.kind)) {
     goIdle(unit);
     return;
   }
+  // 미네랄은 들고 사령부까지 나른다 (harvest.ts)
+  if (node.kind === 'mineral') {
+    stepHarvest(world, unit, node, dt);
+    return;
+  }
+  // 잔해는 곁에서 뒤지면 미네랄이 바로 들어온다
   if (unit.path.length > 0) return; // 아직 가는 중
 
   if (!isTouching(unitTile(unit), node)) {
@@ -165,22 +113,21 @@ function stepGather(world: World, unit: Unit, nodeId: number, dt: number, nowSec
     else unit.path = path;
     return;
   }
-  // 미네랄은 한 명씩 (지휘관도 일꾼이 캐는 덩어리는 기다리거나 옆 덩어리로)
-  if (yieldIfMineralBusy(world, unit, node)) return;
-
   unit.workSeconds += dt;
-  if (unit.workSeconds + 1e-9 < workSecondsFor(world, node.kind)) return;
-  unit.workSeconds = 0;
-  if (finishWork(world, node, nowSeconds)) goIdle(unit);
+  if (unit.workSeconds + 1e-9 < searchSeconds(world)) return;
+  stockOf(world, unit.owner).mineral += node.amount;
+  if (unit.owner === 'player') world.stats.debrisLooted += 1;
+  removeNode(world, node);
+  goIdle(unit);
 }
 
-export function stepUnits(world: World, dt: number, nowSeconds: number): void {
+export function stepUnits(world: World, dt: number): void {
   for (const unit of world.units) {
     unit.prevX = unit.x;
     unit.prevY = unit.y;
     unit.cooldown = Math.max(0, unit.cooldown - dt);
     if (unit.hp <= 0 || stepSiege(world, unit, dt)) continue;
-    walk(world, unit, speedOf(world, unit) * dt);
+    walk(world, unit, speedOf(unit) * dt);
 
     const order = unit.order;
     switch (order.type) {
@@ -191,7 +138,7 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
         if (unit.path.length === 0) goIdle(unit);
         break;
       case 'gather':
-        stepGather(world, unit, order.nodeId, dt, nowSeconds);
+        stepGather(world, unit, order.nodeId, dt);
         break;
       case 'gatherGas':
         stepGasHarvest(world, unit, order.buildingId, dt);
@@ -223,5 +170,5 @@ export function stepUnits(world: World, dt: number, nowSeconds: number): void {
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
   // 위치 지키는 유닛과 고정 모드 전차는 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
   collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold' || isRooted(u));
-  for (const u of world.units) trackBlocked(u, speedOf(world, u) * dt, dt);
+  for (const u of world.units) trackBlocked(u, speedOf(u) * dt, dt);
 }

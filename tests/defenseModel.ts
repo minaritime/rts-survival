@@ -4,7 +4,7 @@ import type { BuildingKind } from '../src/data/buildings.ts';
 import type { TrainableKind } from '../src/data/units.ts';
 import { MAP2_ROWS } from '../src/maps/map2.ts';
 import { commandAttackMove } from '../src/sim/commands.ts';
-import { createBuilding, createTrainedUnit, isMonster, type Building } from '../src/sim/entities.ts';
+import { createBuilding, createTrainedUnit, type Building } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { distanceToBuilding } from '../src/sim/systems/combat.ts';
 import { startWaves } from '../src/sim/systems/waves.ts';
@@ -61,9 +61,9 @@ const FULL_GUARD = [{ x: 10, y: 30 }, { x: 33, y: 30 }, { x: 41, y: 38 }] as con
 
 /** 본진과 앞마당은 붙어 있어 한 기지처럼 지킨다: 쉬는 병력은 구멍 안쪽에 서 있다가 기지 안으로 들어온 괴물을 친다 */
 function rally(w: World, expansionAlive: boolean): void {
-  const threats = w.creatures.filter((c) => isMonster(c) && !c.retreating && w.buildings.some((b) => distanceToBuilding(b, c.x, c.y) <= CHASE));
+  const threats = w.creatures.filter((c) => !c.retreating && w.buildings.some((b) => distanceToBuilding(b, c.x, c.y) <= CHASE));
   for (const u of w.units) {
-    if (u.id === w.commanderId || u.order.type !== 'idle' || u.engageId !== null) continue;
+    if (u.order.type !== 'idle' || u.engageId !== null) continue;
     const posts = expansionAlive ? FULL_GUARD : MAIN_GUARD;
     const near = threats
       .map((c) => ({ c, d: Math.hypot(c.x - u.x, c.y - u.y) }))
@@ -74,15 +74,12 @@ function rally(w: World, expansionAlive: boolean): void {
 }
 
 export function simulateDefense(economy: Economy, seed: number, plan: WavePlan = STAGE2_WAVES): DefenseResult {
-  const w = createWorld(parseMap(MAP2_ROWS), seed);
+  const w = createWorld(parseMap(MAP2_ROWS), seed, null, false);
   startWaves(w, plan);
   // 첫 공격 30초 전부터 본다 (그 앞은 아무 일도 없음)
   w.tick = (plan.firstSeconds - 30) * TICKS_PER_SECOND;
   put(w, 'commandCenter', 7, 33);
   for (const [k, x, y] of [['barracks', 12, 38], ['barracks', 16, 38], ['supplyDepot', 7, 38], ['supplyDepot', 9, 40], ['infantryLab', 12, 42]] as const) put(w, k, x, y);
-  const commander = w.units[0]!;
-  commander.x = 8;
-  commander.y = 37;
   let army = 0;
   let gas = 0;
   let turrets = 0;
@@ -99,9 +96,10 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   let trained = 0;
   while (w.outcome === 'playing' && elapsedSeconds(w) < plan.surviveSeconds) {
     for (let t = 0; t < TICKS_PER_SECOND; t++) stepWorld(w);
-    w.satiety = 100;
     const now = elapsedSeconds(w);
     const mainAlive = w.buildings.some((b) => b.kind === 'commandCenter' && b.x < MAP_MIDDLE);
+    // 본진 사령부를 잃으면 뚫린 것으로 본다 (12/23 전에는 본진 안 지휘관이 죽으면 패배였다)
+    if (!mainAlive) break;
     if (economy.expandAt !== null && Math.abs(now - economy.expandAt) < 0.5) {
       put(w, 'commandCenter', EXPANSION_CENTER.x, EXPANSION_CENTER.y);
       put(w, 'turret', ...EXPANSION_TURRETS[0]);
@@ -140,10 +138,10 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
     rally(w, expansionAlive);
   }
   return {
-    survived: w.outcome !== 'defeat',
+    survived: w.outcome !== 'defeat' && w.buildings.some((b) => b.kind === 'commandCenter' && b.x < MAP_MIDDLE),
     seconds: Math.round(elapsedSeconds(w)),
     buildingsLost: w.stats.buildingsLost,
     unitsLost: w.stats.unitsLost,
-    armyLeft: w.units.length - 1,
+    armyLeft: w.units.length,
   };
 }

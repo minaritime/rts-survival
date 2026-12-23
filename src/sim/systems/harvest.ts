@@ -4,16 +4,12 @@ import { goIdle, isTouching, unitTile, type Building, type ResourceNode, type Un
 import type { Point } from '../grid.ts';
 import { walkableFrom } from '../navigation.ts';
 import { findPath, findPathNextTo, findPathNextToRect, rectDistance } from '../path.ts';
-import { ENEMY } from '../../data/enemy.ts';
-import { COMMANDER } from '../../data/commander.ts';
 import { stockOf, type World } from '../world.ts';
-import { markBerryEmptied } from './berries.ts';
 
 /**
  * 일꾼 미네랄 채집: 덩어리 옆에서 캐서(8) 들고, 가까운 사령부에 내려놓고, 다시 돌아온다.
- * **한 덩어리는 한 번에 한 명만 캔다** (사용자 확정 2026-11-24, 지휘관 포함).
+ * **한 덩어리는 한 번에 한 명만 캔다** (사용자 확정 2026-11-24).
  * 누가 캐고 있으면 근처(6칸)의 빈 덩어리로 옮기고, 빈 덩어리가 없으면 옆에서 기다린다.
- * 지휘관은 반납 없이 바로 들어온다 (units.ts). 한 명씩 규칙과 둘레 칸 나누기는 같이 쓴다.
  */
 
 /** 다른 유닛이 지금 이 덩어리를 캐는 중인지 (옆에 붙어 일하는 중, 빈손) */
@@ -103,15 +99,14 @@ export function nearestDepot(world: World, unit: Unit, from: Point): Building | 
     .sort((a, b) => rectDistance(a, from.x, from.y) - rectDistance(b, from.x, from.y))[0];
 }
 
-function mineSeconds(world: World): number {
+export function mineSeconds(world: World): number {
   return WORKER.mineSeconds * (world.tutorialRules ? TUTORIAL_RULES.workTimeFactor : 1);
 }
 
 /** 들고 온 것을 사령부에 내려놓는다 */
 export function deposit(world: World, unit: Unit): void {
   const stock = stockOf(world, unit.owner);
-  if (unit.carryKind === 'food') stock.food += unit.carry;
-  else if (unit.carryKind === 'gas') stock.gas += unit.carry;
+  if (unit.carryKind === 'gas') stock.gas += unit.carry;
   else {
     stock.mineral += unit.carry;
     if (unit.owner === 'player') world.stats.workerMineral += unit.carry;
@@ -120,19 +115,13 @@ export function deposit(world: World, unit: Unit): void {
   unit.carryKind = 'mineral';
 }
 
-/**
- * 일꾼 채집: 미네랄은 덩어리 옆에서 캐서 8 을 들고, 열매(적 일꾼만)는 덤불에서 몇 번 따서 들고 사령부로 간다.
- * 들고 있는 동안 덩어리가 사라져도 내려놓으러는 간다.
- */
-export function stepHarvest(world: World, unit: Unit, node: ResourceNode, dt: number, nowSeconds = 0): void {
+/** 일꾼 미네랄 채집: 덩어리 옆에서 캐서 8 을 들고 사령부로 간다 */
+export function stepHarvest(world: World, unit: Unit, node: ResourceNode, dt: number): void {
   if (unit.path.length > 0) return; // 가는 중
   const here = unitTile(unit);
 
-  // 들고 있으면 사령부로 (열매는 다 찼거나 덤불이 비었을 때)
-  const foodDone = unit.carryKind === 'food' && (unit.carry >= ENEMY.foodPerTrip || node.amount <= 0);
-  // 다른 것을 들고 있으면(열매를 들고 미네랄로 보냄 등) 먼저 내려놓는다
-  const mismatch = unit.carryKind === 'gas' || (unit.carryKind === 'food') !== (node.kind === 'berry');
-  if (unit.carry > 0 && (unit.carryKind === 'mineral' || foodDone || mismatch)) {
+  // 들고 있으면 사령부로 (가스를 들고 미네랄로 보냈어도 먼저 내려놓는다)
+  if (unit.carry > 0) {
     const depot = nearestDepot(world, unit, here);
     if (!depot) {
       goIdle(unit); // 사령부가 없으면 든 채로 쉰다 (다시 캐라고 하면 그때 나른다)
@@ -157,10 +146,6 @@ export function stepHarvest(world: World, unit: Unit, node: ResourceNode, dt: nu
     return;
   }
 
-  if (node.kind === 'berry') {
-    pickBerry(unit, node, dt, nowSeconds);
-    return;
-  }
   if (yieldIfMineralBusy(world, unit, node)) return;
 
   unit.workSeconds += dt;
@@ -168,17 +153,4 @@ export function stepHarvest(world: World, unit: Unit, node: ResourceNode, dt: nu
   unit.workSeconds = 0;
   unit.carry = WORKER.mineralPerTrip;
   unit.carryKind = 'mineral';
-}
-
-/** 적 일꾼이 덤불에서 열매를 딴다 (지휘관과 같은 빠르기). 다 비우면 덤불이 다시 차는 시간이 길어진다 */
-function pickBerry(unit: Unit, node: ResourceNode, dt: number, nowSeconds: number): void {
-  if (node.amount <= 0) return;
-  unit.workSeconds += dt;
-  if (unit.workSeconds + 1e-9 < COMMANDER.berrySeconds) return;
-  unit.workSeconds = 0;
-  const picked = Math.min(COMMANDER.berryPerPick, node.amount, ENEMY.foodPerTrip - unit.carry);
-  node.amount -= picked;
-  unit.carry += picked;
-  unit.carryKind = 'food';
-  if (node.amount <= 0) markBerryEmptied(node, nowSeconds);
 }

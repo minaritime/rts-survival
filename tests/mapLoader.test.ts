@@ -15,10 +15,7 @@ describe('parseMap: 1맵', () => {
     const f = map.features;
     expect(f.start).toEqual({ x: 14, y: 24 });
     expect(f.minerals).toHaveLength(8);
-    expect(f.feeders).toHaveLength(3);
-    expect(f.berries).toHaveLength(10);
     expect(f.debris).toHaveLength(5);
-    expect(f.hunts).toHaveLength(6);
     expect(f.entrances.north).toHaveLength(4);
     expect(f.entrances.east).toHaveLength(4);
   });

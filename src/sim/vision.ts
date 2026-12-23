@@ -48,11 +48,10 @@ function unitSight(world: World, unit: Unit): number {
 
 function buildingSight(world: World, b: Building): number {
   if (!b.complete) return UNFINISHED_SIGHT * sightScale(world, false);
-  // 모닥불은 불빛이라 밤에도 줄지 않는다 (기획.md 9장: 밤 대응 = 모닥불)
-  return BUILDING_SIGHT[b.kind] * sightScale(world, b.kind === 'campfire');
+  return BUILDING_SIGHT[b.kind] * sightScale(world, false);
 }
 
-/** 환경 위협이 시야를 줄이는 배율. glows = 스스로 빛나는 것(모닥불)은 안 줄어듦 */
+/** 환경 위협이 시야를 줄이는 배율. glows = 스스로 빛나는 것은 안 줄어듦 */
 export function sightScale(world: World, glows: boolean): number {
   if (glows) return 1;
   return world.night?.active ? NIGHT.sightScale : 1;

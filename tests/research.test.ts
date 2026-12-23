@@ -11,7 +11,7 @@ import { addBuilding, createWorld, type World } from '../src/sim/world.ts';
 import { run } from './helpers.ts';
 
 function placeDone(w: World, kind: BuildingKind, x: number, y: number, owner: 'player' | 'enemy' = 'player') {
-  const b = createBuilding(w.nextId++, kind, { x, y }, false, owner);
+  const b = createBuilding(w.nextId++, kind, { x, y }, owner);
   b.complete = true;
   b.progress = 1;
   b.hp = b.maxHp;

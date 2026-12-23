@@ -9,7 +9,7 @@ import { unitScreenPos, type Mover } from './coords.ts';
 export const DRAG_THRESHOLD = 6;
 /** 유닛 한가운데에서 이 거리 안을 누르면 그 유닛을 고른 것으로 본다 */
 export const PICK_RADIUS = 24;
-/** 바닥점에서 몸 한가운데까지 (픽셀). 지휘관 그림 기준 */
+/** 바닥점에서 몸 한가운데까지 (픽셀). 사람 그림 기준 */
 export const BODY_LIFT = 20;
 
 export interface WorldPoint {

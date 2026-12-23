@@ -1,7 +1,7 @@
 import { PROVOKE } from '../../data/combat.ts';
 import { TICKS_PER_SECOND } from '../../data/constants.ts';
 import { isSoldier } from '../../data/units.ts';
-import { isMonster, type Building, type Creature, type Unit } from '../entities.ts';
+import { type Building, type Creature, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import type { World } from '../world.ts';
 
@@ -47,8 +47,7 @@ export function provoke(world: World, attacker: Unit | Building, victim: Angry):
   if (attacker.owner !== 'player') return;
   const near = (o: Angry): boolean => o.hp > 0 && Math.hypot(o.x - victim.x, o.y - victim.y) <= PROVOKE.shareRadius;
   if ('retreating' in victim) {
-    if (!isMonster(victim)) return;
-    for (const c of world.creatures) if (isMonster(c) && !c.retreating && near(c)) remember(world, c, attacker);
+    for (const c of world.creatures) if (!c.retreating && near(c)) remember(world, c, attacker);
     return;
   }
   if (victim.owner !== 'enemy') return;

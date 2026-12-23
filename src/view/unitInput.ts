@@ -3,7 +3,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import { commandAttack, commandAttackMove, commandMove, commandSmart, nearestWalkable } from '../sim/commands.ts';
 import type { Point } from '../sim/grid.ts';
 import type { Creature, Unit } from '../sim/entities.ts';
-import { buildingAt, commanderOf, nodeAt, type World } from '../sim/world.ts';
+import { buildingAt, nodeAt, type World } from '../sim/world.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import { unitScreenPos, type ScreenPoint } from './coords.ts';
 import { DEPTH, PALETTE } from './palette.ts';
@@ -21,14 +21,12 @@ import { DRAG_THRESHOLD, nextSelection, unitAt, unitsInBox, type WorldPoint } fr
 
 export interface UnitInput {
   readonly selected: ReadonlySet<number>;
-  /** F1·지휘관 카드로 지휘관을 고른 횟수 (튜토리얼 판정용) */
-  readonly commanderHotkeyCount: number;
-  /** 지휘관을 고르고 화면을 지휘관에게 옮긴다 (F1, 지휘관 카드) */
-  selectCommander(): void;
+  /** 노는 일꾼을 하나씩 돌아가며 고르고 화면을 옮긴다 (F1, 스타식) */
+  selectIdleWorker(): void;
   /** 부대 지정 (아래 판에 번호를 보여 줄 때 씀) */
   readonly groups: ControlGroups;
   /**
-   * 고를 수 없는 것(배급처·사냥감·절벽·괴물 입구)을 누른 칸. 아래 판이 무엇인지 보여 준다.
+   * 고를 수 없는 것(절벽·괴물 입구·가스 분출구)을 누른 칸. 아래 판이 무엇인지 보여 준다.
    * 무언가를 고르면 지워진다
    */
   readonly inspected: Point | null;
@@ -70,9 +68,9 @@ interface Drag {
 /**
  * 스타식 고르기와 명령.
  * - 왼쪽 클릭: 하나 고르기 (빈 땅이면 선택 해제) / 왼쪽으로 끌기: 상자 안 유닛 모두 / Shift: 지금 선택에 더하기
- * - 오른쪽 클릭: 명령 (괴물·사냥감이면 공격, 자원이면 채집, 땅이면 이동)
+ * - 오른쪽 클릭: 명령 (괴물이면 공격, 자원이면 채집, 땅이면 이동)
  * - A(공격 버튼) 다음 왼쪽 클릭: 괴물이면 공격, 땅이면 공격하며 이동. 오른쪽 클릭은 취소
- * - F1: 지휘관 고르기 + 화면 이동
+ * - F1: 노는 일꾼 고르기 + 화면 이동 (누를 때마다 다음 일꾼)
  * - Ctrl+숫자 부대 지정 / Shift+숫자 더하기 / 숫자 불러오기 / 두 번 빨리: 화면 이동 (controlGroups.ts)
  */
 function ownUnits(world: World): Unit[] {
@@ -84,7 +82,7 @@ function enemyUnits(world: World): Unit[] {
   return world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isVisibleAt(world, u.x, u.y));
 }
 
-/** 보이는 괴물·사냥감 */
+/** 보이는 괴물 */
 function visibleCreatures(world: World): Creature[] {
   return world.creatures.filter((c) => isVisibleAt(world, c.x, c.y));
 }
@@ -107,7 +105,6 @@ function isOwnAlive(world: World, id: number): boolean {
 
 export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitInput {
   let selected = new Set<number>();
-  let hotkeyCount = 0;
   let drag: Drag | null = null;
   let inspected: Point | null = null;
   let targeting = false;
@@ -220,7 +217,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
         : [clickPick(world, end, alpha)].filter((id): id is number => id !== undefined);
     selected = nextSelection(selected, picked, d.additive);
     targeting = false;
-    // 아무것도 못 골랐으면 그 칸을 살펴본다 (배급처·사냥감·절벽 등이 무엇인지 아래 판에)
+    // 아무것도 못 골랐으면 그 칸을 살펴본다 (절벽·입구 등이 무엇인지 아래 판에)
     inspected = picked.length === 0 && dragDistance(d) <= DRAG_THRESHOLD ? tileOf(end) : null;
   });
 
@@ -264,7 +261,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   }
 
   /**
-   * 클릭 한 번으로 고르는 것: 유닛 → 건물 → 자원(미네랄·열매·잔해) 순.
+   * 클릭 한 번으로 고르는 것: 유닛 → 건물 → 자원(미네랄·잔해) 순.
    * 자원 그림은 칸 위로 솟아 있어서 누른 칸 바로 아래 칸의 자원도 본다.
    */
   function clickPick(world: World, at: WorldPoint, alpha: number): number | undefined {
@@ -297,25 +294,27 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   if (!keyboard) throw new Error('키보드 입력을 쓸 수 없음');
   keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F1).on('down', (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
     event.preventDefault(); // 브라우저 도움말 창 막기
-    if (deps.isActive()) selectCommander();
+    if (deps.isActive()) selectIdleWorker();
   });
 
-  function selectCommander(): void {
-    const commander = commanderOf(deps.getWorld());
-    if (!commander || commander.hp <= 0) return;
-    selected = new Set([commander.id]);
+  let lastIdleWorker = -1;
+  function selectIdleWorker(): void {
+    const idle = deps
+      .getWorld()
+      .units.filter((u) => u.owner === 'player' && u.hp > 0 && u.kind === 'worker' && u.order.type === 'idle')
+      .sort((a, b) => a.id - b.id);
+    const next = idle.find((u) => u.id > lastIdleWorker) ?? idle[0];
+    if (!next) return;
+    lastIdleWorker = next.id;
+    selected = new Set([next.id]);
     inspected = null;
     targeting = false;
-    hotkeyCount += 1;
-    centerOn([commander.id]);
+    centerOn([next.id]);
   }
 
   return {
     get selected() {
       return selected;
-    },
-    get commanderHotkeyCount() {
-      return hotkeyCount;
     },
     get groups() {
       return groups;
@@ -337,7 +336,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       inspected = null;
       targeting = false;
     },
-    selectCommander,
+    selectIdleWorker,
     update() {
       box.clear();
       // 안개 속으로 들어간 적·괴물은 고른 것에서 빠진다 (스타식)

@@ -2,18 +2,17 @@
 export const DEBRIS = {
   /** 잔해 1개에서 나오는 미네랄. 1맵 가까운 3개 = 150 (기획.md 11-1) */
   mineral: 50,
+  /** 일꾼이 잔해를 뒤지는 데 걸리는 시간 */
+  searchSeconds: 3,
 } as const;
 
-export const BERRY = {
-  /** 덤불 1개의 열매 처음 양 */
-  startFruit: 15,
-  /** 비었을 때 다시 차는 데 걸리는 기본 시간 */
-  regrowSeconds: 90,
-  /** 비울 때마다 다시 차는 시간이 이만큼 늘어남 (남획) */
-  regrowPenaltySeconds: 30,
-  /** 이 시간마다 모든 덤불의 최대치가 줄어듦 */
-  shrinkEverySeconds: 600,
-  shrinkAmount: 3,
+/**
+ * 한 판 시작 (2026-12-23 사용자 결정: 식량·지휘관을 없애고 스타식으로).
+ * 시작 자리에 다 지은 사령부 + 일꾼 4기, 미네랄 50 (스타1과 같은 시작)
+ */
+export const START = {
+  mineral: 50,
+  workers: 4,
 } as const;
 
 /**

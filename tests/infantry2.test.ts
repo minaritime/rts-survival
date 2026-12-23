@@ -14,7 +14,7 @@ function world(): World {
 }
 
 function placeDone(w: World, kind: BuildingKind, x: number, y: number, owner: 'player' | 'enemy' = 'player') {
-  const b = createBuilding(w.nextId++, kind, { x, y }, false, owner);
+  const b = createBuilding(w.nextId++, kind, { x, y }, owner);
   b.complete = true;
   b.progress = 1;
   b.hp = b.maxHp;

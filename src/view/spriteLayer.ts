@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { BERRY } from '../data/resources.ts';
 import { TILE_SIZE } from '../data/constants.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../sim/entities.ts';
 import { BUILDING_IMAGE } from './placement.ts';
@@ -39,16 +38,11 @@ function nodeTexture(node: ResourceNode): ImageKey {
       return (['mineral_0', 'mineral_1', 'mineral_2'] as const)[node.id % 3]!;
     case 'debris':
       return node.id % 2 === 0 ? 'debris_0' : 'debris_1';
-    case 'berry':
-      if (node.amount <= 0) return 'berry_empty';
-      return node.amount >= (BERRY.startFruit * 2) / 3 ? 'berry_full' : 'berry_half';
-    case 'meat':
-      return 'meat';
   }
 }
 
 /**
- * 자원·배급처·사냥감·유닛을 Blender 그림으로 그린다.
+ * 자원·유닛을 Blender 그림으로 그린다.
  * 바닥점이 아래(남)에 있을수록 앞에 오도록 depth = 화면 y.
  */
 export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLayer {
@@ -57,20 +51,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
   const unitSprites = new Map<number, Phaser.GameObjects.Sprite>();
   const facing = new Map<number, number>();
 
-  // 배급처: 켜지면(6칸 안에 다 지은 건물) 켜진 그림
-  const feederImages = world.feeders.map((f) =>
-    scene.add.image(tileToPx(f.x), tileToPx(f.y), 'feeder_off').setDepth(tileToPx(f.y)),
-  );
-  const syncFeeders = (): void => {
-    world.feeders.forEach((f, i) => {
-      const key = f.active ? 'feeder_on' : 'feeder_off';
-      const img = feederImages[i]!;
-      if (img.texture.key !== key) img.setTexture(key);
-      // 적이 차지한 배급처는 붉게
-      if (f.owner === 'enemy') img.setTint(PALETTE.enemyTint);
-      else img.clearTint();
-    });
-  };
   // 가스 분출구 (2x2): 정제소가 서면 그 그림이 위를 덮는다
   for (const g of world.map.features.geysers) {
     scene.add.image((g.x + 1) * TILE_SIZE, (g.y + 1) * TILE_SIZE, 'geyser').setDepth((g.y + 2) * TILE_SIZE - 2);
@@ -158,7 +138,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     return dir;
   };
 
-  /** 괴물·사냥감: 걷는 방향으로. 멈춰 있으면 마지막 방향 */
+  /** 괴물: 걷는 방향으로. 멈춰 있으면 마지막 방향 */
   const faceOfCreature = (c: Creature): number => {
     const dx = c.x - c.prevX;
     const dy = c.y - c.prevY;
@@ -205,7 +185,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       alive.add(unit.id);
       if (fallen.has(unit.id)) continue;
       if (unit.hp <= 0) {
-        // 체력이 다한 순간 쓰러지기 시작 (지휘관처럼 세계에 남는 경우도 있음)
+        // 체력이 다한 순간 쓰러지기 시작
         const dying = unitSprites.get(unit.id);
         if (dying) playDeath(scene, dying, unit.id, false);
         unitSprites.delete(unit.id);
@@ -248,7 +228,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
   return {
     update(_world, alpha, timeMs) {
       syncNodes();
-      syncFeeders();
       syncBuildings();
       syncUnits(alpha, timeMs);
       syncCreatures(alpha, timeMs);

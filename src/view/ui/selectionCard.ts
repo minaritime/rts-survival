@@ -14,7 +14,7 @@ import { ARMOR_NAME, type ArmorType } from '../../data/combat.ts';
  * 아래 판 가운데 선택 정보 (사용자 요청 11/25: 체력을 그림으로).
  * - 하나: 왼쪽 그림 + 이름 + 색 체력 막대(숫자) + 하는 일
  * - 여럿: 그림 칸들(칸마다 작은 체력 막대). 칸을 누르면 그것 하나만 고른다 (스타처럼)
- * - 고른 것 없이 살펴보는 칸(배급처·절벽 등)이면 글만
+ * - 고른 것 없이 살펴보는 칸(절벽 등)이면 글만
  */
 export interface SelectionCard {
   update(world: World, selected: ReadonlySet<number>, inspected: Point | null, cursor: ScreenPoint, active: boolean): void;
@@ -34,7 +34,7 @@ const MAX_CELLS = 30;
 export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Scene2D.Camera): SelectionCard {
   const fix = makeFixer(minimapCamera);
   const g = fix(scene.add.graphics());
-  const portrait = fix(scene.add.image(0, 0, 'icon_commander').setOrigin(0.5).setVisible(false));
+  const portrait = fix(scene.add.image(0, 0, 'icon_worker').setOrigin(0.5).setVisible(false));
   const title = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.title), fontStyle: 'bold' }));
   const hpText = fix(scene.add.text(0, 0, '', textStyle(FONT.body)).setOrigin(0, 0.5));
   const status = fix(scene.add.text(0, 0, '', textStyle(FONT.body, COLOR.textSecondary)).setLineSpacing(6));
@@ -42,7 +42,7 @@ export function createSelectionCard(scene: Phaser.Scene, minimapCamera: Phaser.C
   const empty = fix(scene.add.text(0, 0, '선택한 것 없음', textStyle(FONT.body, COLOR.textSecondary)).setOrigin(0.5));
   const more = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.body), fontStyle: 'bold' }).setOrigin(0.5));
   const cellIcons = Array.from({ length: MAX_CELLS }, () =>
-    fix(scene.add.image(0, 0, 'icon_commander').setOrigin(0.5).setVisible(false)),
+    fix(scene.add.image(0, 0, 'icon_worker').setOrigin(0.5).setVisible(false)),
   );
 
   let sel: Rect = { x: 0, y: 0, width: 0, height: 0 };

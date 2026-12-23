@@ -1,23 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MAP3_ENEMY, MAP3_ROWS } from '../src/maps/map3.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
-import { addBuilding, createWorld, stepWorld, type World } from '../src/sim/world.ts';
-import { createBuilding, createTrainedUnit } from '../src/sim/entities.ts';
-import { pickOwner } from '../src/sim/systems/support.ts';
+import { createWorld, stepWorld, type World } from '../src/sim/world.ts';
+import { createTrainedUnit } from '../src/sim/entities.ts';
 import { commander, run } from './helpers.ts';
 
 function newEnemyWorld(): World {
   return createWorld(parseMap(MAP3_ROWS), 1, MAP3_ENEMY);
-}
-
-/** 다 지은 내 건물을 바로 세운다 */
-function placeMine(world: World, kind: 'commandCenter' | 'barracks', x: number, y: number) {
-  const b = createBuilding(world.nextId++, kind, { x, y });
-  b.complete = true;
-  b.progress = 1;
-  b.hp = b.maxHp;
-  addBuilding(world, b);
-  return b;
 }
 
 describe('거울 적 기지 (섬멸형)', () => {
@@ -34,7 +23,7 @@ describe('거울 적 기지 (섬멸형)', () => {
     expect(w.units.find((u) => u.owner === 'enemy')!.order.type).toBe('gather');
   });
 
-  it('처음 포탑이 적 사령부로 다가온 지휘관을 쏜다', () => {
+  it('처음 포탑이 적 사령부로 다가온 일꾼을 쏜다', () => {
     const w = newEnemyWorld();
     const me = commander(w);
     me.x = 54;
@@ -42,26 +31,6 @@ describe('거울 적 기지 (섬멸형)', () => {
     const hp = me.hp;
     run(w, 3);
     expect(me.hp).toBeLessThan(hp);
-  });
-
-  it('배급처는 더 가까운 쪽이 차지', () => {
-    expect(pickOwner(null, 2, 4)).toBe('player');
-    expect(pickOwner(null, 5, 1)).toBe('enemy');
-    expect(pickOwner(null, 9, 9)).toBeNull();
-    expect(pickOwner('enemy', 3, 3)).toBe('enemy');
-  });
-
-  it('적이 곁에서 내 사령부를 부수면 식량 절반을 빼앗아 간다', () => {
-    const w = newEnemyWorld();
-    const cc = placeMine(w, 'commandCenter', 8, 36);
-    w.foodCap = 50;
-    w.stock.food = 40;
-    w.units.push(createTrainedUnit(w.nextId++, 'rifleman', { x: 12, y: 37 }, 'enemy'));
-    cc.hp = 0;
-    stepWorld(w);
-    expect(w.stock.food).toBe(20);
-    expect(w.enemy!.stock.food).toBe(20);
-    expect(w.stats.foodStolen).toBe(20);
   });
 
   it('적 건물을 다 부수면 승리', () => {
@@ -97,17 +66,13 @@ describe('거울 적 기지 (섬멸형)', () => {
     expect(w.buildings.some((b) => b.owner === 'enemy' && b.kind === 'barracks' && b.x === 46 && b.y === 6)).toBe(true);
   });
 
-  it('8분 동안: 일꾼을 늘리고, 대본대로 짓고, 열매를 나르고, 내 건물로 공격하러 온다', () => {
+  it('8분 동안: 일꾼을 늘리고, 대본대로 짓고, 내 건물로 공격하러 온다', () => {
     const w = newEnemyWorld();
-    placeMine(w, 'commandCenter', 8, 36);
-    commander(w).hp = Infinity; // 지휘관이 죽어 판이 끝나지 않게
+    for (const b of w.buildings) if (b.owner === 'player') b.hp = Infinity; // 내 건물이 다 부서져 판이 끝나지 않게
     run(w, 8 * 60);
     const e = w.enemy!;
     expect(w.units.filter((u) => u.owner === 'enemy' && u.kind === 'worker').length).toBeGreaterThanOrEqual(12);
     expect(e.buildIndex).toBe(MAP3_ENEMY.buildOrder.length);
-    expect(e.stock.food).toBeGreaterThan(0);
     expect(e.attacksLaunched).toBeGreaterThanOrEqual(1);
-    // 북서 배급처(33,12)는 적 보급고가 차지
-    expect(w.feeders.find((f) => f.x === 33 && f.y === 12)?.owner).toBe('enemy');
   });
 });

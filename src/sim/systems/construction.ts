@@ -1,4 +1,4 @@
-import { BUILDINGS, FIRST_COMMAND_CENTER } from '../../data/buildings.ts';
+import { BUILDINGS } from '../../data/buildings.ts';
 import { REPAIR } from '../../data/combat.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { UNITS } from '../../data/units.ts';
@@ -7,16 +7,13 @@ import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
 import { addBuilding, findUnit, notify, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
-import { recomputeFoodCap } from './support.ts';
 
-/** 다 지었을 때: 체력을 채우고, 건물이 주는 것(식량 한도 등)을 준다 */
+/** 다 지었을 때: 체력을 채우고 알린다 (보급은 supplyCap 이 다 지은 건물로 매번 센다) */
 function complete(world: World, building: Building): void {
   building.progress = 1;
   building.complete = true;
   building.hp = Math.min(building.maxHp, Math.round(building.hp));
   if (building.owner !== 'player') return;
-  const spec = BUILDINGS[building.kind];
-  if (spec.foodCap !== undefined || spec.foodCapBonus !== undefined) recomputeFoodCap(world);
   world.stats.buildingsCompleted += 1;
   notify(world, building, { kind: 'building', what: building.kind });
 }
@@ -41,7 +38,7 @@ export function clearSite(world: World, building: Building): void {
   removeBuilding(world, building);
   const under = BUILDINGS[building.kind].over;
   if (under === undefined || building.replacedHp === null) return;
-  const old = createBuilding(world.nextId++, under, building, false, building.owner);
+  const old = createBuilding(world.nextId++, under, building, building.owner);
   old.complete = true;
   old.progress = 1;
   old.hp = Math.min(old.maxHp, building.replacedHp);
@@ -83,11 +80,6 @@ export function stepBuild(world: World, unit: Unit, buildingId: number, dt: numb
     return;
   }
 
-  // 혼자 지어지는 건물: 둘레까지 걸어 나왔으면 할 일 끝 (진행은 stepSelfBuild)
-  if (building.selfBuild) {
-    nextInQueue(world, unit);
-    return;
-  }
   if (!advance(world, building, dt)) return;
   nextInQueue(world, unit);
   // 정제소를 다 지은 일꾼은 줄이 비었으면 바로 가스를 뜬다 (스타처럼)
@@ -98,7 +90,7 @@ export function stepBuild(world: World, unit: Unit, buildingId: number, dt: numb
 
 function buildSecondsOf(world: World, building: Building): number {
   if (world.tutorialRules) return TUTORIAL_RULES.buildSeconds;
-  return building.selfBuild ? FIRST_COMMAND_CENTER.buildSeconds : BUILDINGS[building.kind].buildSeconds;
+  return BUILDINGS[building.kind].buildSeconds;
 }
 
 /** 진행률을 dt 만큼 올린다. 다 지었으면 true */
@@ -110,13 +102,6 @@ function advance(world: World, building: Building, dt: number): boolean {
   if (building.progress < 1 - 1e-9) return false;
   complete(world, building);
   return true;
-}
-
-/** 혼자 지어지는 건물(첫 사령부)은 곁에 아무도 없어도 진행된다 */
-export function stepSelfBuild(world: World, dt: number): void {
-  for (const b of world.buildings) {
-    if (b.selfBuild && !b.complete) advance(world, b, dt);
-  }
 }
 
 /**
@@ -161,7 +146,7 @@ const REPAIR_REACH = 1.6;
 /** 차량 수리: 다친 내 차량을 따라가 곁에서 고친다. 값은 건물과 같고(체력 1 당 0.25), 빠르기는 만드는 시간만큼 */
 export function stepRepairUnit(world: World, unit: Unit, targetId: number, dt: number): void {
   const target = findUnit(world, targetId);
-  if (!target || target.kind === 'commander' || target.hp <= 0 || target.hp >= target.maxHp || target.owner !== unit.owner) {
+  if (!target || target.hp <= 0 || target.hp >= target.maxHp || target.owner !== unit.owner) {
     goIdle(unit);
     return;
   }

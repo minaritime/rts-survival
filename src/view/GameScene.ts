@@ -49,7 +49,7 @@ interface ModeSpec {
   readonly enemy: EnemyPlan | null;
   /** 생존형 공격 일정. 없으면 공격 없음 */
   readonly waves: WavePlan | null;
-  /** 아직 안 열린 건물 (기획.md 7-2: 농장·저장고는 2맵부터) */
+  /** 아직 안 열린 건물 (차량 단계는 2맵부터) */
   readonly locked: readonly BuildingKind[];
   /** 안개 (튜토리얼만 끔) */
   readonly fog: boolean;
@@ -172,7 +172,6 @@ export class GameScene extends Phaser.Scene {
       getState: () => ({ world: this.world, selected: this.unitInput.selected }),
       cursorAt,
       onMenu: () => this.pauseMenu.requestPause(),
-      onHeroCard: () => this.unitInput.selectCommander(),
       startPlacement: (kind) => {
         if (this.builders().length > 0) this.placement.start(kind);
       },
@@ -281,7 +280,7 @@ export class GameScene extends Phaser.Scene {
     this.tutorialView.update(viewTutorial(this.tutorial, input, this.playMs), this.world, alpha, time, running);
   }
 
-  /** 고른 것 중 건물을 지을 수 있는 유닛 (지휘관·일꾼) */
+  /** 고른 것 중 건물을 지을 수 있는 유닛 (일꾼) */
   private builders(): number[] {
     return this.world.units.filter((u) => this.unitInput.selected.has(u.id) && u.hp > 0 && canBuild(u)).map((u) => u.id);
   }
@@ -291,7 +290,6 @@ export class GameScene extends Phaser.Scene {
       world: this.world,
       selectedIds: this.unitInput.selected,
       cameraTravelTiles: this.cameraTravelTiles,
-      commanderHotkeyCount: this.unitInput.commanderHotkeyCount,
     };
   }
 

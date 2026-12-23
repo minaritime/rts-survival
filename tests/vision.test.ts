@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { NIGHT } from '../src/data/environment.ts';
 import { UNIT_SIGHT } from '../src/data/vision.ts';
-import { createBuilding, createCreature, createTrainedUnit } from '../src/sim/entities.ts';
+import { createCreature, createTrainedUnit } from '../src/sim/entities.ts';
 import { enableNight, isNightAt, nextNightChange, nightWarning } from '../src/sim/night.ts';
 import { enableVision, isExploredAt, isVisibleAt, refreshVision } from '../src/sim/vision.ts';
-import { addBuilding } from '../src/sim/world.ts';
 import { commander, newWorld, run } from './helpers.ts';
 
 function place(world: ReturnType<typeof newWorld>, x: number, y: number): void {
@@ -21,11 +20,11 @@ describe('시야·안개 (12/07)', () => {
     expect(isVisibleAt(world, 60, 1)).toBe(true);
   });
 
-  test('지휘관 시야 안만 보이고, 떠나도 가 본 곳은 기억한다', () => {
+  test('일꾼 시야 안만 보이고, 떠나도 가 본 곳은 기억한다', () => {
     const world = newWorld();
     place(world, 30, 40);
     enableVision(world);
-    const r = UNIT_SIGHT.commander;
+    const r = UNIT_SIGHT.worker;
     expect(isVisibleAt(world, 30 + r - 1, 40)).toBe(true);
     expect(isVisibleAt(world, 30 + r + 2, 40)).toBe(false);
     expect(isExploredAt(world, 60, 5)).toBe(false);
@@ -35,20 +34,16 @@ describe('시야·안개 (12/07)', () => {
     expect(isExploredAt(world, 30, 40)).toBe(true);
   });
 
-  test('밤에는 시야가 절반, 모닥불(불빛)은 그대로', () => {
+  test('밤에는 시야가 절반', () => {
     const world = newWorld();
     place(world, 30, 40);
-    const fire = createBuilding(world.nextId++, 'campfire', { x: 10, y: 40 });
-    fire.complete = true;
-    addBuilding(world, fire);
     enableNight(world);
     enableVision(world);
-    const r = UNIT_SIGHT.commander;
+    const r = UNIT_SIGHT.worker;
     world.night!.active = true;
     refreshVision(world);
     expect(isVisibleAt(world, 30 + Math.ceil(r * NIGHT.sightScale) + 1, 40)).toBe(false);
     expect(isVisibleAt(world, 30 + Math.floor(r * NIGHT.sightScale), 40)).toBe(true);
-    expect(isVisibleAt(world, 14, 40)).toBe(true); // 모닥불 5칸
   });
 });
 
@@ -76,7 +71,6 @@ describe('밤 (기획.md 9장: 5분 낮 / 3분 밤, 괴물 공격 +25%)', () => 
       world.units.push(soldier);
       const c = commander(world);
       c.hp = 1e9;
-      world.satiety = 100;
       world.creatures.push(createCreature(world.nextId++, 'swarm', { x: 31, y: 40 }));
       run(world, 0.2);
       return 1000 - soldier.hp;

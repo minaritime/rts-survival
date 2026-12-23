@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { TILE_SIZE } from '../src/data/constants.ts';
-import { createCommander, type Unit } from '../src/sim/entities.ts';
+import { createTrainedUnit, type Unit } from '../src/sim/entities.ts';
 import { BODY_LIFT, nextSelection, unitAt, unitsInBox } from '../src/view/selection.ts';
 
 const px = (tile: number): number => tile * TILE_SIZE + TILE_SIZE / 2;
 
 function units(): Unit[] {
-  return [createCommander(1, { x: 5, y: 5 }), createCommander(2, { x: 6, y: 5 }), createCommander(3, { x: 20, y: 20 })];
+  return [createTrainedUnit(1, 'worker', { x: 5, y: 5 }), createTrainedUnit(2, 'worker', { x: 6, y: 5 }), createTrainedUnit(3, 'worker', { x: 20, y: 20 })];
 }
 
 describe('unitAt (클릭)', () => {

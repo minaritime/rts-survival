@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
-import { isMonster } from '../sim/entities.ts';
 import { isBuildingExplored, isExploredAt, isVisibleAt } from '../sim/vision.ts';
 import { waveWarning } from '../sim/systems/waves.ts';
 import { elapsedSeconds, type World } from '../sim/world.ts';
@@ -97,12 +96,9 @@ export function createMinimap(
       dots.fillStyle(u.owner === 'enemy' ? 0xff7875 : 0x52c41a, 1);
       dots.fillRect((u.x - 0.6) * T, (u.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
-    // 적이 차지한 배급처
-    dots.fillStyle(0xff7875, 1);
-    for (const f of world.feeders) if (f.owner === 'enemy') dots.fillRect((f.x - 0.5) * T, (f.y - 0.5) * T, 2 * T, 2 * T);
     dots.fillStyle(0xff4d4f, 1);
     for (const c of world.creatures) {
-      if (c.hp > 0 && isMonster(c) && isVisibleAt(world, c.x, c.y)) dots.fillRect((c.x - 0.6) * T, (c.y - 0.6) * T, 1.7 * T, 1.7 * T);
+      if (c.hp > 0 && isVisibleAt(world, c.x, c.y)) dots.fillRect((c.x - 0.6) * T, (c.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
   };
 

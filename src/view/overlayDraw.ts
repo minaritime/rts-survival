@@ -18,7 +18,7 @@ function drawSelection(g: Phaser.GameObjects.Graphics, x: number, y: number, col
   g.strokeEllipse(x, y + 4, 40, 18);
 }
 
-/** 적·사냥감을 고르면 빨간 고리 (스타처럼 내 것과 색으로 나눔) */
+/** 적·괴물을 고르면 빨간 고리 (스타처럼 내 것과 색으로 나눔) */
 const FOE_RING = 0xff4d4f;
 
 /** 체력 비율에 따른 색: 넉넉 초록, 절반 아래 노랑, 30% 아래 빨강 */

@@ -20,7 +20,7 @@ function addUnits(world: World, kind: 'rifleman' | 'worker', owner: 'player' | '
 
 /** 다 지은 건물을 바로 세운다 */
 function placeDone(w: World, kind: BuildingKind, x: number, y: number, owner: 'player' | 'enemy' = 'player') {
-  const b = createBuilding(w.nextId++, kind, { x, y }, false, owner);
+  const b = createBuilding(w.nextId++, kind, { x, y }, owner);
   b.complete = true;
   b.progress = 1;
   b.hp = b.maxHp;

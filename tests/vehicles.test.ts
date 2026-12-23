@@ -46,7 +46,7 @@ describe('공장과 차량 (기획.md 5-1·6장, 12/21)', () => {
   it('공장은 병영이, 전차는 차량 연구소가 있어야 하고 가스를 낸다', () => {
     const w = world();
     done(w, 'commandCenter', 7, 33);
-    const me = [w.commanderId];
+    const me = [commander(w).id];
     expect(commandBuild(w, me, 'factory', { x: 14, y: 33 })).toBeNull();
     done(w, 'barracks', 14, 37);
     expect(commandBuild(w, me, 'factory', { x: 14, y: 33 })).not.toBeNull();
@@ -176,12 +176,12 @@ describe('강화벽', () => {
     wall.hp = 90;
     commander(w).x = 13;
     commander(w).y = 30;
-    const up = commandBuild(w, [w.commanderId], 'reinforcedWall', { x: 15, y: 30 });
+    const up = commandBuild(w, [commander(w).id], 'reinforcedWall', { x: 15, y: 30 });
     expect(up?.hp).toBe(90);
     expect(w.buildings.filter((b) => b.x === 15 && b.y === 30)).toHaveLength(1);
     commandCancelBuild(w, up!.id);
     expect(buildingAt(w, 15, 30)).toMatchObject({ kind: 'barricade', hp: 90, complete: true });
-    const again = commandBuild(w, [w.commanderId], 'reinforcedWall', { x: 15, y: 30 })!;
+    const again = commandBuild(w, [commander(w).id], 'reinforcedWall', { x: 15, y: 30 })!;
     runUntil(w, () => again.complete, 15);
     expect(again.hp).toBe(500);
   });
@@ -190,7 +190,7 @@ describe('강화벽', () => {
 describe('명령 칸', () => {
   it('고급 건물은 따로 한 쪽, 잠긴 스테이지에서는 안 보인다', () => {
     const w = world();
-    const me = new Set([w.commanderId]);
+    const me = new Set([commander(w).id]);
     const icons = (page: 'basic' | 'advanced'): string[] => commandsFor(w, me, page).flatMap((b) => (b.icon ? [b.icon] : []));
     expect(icons('basic')).not.toContain('icon_factory');
     expect(icons('advanced')).toEqual(['icon_reinforced_wall', 'icon_bunker', 'icon_factory', 'icon_vehicle_lab']);
@@ -204,8 +204,8 @@ describe('명령 칸', () => {
     const tank = unit(w, 'tank', 14, 30);
     const factory = done(w, 'factory', 20, 30);
     const cards = [
-      commandsFor(w, new Set([w.commanderId])),
-      commandsFor(w, new Set([w.commanderId]), 'advanced'),
+      commandsFor(w, new Set([commander(w).id])),
+      commandsFor(w, new Set([commander(w).id]), 'advanced'),
       commandsFor(w, new Set([tank.id])),
       commandsFor(w, new Set([factory.id])),
     ];

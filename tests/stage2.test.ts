@@ -14,21 +14,20 @@ function stage2(): World {
 }
 
 describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
-  test('지도: 괴물 입구 세 방향, 배급처 셋, 가스 분출구 셋(본진·앞마당·먼 확장)', () => {
+  test('지도: 괴물 입구 세 방향, 가스 분출구 셋(본진·앞마당·먼 확장)', () => {
     const world = stage2();
     expect(entranceDirections(world)).toEqual(['north', 'east', 'west']);
-    expect(world.map.features.feeders).toHaveLength(3);
     expect(world.map.features.geysers).toHaveLength(3);
   });
 
-  test('모든 입구·배급처·자원에서 시작 자리까지 길이 있다', () => {
+  test('모든 입구·자원에서 시작 자리까지 길이 있다', () => {
     const world = stage2();
     const walk = (x: number, y: number): boolean => isWalkable(world, x, y);
-    const { start, entrances, feeders, minerals, geysers } = world.map.features;
+    const { start, entrances, minerals, geysers } = world.map.features;
     for (const p of [...entrances.north, ...entrances.east, ...entrances.west]) {
       expect(findPath(walk, p, start), `입구 (${p.x}, ${p.y})`).not.toBeNull();
     }
-    for (const p of [...feeders, ...minerals, ...geysers]) {
+    for (const p of [...minerals, ...geysers]) {
       expect(findPathNextTo(walk, start, p), `(${p.x}, ${p.y})`).not.toBeNull();
     }
   });
@@ -41,7 +40,6 @@ describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
     const ways: number[] = [];
     let last = world.waves.number;
     while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE2_WAVES.surviveSeconds) {
-      world.satiety = 100;
       const coming = world.waves.directions;
       run(world, 1);
       world.creatures.splice(0); // 쌓이면 느려지기만 한다
@@ -62,7 +60,7 @@ describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
     const swarm = world.creatures.filter((m) => m.kind === 'swarm');
     expect(swarm[0]!.maxHp).toBe(Math.round(CREATURES.swarm.maxHp * 1.6));
     expect(swarm[0]!.power).toBeCloseTo(1.6, 5);
-    const monsters = world.creatures.filter((m) => m.kind !== 'grazer');
+    const monsters = world.creatures;
     const north = monsters.filter((m) => m.y < 3).length;
     expect(Math.abs(north * 2 - monsters.length)).toBeLessThanOrEqual(1);
   });

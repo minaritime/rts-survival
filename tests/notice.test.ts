@@ -8,11 +8,11 @@ describe('완료 알림 (12/21 사용자 요청)', () => {
   test('내 건물 완성·유닛 생산·연구 완료를 알리고, 적 것은 알리지 않는다', () => {
     const world = newWorld();
     world.stock.mineral = 1000;
-    const cc = commandBuild(world, [world.commanderId], 'commandCenter', { x: 10, y: 20 })!;
-    runUntil(world, () => cc.complete, 30);
+    const cc = commandBuild(world, [commander(world).id], 'commandCenter', { x: 10, y: 20 })!;
+    runUntil(world, () => cc.complete, 90);
     expect(world.notices.at(-1)).toMatchObject({ kind: 'building', what: 'commandCenter', x: 11, y: 21 });
     cc.trainQueue.push('worker');
-    const theirs = createBuilding(world.nextId++, 'commandCenter', { x: 30, y: 20 }, false, 'enemy');
+    const theirs = createBuilding(world.nextId++, 'commandCenter', { x: 30, y: 20 }, 'enemy');
     theirs.complete = true;
     theirs.trainQueue.push('worker');
     addBuilding(world, theirs);

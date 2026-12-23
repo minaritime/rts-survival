@@ -1,9 +1,8 @@
 import { BUILDINGS } from '../../data/buildings.ts';
-import { CREATURES, GRAZER } from '../../data/monsters.ts';
-import { isHarvesting, isMonster, type Building, type Creature, type Unit } from '../entities.ts';
+import { CREATURES } from '../../data/monsters.ts';
+import { isHarvesting, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, type EnterCost, type Walkable } from '../path.ts';
-import { nextRandom } from '../random.ts';
 import { buildingAt, findUnit, isWalkable, type World } from '../world.ts';
 import { distanceToBuilding, isArmedBuilding, strike, withinRange } from './combat.ts';
 import { forgetProvoker, provoker } from './provoke.ts';
@@ -11,11 +10,10 @@ import { collideCrowd, collideUnitsWithMonsters, trackBlocked } from './spacing.
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
 /**
- * 괴물과 사냥감의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
+ * 괴물의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
  * 단 거울 적 유닛·포탑은 가까이 온 괴물을 친다 (combat.ts).
  * 괴물: 맞으면 때린 유닛·포탑에게 간다 (provoke.ts). 아니면 가까이(aggroRange) 있는 내 유닛·건물, 없으면 가장 가까운 내 건물(없으면 유닛)로.
  *       벽은 노리지 않고, 길이 막혔을 때만 부수며 간다. 괴물끼리·유닛과는 겹쳐 지나간다.
- * 사냥감: 처음 자리 둘레를 어슬렁거린다.
  */
 
 /** 막힌 칸을 부수며 지나가는 값 (칸 수로 셈): 이만큼 넘게 돌아가야 하면 부순다 */
@@ -140,7 +138,7 @@ function walkCreature(world: World, c: Creature, distance: number): void {
     const next = c.path[0]!;
     if (!isWalkable(world, next.x, next.y)) {
       const wall = buildingAt(world, next.x, next.y);
-      if (wall && isMonster(c) && !c.retreating) c.targetId = wall.id;
+      if (wall && !c.retreating) c.targetId = wall.id;
       if (c.retreating && wall) {
         // 물러가는 길에 건물이 있으면 그냥 지나간다 (막아 둔 벽에 갇혀 승리가 늦어지지 않게)
         c.x = next.x;
@@ -242,21 +240,6 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
   walkCreature(world, c, spec.speed * dt);
 }
 
-/** 사냥감: 쉬었다가 처음 자리 둘레의 빈 칸으로 천천히 걸어간다 */
-function stepGrazer(world: World, c: Creature, dt: number, now: number): void {
-  if (c.path.length > 0) {
-    walkCreature(world, c, CREATURES.grazer.speed * dt);
-    return;
-  }
-  if (now < c.repathAt) return;
-  c.repathAt = now + GRAZER.restSeconds * (0.5 + nextRandom(world));
-  const r = GRAZER.wanderRadius;
-  const x = c.home.x + Math.floor(nextRandom(world) * (2 * r + 1)) - r;
-  const y = c.home.y + Math.floor(nextRandom(world) * (2 * r + 1)) - r;
-  if (!isWalkable(world, x, y)) return;
-  c.path = findPath((px, py) => isWalkable(world, px, py), tileOf(c), { x, y }) ?? [];
-}
-
 export function stepCreatures(world: World, dt: number, now: number): void {
   const gone: Creature[] = [];
   for (const c of world.creatures) {
@@ -266,8 +249,7 @@ export function stepCreatures(world: World, dt: number, now: number): void {
     if (c.hp <= 0) continue;
     if (c.retreating) {
       if (stepRetreating(world, c, dt)) gone.push(c);
-    } else if (isMonster(c)) stepMonster(world, c, dt, now);
-    else stepGrazer(world, c, dt, now);
+    } else stepMonster(world, c, dt, now);
   }
   for (const c of gone) world.creatures.splice(world.creatures.indexOf(c), 1);
   spreadMonsters(world, dt);
@@ -275,7 +257,7 @@ export function stepCreatures(world: World, dt: number, now: number): void {
 
 /** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {
-  const monsters = world.creatures.filter((c) => c.hp > 0 && isMonster(c));
+  const monsters = world.creatures.filter((c) => c.hp > 0);
   // 때리느라 서 있는 괴물은 밀리지 않고, 뒤에 온 괴물이 옆으로 돌아 에워싼다
   collideCrowd(world, monsters.filter((c) => !c.retreating), dt, (c) => c.path.length === 0);
   collideUnitsWithMonsters(
@@ -284,13 +266,6 @@ function spreadMonsters(world: World, dt: number): void {
     monsters.filter((c) => !c.retreating),
   );
   for (const c of monsters) trackBlocked(c, CREATURES[c.kind].speed * dt, dt);
-}
-
-/** 배급처 칸에서 within 칸 안에 괴물이 있는지 (막힘 판정) */
-export function monsterNear(world: World, at: Point, within: number): boolean {
-  return world.creatures.some(
-    (c) => c.hp > 0 && isMonster(c) && !c.retreating && Math.max(Math.abs(c.x - at.x), Math.abs(c.y - at.y)) <= within,
-  );
 }
 
 /** 칸 번호 (테스트·화면용) */

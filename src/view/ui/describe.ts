@@ -1,6 +1,5 @@
-import { BUILDINGS, BUNKER_RANGE_BONUS, FEEDER, type BuildingKind, FARM } from '../../data/buildings.ts';
-import { COMMANDER } from '../../data/commander.ts';
-import { isSoldier, isVehicle, UNITS, type UnitKind } from '../../data/units.ts';
+import { BUILDINGS, BUNKER_RANGE_BONUS, type BuildingKind } from '../../data/buildings.ts';
+import { isSoldier, isVehicle, UNITS, WORKER, type UnitKind } from '../../data/units.ts';
 import { GAS } from '../../data/resources.ts';
 import { UPGRADES } from '../../data/upgrades.ts';
 import { researchRatio } from '../../sim/research.ts';
@@ -9,8 +8,7 @@ import { BUILDING_ATTACK } from '../../data/combat.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
-import { berryMaxAt } from '../../sim/systems/berries.ts';
-import { elapsedSeconds, type World } from '../../sim/world.ts';
+import type { World } from '../../sim/world.ts';
 import type { ControlGroups } from '../controlGroups.ts';
 
 /**
@@ -53,12 +51,8 @@ export function describeOrder(world: World, unit: Unit): string {
   switch (node?.kind) {
     case 'mineral':
       return going ? '미네랄 캐러 가는 중' : '미네랄 캐는 중';
-    case 'berry':
-      return going ? '열매 따러 가는 중' : '열매 따는 중';
     case 'debris':
       return going ? '잔해 뒤지러 가는 중' : '잔해 뒤지는 중';
-    case 'meat':
-      return going ? '고기 주우러 가는 중' : '고기 줍는 중';
     default:
       return '대기 중';
   }
@@ -72,14 +66,12 @@ export interface SelectionText {
 /** 건물이 하는 일 (선택 정보·버튼 설명). 4·5단계 기능은 그때 고칠 것 */
 export function buildingRole(kind: BuildingKind): string {
   switch (kind) {
-    case 'campfire':
-      return `곁(${BUILDINGS.campfire.healRadius}칸)에서 지휘관 체력 회복`;
     case 'barricade':
       return '길을 막습니다';
     case 'scrapTurret':
       return `괴물을 쏘는 작은 포탑. 공격 ${BUILDING_ATTACK.scrapTurret!.damage}, 사거리 ${BUILDING_ATTACK.scrapTurret!.range}`;
     case 'commandCenter':
-      return `일꾼을 뽑습니다. 보급 +${BUILDINGS.commandCenter.supply}, 식량 한도 ${BUILDINGS.commandCenter.foodCap}`;
+      return `일꾼을 뽑습니다. 보급 +${BUILDINGS.commandCenter.supply}. 일꾼이 캔 미네랄·가스를 받습니다`;
     case 'supplyDepot':
       return `보급 +${BUILDINGS.supplyDepot.supply}`;
     case 'barracks':
@@ -90,10 +82,6 @@ export function buildingRole(kind: BuildingKind): string {
       return `가스 분출구 위에 짓습니다. 일꾼을 보내면 가스를 ${GAS.perTrip}씩 떠 옵니다 (한 번에 한 명)`;
     case 'turret':
       return `괴물을 쏘는 포탑. 공격 ${BUILDING_ATTACK.turret!.damage}, 사거리 ${BUILDING_ATTACK.turret!.range}`;
-    case 'farm':
-      return `${FARM.intervalSeconds}초마다 식량 ${FARM.food} (분당 ${(FARM.food * 60) / FARM.intervalSeconds}). 줄지 않습니다`;
-    case 'storage':
-      return `식량 한도 +${BUILDINGS.storage.foodCapBonus}`;
     case 'factory':
       return '차량(정찰 차량·포격 전차)을 뽑습니다';
     case 'vehicleLab':
@@ -105,45 +93,22 @@ export function buildingRole(kind: BuildingKind): string {
   }
 }
 
-/** 자원(미네랄·열매 덤불·잔해) 설명 */
-export function describeNode(world: World, node: ResourceNode): SelectionText {
+/** 자원(미네랄·잔해) 설명 */
+export function describeNode(_world: World, node: ResourceNode): SelectionText {
   switch (node.kind) {
     case 'mineral':
-      return { title: '미네랄', status: `고갈되지 않습니다\n한 번에 ${COMMANDER.mineralPerTrip}씩 캡니다` };
+      return { title: '미네랄', status: `고갈되지 않습니다\n일꾼이 한 번에 ${WORKER.mineralPerTrip}씩 캡니다` };
     case 'debris':
-      return { title: '잔해', status: `뒤지면 미네랄 ${node.amount}이 나옵니다` };
-    case 'meat':
-      return { title: '고기', status: `식량 ${node.amount}\n지휘관이 한 번에 ${COMMANDER.berryPerPick}씩 줍습니다` };
-    case 'berry': {
-      if (node.amount > 0) {
-        return {
-          title: '열매 덤불',
-          status: `열매 ${node.amount} / ${berryMaxAt(elapsedSeconds(world))}\n한 번에 ${COMMANDER.berryPerPick}씩 따서 식량이 됩니다`,
-        };
-      }
-      const left = node.regrowAt === null ? 0 : Math.max(0, Math.ceil(node.regrowAt - elapsedSeconds(world)));
-      return { title: '열매 덤불', status: `비었습니다. ${left}초 뒤 다시 찹니다` };
-    }
+      return { title: '잔해', status: `일꾼이 뒤지면 미네랄 ${node.amount}이 나옵니다` };
   }
 }
 
 /**
- * 고를 수 없는 것(배급처·사냥감·절벽·괴물 입구)을 눌렀을 때 그 칸 설명. 빈 땅이면 null.
+ * 고를 수 없는 것(절벽·괴물 입구·가스 분출구)을 눌렀을 때 그 칸 설명. 빈 땅이면 null.
  */
 export function describeTile(world: World, tile: Point): SelectionText | null {
   const f = world.map.features;
   const at = (list: readonly Point[]): boolean => list.some((p) => p.x === tile.x && p.y === tile.y);
-  const feeder = world.feeders.find((x) => x.x === tile.x && x.y === tile.y);
-  if (feeder) {
-    const status = feeder.owner === 'enemy'
-      ? `적이 차지함: 적 건물이 더 가깝습니다. 더 가까이 짓거나 적 건물을 부수면 빼앗을 수 있습니다`
-      : !feeder.active
-      ? `꺼짐: ${FEEDER.activateRadius}칸 안에 건물을 지으면 켜집니다`
-      : feeder.blocked
-        ? `막힘: ${FEEDER.blockRadius}칸 안에 괴물이 있어 식량이 안 나옵니다`
-        : `켜짐: 분당 식량 ${FEEDER.foodPerMinute}이 들어옵니다`;
-    return { title: '식량 배급처', status };
-  }
   if (at(f.entrances.north) || at(f.entrances.east) || at(f.entrances.west)) return { title: '괴물 입구', status: '괴물이 이쪽으로 들어옵니다' };
   if (f.geysers.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
     return { title: '가스 분출구', status: '위에 정제소를 지으면 일꾼이 가스를 떠 올 수 있습니다' };
@@ -153,7 +118,7 @@ export function describeTile(world: World, tile: Point): SelectionText | null {
 }
 
 export function unitName(kind: UnitKind): string {
-  return kind === 'commander' ? '지휘관' : UNITS[kind].name;
+  return UNITS[kind].name;
 }
 
 /** 건물 생산 상태: "일꾼 만드는 중 40%", 보급이 모자라면 "보급 부족". 줄이 비었으면 null. 대기열은 아이콘 줄(queueRow.ts) */
@@ -221,7 +186,6 @@ function upgradeLine(world: World, unit: Unit): string {
 
 const CARRY_TEXT: Readonly<Record<Unit['carryKind'], string>> = {
   mineral: '미네랄 나르는 중',
-  food: '열매 나르는 중',
   gas: '가스 나르는 중',
 };
 
@@ -232,7 +196,7 @@ export function describeGroups(groups: ControlGroups): string {
   return parts.length === 0 ? '' : `부대  ${parts.join('  ')}`;
 }
 
-/** 괴물·사냥감 설명 (체력은 막대로 따로 그린다) */
+/** 괴물 설명 (체력은 막대로 따로 그린다) */
 export function describeCreature(c: Creature): SelectionText {
   const spec = CREATURES[c.kind];
   const attack = spec.attack ? `\n공격 ${Math.round(spec.attack.damage * c.power)}` + (spec.attack.buildingFactor ? `, 건물에 ${spec.attack.buildingFactor}배` : '') : '';

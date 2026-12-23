@@ -1,19 +1,21 @@
 import { describe, expect, test } from 'vitest';
-import { createTrainedUnit } from '../src/sim/entities.ts';
+import { createCreature, createTrainedUnit } from '../src/sim/entities.ts';
 import { gaugeColor, gaugeRatio, pickedItems } from '../src/view/ui/selectionModel.ts';
 import { iconKey, needsEnemyIconTint } from '../src/view/assets.ts';
 import { newWorld } from './helpers.ts';
 
 describe('선택 정보 그림 (11/25 사용자 요청: 체력을 막대로)', () => {
-  test('지휘관이 맨 앞, 그다음 내 유닛, 괴물은 foe, 자원은 체력 없음', () => {
+  test('내 유닛 → 괴물(foe) → 자원(체력 없음) 순서', () => {
     const world = newWorld();
-    const w = createTrainedUnit(world.nextId++, 'worker', { x: 14, y: 25 });
+    const first = world.units[0]!;
+    const w = createTrainedUnit(world.nextId++, 'rifleman', { x: 14, y: 25 });
     world.units.push(w);
-    const grazer = world.creatures.find((c) => c.kind === 'grazer')!;
+    const grazer = createCreature(world.nextId++, 'swarm', { x: 20, y: 20 });
+    world.creatures.push(grazer);
     const mineral = world.nodes.find((n) => n.kind === 'mineral')!;
-    const items = pickedItems(world, new Set([w.id, mineral.id, grazer.id, world.commanderId]));
-    expect(items.map((i) => i.id)).toEqual([world.commanderId, w.id, grazer.id, mineral.id]);
-    expect(items[0]!.icon).toBe('icon_commander');
+    const items = pickedItems(world, new Set([w.id, mineral.id, grazer.id, first.id]));
+    expect(items.map((i) => i.id)).toEqual([first.id, w.id, grazer.id, mineral.id]);
+    expect(items[0]!.icon).toBe('icon_worker');
     expect(items[2]!.foe).toBe(true);
     expect(items[3]!.hp).toBeNull();
     expect(items[3]!.icon).toBe('icon_mineral_0');

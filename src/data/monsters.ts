@@ -2,15 +2,15 @@ import type { AttackSpec } from './combat.ts';
 
 /** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터 */
 export type MonsterKind = 'swarm' | 'charger' | 'spitter';
-/** 맵에 사는 것: 괴물 + 사냥감 */
-export type CreatureKind = MonsterKind | 'grazer';
+/** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23) */
+export type CreatureKind = MonsterKind;
 
 export interface CreatureSpec {
   readonly name: string;
   readonly maxHp: number;
   /** 칸/초 */
   readonly speed: number;
-  /** 공격 규모 계산용 점수 (사냥감은 0) */
+  /** 공격 규모 계산용 점수 */
   readonly value: number;
   readonly attack: AttackSpec | null;
   /** 이 거리 안의 내 유닛·건물을 먼저 친다 */
@@ -50,25 +50,7 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     overWalls: true,
     role: '멀리서 산성 침을 뱉습니다. 벽 너머의 유닛·건물을 노립니다',
   },
-  grazer: {
-    name: '사냥감',
-    maxHp: 30,
-    speed: 1.2,
-    value: 0,
-    attack: null,
-    aggroRange: 0,
-    role: '초식 동물입니다. 잡으면 고기를 남깁니다',
-  },
 };
-
-/** 사냥감 (기획.md 11-3: 덤불 10개 + 사냥감 6마리 = 처음 식량 약 390 → 한 마리 40) */
-export const GRAZER = {
-  meat: 40,
-  /** 처음 자리에서 이 칸 안을 어슬렁거린다 */
-  wanderRadius: 3,
-  /** 어슬렁거리기 사이 쉬는 시간 (초) */
-  restSeconds: 4,
-} as const;
 
 /**
  * 생존형 괴물 공격 (기획.md 8-1, 1맵 줄).

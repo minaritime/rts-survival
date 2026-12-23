@@ -1,6 +1,6 @@
 /**
  * 화면 배치. 실제 RTS 대부분의 배치를 따른다:
- * 위 = 자원 막대, 왼쪽 위 = 목표, 아래 판 = 미니맵(왼쪽) · 지휘관 카드 · 선택 정보(가운데) · 명령 버튼(오른쪽).
+ * 위 = 자원 막대, 왼쪽 위 = 목표, 아래 판 = 미니맵(왼쪽) · 선택 정보(가운데) · 명령 버튼(오른쪽).
  * Phaser 를 모르는 순수 계산이라 테스트로 겹침을 확인한다 (tests/layout.test.ts).
  */
 export interface Rect {
@@ -23,10 +23,6 @@ export const COMMAND_HOTKEYS: readonly (readonly string[])[] = [
 
 const EDGE = 12;
 const GAP = 12;
-const HERO_WIDTH = 200;
-/** 화면이 이보다 좁으면 지휘관 카드를 줄인다 */
-const NARROW_SCREEN = 1000;
-const HERO_WIDTH_NARROW = 168;
 /** 선택 정보 칸이 이보다 좁아지면 글자가 넘치므로 아예 숨긴다 (너비 0) */
 const SELECTION_MIN_WIDTH = 200;
 const OBJECTIVE_WIDTH = 300;
@@ -40,7 +36,6 @@ export interface HudLayout {
   readonly objectives: { readonly x: number; readonly y: number; readonly width: number };
   readonly bottomPanel: Rect;
   readonly minimap: Rect;
-  readonly heroCard: Rect;
   readonly selection: Rect;
   readonly commandCard: Rect;
 }
@@ -58,15 +53,13 @@ export function computeLayout(width: number, height: number): HudLayout {
     y: panelTop + Math.round((BOTTOM_PANEL_HEIGHT - MINIMAP_SIZE.height) / 2),
     ...MINIMAP_SIZE,
   };
-  const heroWidth = width < NARROW_SCREEN ? HERO_WIDTH_NARROW : HERO_WIDTH;
-  const heroCard = { x: minimap.x + minimap.width + GAP, y: innerTop, width: heroWidth, height: innerHeight };
   const commandCard = {
     x: width - EDGE - gridWidth,
     y: panelTop + Math.round((BOTTOM_PANEL_HEIGHT - gridHeight) / 2),
     width: gridWidth,
     height: gridHeight,
   };
-  const selectionX = heroCard.x + heroCard.width + GAP;
+  const selectionX = minimap.x + minimap.width + GAP;
   const room = commandCard.x - GAP - selectionX;
   const selection = {
     x: selectionX,
@@ -86,7 +79,6 @@ export function computeLayout(width: number, height: number): HudLayout {
     objectives: { x: EDGE + 4, y: TOP_BAR_HEIGHT + GAP, width: OBJECTIVE_WIDTH },
     bottomPanel: { x: 0, y: panelTop, width, height: BOTTOM_PANEL_HEIGHT },
     minimap,
-    heroCard,
     selection,
     commandCard,
   };

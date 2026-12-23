@@ -20,8 +20,6 @@ export interface HudCallbacks {
   readonly cursorAt: () => ScreenPoint;
   /** 메뉴 버튼·F10 */
   readonly onMenu: () => void;
-  /** 지휘관 카드를 눌렀을 때 */
-  readonly onHeroCard: () => void;
   /** 건물 버튼: 자리 고르기 시작 */
   readonly startPlacement: (kind: BuildingKind) => void;
   /** 공격 버튼: 대상 고르기 시작 */
@@ -29,7 +27,7 @@ export interface HudCallbacks {
   readonly cancelAttack: () => void;
   /** 부대 지정 (선택 정보 칸 아래에 번호 표시) */
   readonly getGroups: () => ControlGroups;
-  /** 살펴보는 칸 (배급처·사냥감·절벽 등) */
+  /** 살펴보는 칸 (절벽·입구 등) */
   readonly getInspected: () => Point | null;
   /** 여럿 고른 그림 칸 중 하나를 눌렀을 때: 그것만 고른다 */
   readonly selectOnly: (id: number) => void;
@@ -45,7 +43,7 @@ export interface Hud {
 
 /**
  * 화면 정보 전체. 배치는 layout.ts, 값은 tokens.ts.
- * 위 막대(자원·시계·메뉴) / 아래 판(미니맵 자리·지휘관 카드·선택 정보·명령 버튼) / 패배 표시.
+ * 위 막대(자원·시계·메뉴) / 아래 판(미니맵 자리·선택 정보·명령 버튼) / 패배 표시.
  */
 export function createHud(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Scene2D.Camera, cb: HudCallbacks): Hud {
   const fix = makeFixer(minimapCamera);
@@ -64,7 +62,6 @@ export function createHud(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Sce
     if (!cb.isActive() || !pointer.leftButtonDown()) return;
     const at = cb.cursorAt();
     if (contains(layout.menuButton, at)) cb.onMenu();
-    else if (contains(layout.heroCard, at)) cb.onHeroCard();
     else {
       const { world, selected } = cb.getState();
       const only = card.pick(world, selected, at);

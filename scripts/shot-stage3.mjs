@@ -42,16 +42,11 @@ await page.evaluate(`${scene}.cameras.main.centerOn(52 * 48, 10 * 48)`);
 await page.waitForTimeout(300);
 await shot('2-enemy-base.png');
 
-// 내 사령부를 하나 세우고 7분 40초까지 돌린다 → 적 공격대가 오는 중
+// 시작 기지 그대로 7분 40초까지 돌린다 → 적 공격대가 오는 중
 await page.evaluate(async () => {
   const s = window.__rtsGame.scene.getScene('game');
-  const { commandBuild } = await import('/src/sim/commands.ts');
   const { stepWorld } = await import('/src/sim/world.ts');
-  s.world.stock.mineral = 250;
-  commandBuild(s.world, [s.world.commanderId], 'commandCenter', { x: 8, y: 36 });
-  s.world.commandCenterPlaced = true;
-  s.world.units[0].hp = 1e9;
-  s.world.stock.food = 30;
+  for (const b of s.world.buildings) if (b.owner === 'player') b.hp = 1e9;
   while (s.world.tick < 460 * 20 && s.world.outcome === 'playing') stepWorld(s.world);
 });
 const army = await page.evaluate(() => {
@@ -77,7 +72,11 @@ const p = await page.evaluate((id) => {
 await page.mouse.click(p.x, p.y);
 await page.waitForTimeout(300);
 await shot('4-enemy-inspect.png');
-const picked = await page.evaluate((id) => window.__rtsGame.scene.getScene('game').unitInput.selected.has(id), army.id);
+// 붙어 걷는 무리라 바로 옆 적이 골라질 수 있다: 적 유닛 하나가 골라지면 된다
+const picked = await page.evaluate(() => {
+  const s = window.__rtsGame.scene.getScene('game');
+  return s.world.units.some((u) => u.owner === 'enemy' && s.unitInput.selected.has(u.id));
+});
 if (!picked) errors.push('적 소총병을 눌러도 골라지지 않음');
 
 await browser.close();

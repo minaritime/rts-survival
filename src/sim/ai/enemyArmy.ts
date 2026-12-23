@@ -15,7 +15,7 @@ import { enemyBuildings } from './enemyQuery.ts';
  * 거울 적의 병력 (기획.md 8-2). **적은 내 병력·건물 수를 모른다** (2026-11-26 사용자 확정: 완전히 따로 생각한다):
  * - 공격 규모(힘)를 스스로 정해(시드 난수) 그만큼 모이면 간다. 보낼 때마다 다음 규모가 는다
  * - 인내심 시각이 지나면 최소 병력만 돼도 간다
- * - 어디로: 공격대가 본(sightRadius 안) 내 것을 친다. 못 봤으면 지도에서 아는 곳(내 시작 자리, 확장 자리, 배급처)을 차례로 찾아간다
+ * - 어디로: 공격대가 본(sightRadius 안) 내 것을 친다. 못 봤으면 지도에서 아는 곳(내 시작 자리, 확장 자리)을 차례로 찾아간다
  * - 생산: 다음 공격 규모 + 수비 병력까지. 병사 일부는 돌격병. 미네랄이 남으면 수비 병력, 그다음 공격 규모를 키운다
  * - 수비 병력(guardSize): 공격에 안 보내고 집에 남긴다
  * - 수비: 적 건물 곁에 온 내 유닛은 적이 볼 수 있으니 막으러 나온다. 맞으면 늘 반응한다(12/03), 병력이 없으면 일꾼이 맞선다
@@ -223,10 +223,10 @@ function seenTarget(world: World, squad: readonly Unit[], lead: Unit): Point | u
   return unit ? { x: Math.round(unit.x), y: Math.round(unit.y) } : undefined;
 }
 
-/** 지도에서 아는 곳: 내 시작 자리, 그다음 확장 자리·배급처를 내 시작 자리에서 가까운 차례로 */
+/** 지도에서 아는 곳: 내 시작 자리, 그다음 확장 자리를 내 시작 자리에서 가까운 차례로 */
 function scoutPoints(world: World): Point[] {
   const start = world.map.features.start;
-  const others = [...(world.enemy?.plan.expansions ?? []), ...world.map.features.feeders].sort(
+  const others = [...(world.enemy?.plan.expansions ?? [])].sort(
     (a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y),
   );
   return [start, ...others];

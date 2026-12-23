@@ -1,4 +1,4 @@
-import { BUILD_CANCEL_REFUND, BUILDINGS, FIRST_COMMAND_CENTER, type BuildingKind } from '../../data/buildings.ts';
+import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../../data/buildings.ts';
 import { HEAL, UNITS, PRODUCTION_QUEUE_MAX, SIEGE_SHIFT_SECONDS, type TrainableKind } from '../../data/units.ts';
 import {
   commandCancelBuild,
@@ -6,7 +6,6 @@ import {
   commandHold,
   commandStop,
   commandTrain,
-  isFirstCommandCenter,
   missingRequirement,
   missingUnitRequirement,
 } from '../../sim/commands.ts';
@@ -70,11 +69,10 @@ export const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[ro
 export const CUSTOM_HOTKEYS: readonly string[] = ['H'];
 
 /**
- * 짓는 유닛(지휘관·일꾼)의 건물 버튼 자리.
- * 윗줄(QWER) = 맨손 건물과 포탑, 아랫줄(CVB) = 기지 건물. 가운뎃줄은 유닛 명령(A 공격, S 정지)
+ * 일꾼의 건물 버튼 자리.
+ * 윗줄(WER) = 벽과 포탑, 아랫줄(CVB) = 기지 건물. 가운뎃줄은 유닛 명령(A 공격, S 정지)
  */
 const BUILD_BUTTONS: readonly { readonly row: number; readonly col: number; readonly kind: BuildingKind }[] = [
-  { row: 0, col: 0, kind: 'campfire' },
   { row: 0, col: 1, kind: 'barricade' },
   { row: 0, col: 2, kind: 'scrapTurret' },
   { row: 0, col: 3, kind: 'turret' },
@@ -84,9 +82,6 @@ const BUILD_BUTTONS: readonly { readonly row: number; readonly col: number; read
   { row: 2, col: 1, kind: 'infantryLab' },
   // 가스 분출구가 있는 맵에서만 보인다 (기획.md 10장: 2맵부터)
   { row: 2, col: 0, kind: 'refinery' },
-  // 식량 건물: 2맵부터 (world.lockedBuildings). 가운뎃줄 빈 자리 F·G
-  { row: 1, col: 3, kind: 'farm' },
-  { row: 1, col: 4, kind: 'storage' },
 ];
 
 /** 고급 건물 쪽 (가스가 나오는 맵부터 열림) */
@@ -157,9 +152,7 @@ function buildButton(row: number, col: number, kind: BuildingKind, world: World)
   const missing = missingRequirement(world, kind);
   const cost = costOf(spec);
   const short = shortLine(world, cost);
-  const lines = isFirstCommandCenter(world, kind)
-    ? [`${costLine(cost)}, 짓는 시간 ${FIRST_COMMAND_CENTER.buildSeconds}초`, '첫 사령부는 놓으면 혼자 지어집니다. 그동안 지휘관은 자유롭게 움직입니다', buildingRole(kind)]
-    : [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(kind)];
+  const lines = [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(kind)];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 지을 수 있습니다`);
   else if (short) lines.push(short);
   return {
@@ -276,7 +269,7 @@ function cancelBuildButton(buildings: readonly Building[]): CommandButton {
 
 /**
  * 지금 고른 것에 맞는 명령들.
- * - 지휘관·일꾼이 있으면: 정지 + 건물
+ * - 일꾼이 있으면: 정지 + 건물
  * - 다른 유닛만: 정지 (전차가 있으면 고정·풀기)
  * - 짓는 중인 내 건물: 짓기 취소
  * - 생산 건물만(첫 건물과 같은 종류, 다 지은 것): 유닛 + 취소
