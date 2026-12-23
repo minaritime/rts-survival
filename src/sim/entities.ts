@@ -67,6 +67,8 @@ export interface Building {
   readonly garrison: Unit[];
   /** 이 건물이 올라앉은 간이벽의 체력 (강화벽). 짓다 취소하면 되돌려 놓는다. 아니면 null */
   replacedHp: number | null;
+  /** 지휘관만 조작하는 판: 이 건물에서 나온 유닛을 종류마다 몇 명 유지할지 (모자라면 알아서 뽑음, systems/autoControl.ts) */
+  keep: Partial<Record<TrainableKind, number>>;
 }
 
 export type Rally = { readonly kind: 'point'; readonly x: number; readonly y: number } | { readonly kind: 'node'; readonly nodeId: number };
@@ -98,6 +100,7 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, selfBu
     growSeconds: 0,
     garrison: [],
     replacedHp: null,
+    keep: {},
   };
 }
 
@@ -148,6 +151,10 @@ export interface Unit {
   /** 포격 전차: 고정 모드인지, 모드를 바꾸는 중이면 남은 초 (아니면 0) (systems/siege.ts) */
   sieged: boolean;
   shiftSeconds: number;
+  /** 나온 건물 id (지휘관만 조작하는 판에서 지킬 깃발과 유지 수를 셀 때 씀). 처음부터 있던 유닛은 null */
+  homeId: number | null;
+  /** 지휘관을 따라가는 중 ("따라와") */
+  following: boolean;
 }
 
 /** meat = 사냥감을 잡으면 남는 고기 (지휘관이 주워 먹는다) */
@@ -194,6 +201,8 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     provokedUntil: 0,
     sieged: false,
     shiftSeconds: 0,
+    homeId: null,
+    following: false,
   };
 }
 

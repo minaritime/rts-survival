@@ -14,6 +14,7 @@ import { ARMOR_NAME, SIEGE_ATTACK, UNIT_ARMOR, UNIT_ATTACK } from '../../data/co
 import { canBuild, type Building, type Unit } from '../../sim/entities.ts';
 import { commandSiege } from '../../sim/systems/siege.ts';
 import { commandUnload } from '../../sim/systems/bunker.ts';
+import { commandFollow, commandKeep, commandRecall, hasFollowers, isControllable, keptCount } from '../../sim/systems/autoControl.ts';
 import type { World } from '../../sim/world.ts';
 import { iconKey } from '../assets.ts';
 import { buildingRole, type SelectionText } from './describe.ts';
@@ -59,10 +60,12 @@ export interface CommandButton {
   readonly tooltip: SelectionText;
   /** 자리 글자(QWERT…) 대신 쓸 단축키. 예: 위치 지키기 H (스타식) */
   readonly hotkey?: string;
+  /** 칸 오른쪽 아래 숫자 (자동 판의 유지 수) */
+  readonly count?: number;
   run(ctx: CommandContext): void;
 }
 
-export type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | 'more' | 'back' | 'unload' | UpgradeSymbol;
+export type CommandSymbol = 'stop' | 'cancel' | 'attack' | 'hold' | 'more' | 'back' | 'unload' | 'follow' | 'recall' | 'minus' | UpgradeSymbol;
 
 export const hotkeyOf = (row: number, col: number): string => COMMAND_HOTKEYS[row]![col]!;
 
@@ -131,6 +134,11 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   tank: `공격 ${UNIT_ATTACK.tank.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.tank.range}\n땅에 고정하면 공격 ${SIEGE_ATTACK.damage} 범위, 사거리 ${SIEGE_ATTACK.range}`,
 };
 
+/** 고른 것 중 직접 명령할 수 있는 유닛 (자동 판이면 지휘관만) */
+function controlled(ctx: CommandContext): number[] {
+  return ctx.world.units.filter((u) => ctx.selected.has(u.id) && isControllable(ctx.world, u)).map((u) => u.id);
+}
+
 const ATTACK: CommandButton = {
   row: 1,
   col: 0,
@@ -149,7 +157,7 @@ const STOP: CommandButton = {
   symbol: 'stop',
   enabled: true,
   tooltip: { title: '정지 (S)', status: '하던 일을 멈춥니다' },
-  run: (ctx) => commandStop(ctx.world, [...ctx.selected]),
+  run: (ctx) => commandStop(ctx.world, controlled(ctx)),
 };
 
 function buildButton(row: number, col: number, kind: BuildingKind, world: World): CommandButton {
@@ -223,7 +231,7 @@ const HOLD: CommandButton = {
   enabled: true,
   hotkey: 'H',
   tooltip: { title: '위치 지키기 (H)', status: '그 자리에 서서 움직이지 않습니다\n사거리 안에 들어온 적만 공격합니다' },
-  run: (ctx) => commandHold(ctx.world, [...ctx.selected]),
+  run: (ctx) => commandHold(ctx.world, controlled(ctx)),
 };
 
 /** 전차 고정·풀기 (E). 하나라도 안 박힌 전차가 있으면 고정, 모두 박혔으면 풀기 */
@@ -274,6 +282,62 @@ function cancelBuildButton(buildings: readonly Building[]): CommandButton {
   };
 }
 
+/** 자동 판 지휘관의 따라와 / 돌아가 (D). 따라오는 병사가 있으면 돌아가 */
+function followButton(world: World): CommandButton {
+  const back = hasFollowers(world);
+  return {
+    row: 1,
+    col: 2,
+    symbol: back ? 'recall' : 'follow',
+    enabled: true,
+    tooltip: back
+      ? { title: '돌아가 (D)', status: '따라오던 병사가 모두 자기 깃발로 돌아갑니다' }
+      : { title: '따라와 (D)', status: '지휘관 둘레의 병사가 지휘관을 따라다니며 싸웁니다' },
+    run: (ctx) => {
+      if (hasFollowers(ctx.world)) commandRecall(ctx.world);
+      else commandFollow(ctx.world);
+    },
+  };
+}
+
+/** 자동 판 생산 건물: 누르면 유지 수 +1 (모자란 만큼 알아서 뽑음) */
+function keepButton(kind: TrainableKind, b: Building, world: World): CommandButton {
+  const spec = UNITS[kind];
+  const { row, col } = TRAIN_BUTTONS[kind];
+  const missing = missingUnitRequirement(world, kind);
+  const keep = b.keep[kind] ?? 0;
+  const lines = [
+    `유지 ${keep}명, 지금 ${keptCount(world, b, kind)}명`,
+    `${costLine(costOf(spec))}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`,
+    `${UNIT_ROLE[kind]}\n장갑 ${ARMOR_NAME[UNIT_ARMOR[kind]]}`,
+  ];
+  if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 뽑을 수 있습니다`);
+  return {
+    row,
+    col,
+    icon: iconKey(kind),
+    count: keep,
+    enabled: missing === null,
+    tooltip: { title: `${spec.name} 유지 +1 (${hotkeyOf(row, col)})`, status: lines.join('\n') },
+    run: (ctx) => {
+      if (missingUnitRequirement(ctx.world, kind) === null) commandKeep(ctx.world, b.id, kind, 1);
+    },
+  };
+}
+
+/** 유지 수 -1 (유지 버튼 바로 아랫줄). 아직 안 나온 예약은 취소하고 값을 돌려받는다 */
+function keepLessButton(kind: TrainableKind, b: Building): CommandButton {
+  const { row, col } = TRAIN_BUTTONS[kind];
+  return {
+    row: row + 1,
+    col,
+    symbol: 'minus',
+    enabled: true,
+    tooltip: { title: `${UNITS[kind].name} 유지 -1 (${hotkeyOf(row + 1, col)})`, status: '아직 안 나온 예약은 취소하고 값을 돌려받습니다' },
+    run: (ctx) => commandKeep(ctx.world, b.id, kind, -1),
+  };
+}
+
 /**
  * 지금 고른 것에 맞는 명령들.
  * - 지휘관·일꾼이 있으면: 정지 + 건물
@@ -282,7 +346,7 @@ function cancelBuildButton(buildings: readonly Building[]): CommandButton {
  * - 생산 건물만(첫 건물과 같은 종류, 다 지은 것): 유닛 + 취소
  */
 export function commandsFor(world: World, selected: ReadonlySet<number>, page: BuildPage = 'basic'): readonly CommandButton[] {
-  const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0 && u.owner === 'player');
+  const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0 && isControllable(world, u));
   if (units.some(canBuild)) {
     const hasGeysers = world.map.features.geysers.length > 0;
     const isOpen = (b: { readonly kind: BuildingKind }): boolean =>
@@ -291,7 +355,8 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
     const onAdvanced = page === 'advanced' && advanced.length > 0;
     const shown = onAdvanced ? advanced : BUILD_BUTTONS.filter(isOpen);
     const turn = advanced.length > 0 ? [pageButton(onAdvanced ? 'basic' : 'advanced')] : [];
-    return [ATTACK, STOP, HOLD, ...turn, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
+    const third = world.autoControl ? followButton(world) : HOLD;
+    return [ATTACK, STOP, third, ...turn, ...shown.map((b) => buildButton(b.row, b.col, b.kind, world))];
   }
   if (units.length > 0) {
     const tanks = units.filter((u) => u.kind === 'tank');
@@ -305,5 +370,9 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
   if (BUILDINGS[first.kind].holds) return [unloadButton(same)];
   const trains = BUILDINGS[first.kind].trains ?? [];
   if (trains.length === 0) return researchButtons(world, first);
+  if (world.autoControl) {
+    const less = trains.filter((k) => (first.keep[k] ?? 0) > 0).map((k) => keepLessButton(k, first));
+    return [...trains.map((k) => keepButton(k, first, world)), ...less];
+  }
   return [...trains.map((k) => trainButton(k, same, world)), cancelButton(same)];
 }

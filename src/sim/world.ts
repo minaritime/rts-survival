@@ -22,6 +22,7 @@ import { inBounds, isPassable, tileIndex, type Point } from './grid.ts';
 import type { MapDef } from './mapLoader.ts';
 import { stepBerries } from './systems/berries.ts';
 import { stepProduction } from './systems/production.ts';
+import { stepAutoControl } from './systems/autoControl.ts';
 import { stepResearch } from './research.ts';
 import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepSelfBuild } from './systems/construction.ts';
@@ -224,6 +225,8 @@ export interface World {
   outcome: Outcome;
   /** 튜토리얼 동안 켜짐: 짓기·채집이 빨라진다 (data/tutorial.ts). 튜토리얼이 끝나면 화면 쪽이 끈다 */
   tutorialRules: boolean;
+  /** 지휘관만 조작하는 판: 일꾼·병사는 자동 (systems/autoControl.ts). 기본 꺼짐 */
+  autoControl: boolean;
   /** 이 판에서 아직 못 짓는 건물 (data/buildings STAGE_UNLOCKS 중 스테이지가 안 연 것). 화면 쪽이 정한다 */
   lockedBuildings: ReadonlySet<BuildingKind>;
   /** 내 시야·안개 (vision.ts). 꺼져 있으면 null = 다 보임 (튜토리얼·테스트) */
@@ -294,6 +297,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     commanderId: commander.id,
     outcome: 'playing',
     tutorialRules: false,
+    autoControl: false,
     lockedBuildings: new Set(),
     vision: null,
     night: null,
@@ -503,6 +507,7 @@ export function stepWorld(world: World): void {
   stepNight(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
+  stepAutoControl(world);
   stepResearch(world, TICK_SECONDS);
   stepSelfBuild(world, TICK_SECONDS);
   stepUnits(world, TICK_SECONDS, now);

@@ -62,6 +62,7 @@ export function stepProduction(world: World, dt: number): void {
     if (b.trainProgress < 1 - 1e-9) continue;
 
     const unit = createTrainedUnit(world.nextId++, kind, spawnTile(world, b), b.owner);
+    unit.homeId = b.id;
     world.units.push(unit);
     if (b.owner === 'player') world.stats.unitsTrained += 1;
     notify(world, b, { kind: 'unit', what: kind });
