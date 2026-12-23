@@ -28,7 +28,6 @@ import { createResultDialog, type ResultDialog } from './resultDialog.ts';
 import { STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
 import { STAGE1_WAVES, STAGE2_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
-import { isControllable } from '../sim/systems/autoControl.ts';
 import { enableNight } from '../sim/night.ts';
 import { enableVision } from '../sim/vision.ts';
 import { createFogLayer, type FogLayer } from './fogLayer.ts';
@@ -56,15 +55,13 @@ interface ModeSpec {
   readonly fog: boolean;
   /** 환경 위협 밤 (기획.md 10장) */
   readonly night: boolean;
-  /** 지휘관만 조작하고 일꾼·병사는 자동 (2026-12-23 시제품, 1스테이지 먼저) */
-  readonly auto: boolean;
 }
 
 const MODES: Readonly<Record<GameMode, ModeSpec>> = {
-  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: STAGE_UNLOCKS, fog: false, night: false, auto: false },
-  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: STAGE_UNLOCKS, fog: true, night: false, auto: true },
-  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: [], fog: true, night: true, auto: false },
-  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: [], fog: true, night: false, auto: false },
+  tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: STAGE_UNLOCKS, fog: false, night: false },
+  stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: STAGE_UNLOCKS, fog: true, night: false },
+  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: [], fog: true, night: true },
+  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: [], fog: true, night: false },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -141,7 +138,6 @@ export class GameScene extends Phaser.Scene {
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
     this.world.tutorialRules = this.mode === 'tutorial';
     this.world.lockedBuildings = new Set(spec.locked);
-    this.world.autoControl = spec.auto;
     if (spec.night) enableNight(this.world);
     // ?nofog: 화면 점검 스크립트가 적 기지 등을 찍을 때 안개를 끈다
     if (spec.fog && !new URLSearchParams(window.location.search).has('nofog')) enableVision(this.world);
@@ -287,9 +283,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 고른 것 중 건물을 지을 수 있는 유닛 (지휘관·일꾼) */
   private builders(): number[] {
-    return this.world.units
-      .filter((u) => this.unitInput.selected.has(u.id) && u.hp > 0 && canBuild(u) && isControllable(this.world, u))
-      .map((u) => u.id);
+    return this.world.units.filter((u) => this.unitInput.selected.has(u.id) && u.hp > 0 && canBuild(u)).map((u) => u.id);
   }
 
   private tutorialInput(): TutorialInput {

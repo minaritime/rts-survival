@@ -38,16 +38,6 @@ function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, do
   }
 }
 
-/** 칸 오른쪽 아래 숫자 (유지 수) */
-const COUNT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: 'sans-serif',
-  fontSize: '16px',
-  fontStyle: 'bold',
-  color: '#ffffff',
-  stroke: '#000000',
-  strokeThickness: 4,
-};
-
 /** 기호: 정지(네모), 취소(X), 공격(조준경), 쪽 넘기기, 내리기, 연구(upgradeSymbol + 단계 점) */
 function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell: Rect, enabled: boolean, level = 0): void {
   const cx = cell.x + cell.width / 2;
@@ -101,24 +91,6 @@ function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell:
     g.fillTriangle(cx - 9, cy + 5, cx + 9, cy + 5, cx, cy + 14);
     return;
   }
-  if (symbol === 'follow' || symbol === 'recall') {
-    // 따라와 = 깃발 쪽에서 지휘관 쪽으로 오는 화살표 셋, 돌아가 = 깃발로 가는 화살표
-    const color = symbol === 'follow' ? 0x73d13d : 0x69b1ff;
-    g.fillStyle(color, alpha);
-    const dir = symbol === 'follow' ? -1 : 1;
-    for (const dy of [-9, 0, 9]) {
-      const x0 = cx - dir * 4;
-      g.fillTriangle(x0 + dir * 10, cy + dy, x0 - dir * 2, cy + dy - 4, x0 - dir * 2, cy + dy + 4);
-    }
-    g.fillRect(dir > 0 ? cx + 9 : cx - 12, cy - 15, 3, 28);
-    g.fillTriangle(dir > 0 ? cx + 12 : cx - 9, cy - 15, dir > 0 ? cx + 21 : cx, cy - 11, dir > 0 ? cx + 12 : cx - 9, cy - 7);
-    return;
-  }
-  if (symbol === 'minus') {
-    g.fillStyle(0x8c8c8c, alpha);
-    g.fillRoundedRect(cx - 12, cy - 3, 24, 6, 2);
-    return;
-  }
   if (symbol === 'stop') {
     g.fillStyle(COLOR.dangerNum, alpha);
     g.fillRoundedRect(cx - 11, cy - 11, 22, 22, 3);
@@ -147,15 +119,12 @@ export function createCommandCard(
   const bg = fix(scene.add.graphics());
   const icons: Phaser.GameObjects.Image[][] = [];
   const badges: Phaser.GameObjects.Text[][] = [];
-  const counts: Phaser.GameObjects.Text[][] = [];
   for (let r = 0; r < COMMAND_GRID.rows; r++) {
     icons.push([]);
     badges.push([]);
-    counts.push([]);
     for (let c = 0; c < COMMAND_GRID.cols; c++) {
       icons[r]!.push(fix(scene.add.image(0, 0, iconKey('worker')).setVisible(false)));
       badges[r]!.push(fix(hotkeyBadge(scene, hotkeyOf(r, c))).setDepth(DEPTH.hud + 1));
-      counts[r]!.push(fix(scene.add.text(0, 0, '', COUNT_STYLE)).setOrigin(1, 1).setDepth(DEPTH.hud + 1).setVisible(false));
     }
   }
   // 말풍선 (버튼 위)
@@ -237,7 +206,7 @@ export function createCommandCard(
       }
       const buttons = commandsFor(world, selected, page);
       const hovered = isActive() ? buttonAt(world, selected, cursor) : undefined;
-      const key = `${buttons.map((b) => `${b.row}${b.col}${b.icon ?? b.symbol}${b.enabled}${b.level ?? ''}${b.count ?? ''}`).join(',')}|${hovered?.tooltip.title ?? ''}|${hovered?.tooltip.status ?? ''}`;
+      const key = `${buttons.map((b) => `${b.row}${b.col}${b.icon ?? b.symbol}${b.enabled}${b.level ?? ''}`).join(',')}|${hovered?.tooltip.title ?? ''}|${hovered?.tooltip.status ?? ''}`;
       if (key === drawnKey) return;
       drawnKey = key;
       bg.clear();
@@ -261,10 +230,6 @@ export function createCommandCard(
               .setVisible(true);
           } else icon.setVisible(false);
           if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled, button.level);
-          counts[r]![c]!
-            .setText(String(button?.count ?? ''))
-            .setVisible(button?.count !== undefined)
-            .setPosition(cell.x + cell.width - 3, cell.y + cell.height - 1);
           badges[r]![c]!
             .setText(button?.hotkey ?? hotkeyOf(r, c))
             .setVisible(button !== undefined)

@@ -304,14 +304,6 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - 점검 `tests/vehicles.test.ts`, `node scripts/shot-vehicles.mjs`
 - **남은 기획**: 비행장·비행 유닛, 고등 연구소, 전력(발전기)·대공포·감지탑·피난소, 결정. 맵 넓히기는 사용자와 의견 나누는 중
 
-## 지휘관만 조작 시제품 (2026-12-23 사용자 제안: RTS 색을 줄이고 서바이벌 쪽으로)
-- 기획은 기획.md 2-3. `world.autoControl` (기본 꺼짐), **1스테이지만 켬** (`GameScene.MODES` 의 `auto`). 튜토리얼은 아직 옛 RTS 조작을 가르침
-- sim: `systems/autoControl.ts`(0.5초마다 `stepAutoControl`, `stepProduction` 다음): `isControllable`(자동 판이면 지휘관만), `commandKeep`(유지 수 ±1, 줄이면 예약 환불), `commandFollow`·`commandRecall`·`hasFollowers`, 모자란 유닛 자동 예약. `autoWorkers.ts`(짓기 돕기 → 정제소 → 수리 → 미네랄), `autoSoldiers.ts`(깃발 지키기·따라가기). 수치 `data/autoControl.ts` 전부 임시
-- 새 필드: `Building.keep`(종류별 유지 수), `Unit.homeId`(나온 건물, production 이 넣음)·`following`. 깃발 = 건물 rally 점, 없으면 건물 앞 칸
-- 화면: 상자 고르기·명령은 `isControllable` 로 거름(`unitInput.myUnits`/`orderable`, `GameScene.builders`, 정지·지키기). 일꾼·병사를 누르면 정보만. 명령 칸: 지휘관 D = 따라와/돌아가(H 지키기 대신), 생산 건물 = 유닛 버튼(누르면 유지 +1, 칸 오른쪽 아래 숫자) + 아랫줄 −1(`CommandButton.count`, 기호 `follow`·`recall`·`minus`)
-- 점검 `tests/autoControl.test.ts`, `node scripts/shot-auto.mjs`(개발 서버 필요, 3장)
-- 남은 것: 손맛 의견 받기, 2·3스테이지 적용(차량 자동 고정·벙커 자동 탑승·거울 적), 튜토리얼 정리, 식량 유지비(수치표 먼저)
-
 ## GitHub 배포 (2026-11-25, 5단계 뒤 사용자 요청으로 앞당김)
 - 저장소 **minaritime/rts-survival (공개)**, 주소 **https://minaritime.github.io/rts-survival/**
 - **main 에 push 하면 자동 배포** (`.github/workflows/pages.yml`: `npm run check` 통과해야 올라감)

@@ -4,7 +4,6 @@ import { commandAttack, commandAttackMove, commandMove, commandSmart, nearestWal
 import type { Point } from '../sim/grid.ts';
 import type { Creature, Unit } from '../sim/entities.ts';
 import { buildingAt, commanderOf, nodeAt, type World } from '../sim/world.ts';
-import { isControllable } from '../sim/systems/autoControl.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import { unitScreenPos, type ScreenPoint } from './coords.ts';
 import { DEPTH, PALETTE } from './palette.ts';
@@ -128,13 +127,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   /** 내가 고른 것 중 살아 있는 내 유닛 (적 유닛은 살펴보기만 하고 명령은 안 받음) */
   const myUnits = (): number[] => {
     const world = deps.getWorld();
-    return world.units.filter((u) => selected.has(u.id) && u.hp > 0 && isControllable(world, u)).map((u) => u.id);
-  };
-  /** 명령을 받을 수 있는 고른 것: 내 건물 + 조작할 수 있는 유닛 (자동 판에서 일꾼·병사는 빠짐) */
-  const orderable = (): number[] => {
-    const world = deps.getWorld();
-    const units = new Set(myUnits());
-    return [...selected].filter((id) => units.has(id) || world.buildings.some((b) => b.id === id && b.owner === 'player'));
+    return world.units.filter((u) => selected.has(u.id) && u.hp > 0 && u.owner === 'player').map((u) => u.id);
   };
 
   scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -175,7 +168,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       const building = seenBuildingAt(world, t);
       const hidden = !building && buildingAt(world, t.x, t.y) !== undefined;
       if (hidden && hasUnits) commandMove(world, myUnits(), t);
-      else commandSmart(world, orderable(), t);
+      else commandSmart(world, [...selected], t);
       if (!hasUnits && !hasProducer) return;
       // 적 건물이면 빨강, 자원·건물을 찍었으면 노랑(그 칸 한가운데), 땅이면 초록(누른 자리)
       const center = { x: (t.x + 0.5) * TILE_SIZE, y: (t.y + 0.5) * TILE_SIZE };
@@ -208,7 +201,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     }
     if (!pointer.rightButtonDown() || !tile) return;
     const units = myUnits();
-    const ordered = units.length > 0 ? commandMove(world, units, tile) : commandSmart(world, orderable(), tile);
+    const ordered = units.length > 0 ? commandMove(world, units, tile) : commandSmart(world, [...selected], tile);
     if (ordered) pingAt(at, 'move');
   }
 
@@ -223,7 +216,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     const end = toWorld(deps.cursorAt());
     const picked =
       dragDistance(d) > DRAG_THRESHOLD
-        ? unitsInBox(ownUnits(world).filter((u) => isControllable(world, u)), d.startWorld, end, alpha).map((u) => u.id)
+        ? unitsInBox(ownUnits(world), d.startWorld, end, alpha).map((u) => u.id)
         : [clickPick(world, end, alpha)].filter((id): id is number => id !== undefined);
     selected = nextSelection(selected, picked, d.additive);
     targeting = false;
