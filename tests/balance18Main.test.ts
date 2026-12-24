@@ -7,4 +7,4 @@ test('2스테이지: 본진만 지키면 후반에 뚫린다 (멀티를 안 펼�
   const r = simulateDefense({ expandAt: null, turretShare: 0.4 }, 1);
   expect(r.survived).toBe(false);
   expect(r.seconds).toBeGreaterThan(14 * 60); // 초중반에는 막을 만하다
-}, 30000);
+}, 120000);

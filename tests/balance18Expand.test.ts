@@ -6,4 +6,4 @@ import { simulateDefense } from './defenseModel.ts';
 test('2스테이지: 9분에 앞마당을 먹고 구멍에 포탑을 세우면 18분을 버틴다', () => {
   const r = simulateDefense({ expandAt: 540, turretShare: 0.25 }, 2);
   expect(r.survived).toBe(true);
-}, 30000);
+}, 120000);

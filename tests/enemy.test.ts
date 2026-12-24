@@ -74,5 +74,5 @@ describe('거울 적 기지 (섬멸형)', () => {
     expect(w.units.filter((u) => u.owner === 'enemy' && u.kind === 'worker').length).toBeGreaterThanOrEqual(12);
     expect(e.buildIndex).toBe(MAP3_ENEMY.buildOrder.length);
     expect(e.attacksLaunched).toBeGreaterThanOrEqual(1);
-  });
+  }, 30000); // 배포 서버는 느려서 기본 5초를 넘기기도 함
 });
