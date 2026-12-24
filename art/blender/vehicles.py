@@ -107,6 +107,34 @@ def bunker(root):
     part('cube', 'feed_on', loc=(0, -0.79, 0.4), scale=(0.16, 0.01, 0.018), parent=root)
 
 
+def scout_tower(root):
+    """정찰탑 (1칸, 12/24): 네 다리 철탑 + 위 감시 상자 + 기울어진 레이더 접시 + 푸른 감지등. 포탑보다 가늘고 훨씬 높다"""
+    _pad(root, 1.0, 0.04, 'hull')
+    # 네 다리: 위로 갈수록 안쪽으로 모인다
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            leg = part('cube', 'gun', loc=(sx * 0.24, sy * 0.24, 0.62), scale=(0.035, 0.035, 0.6),
+                       rot=(sy * 0.13, -sx * 0.13, 0), parent=root)
+            common.bevel(leg, 0.01, 1)
+    # 가로대 두 층
+    for z, r in ((0.42, 0.25), (0.86, 0.19)):
+        for a in (0, math.pi / 2):
+            part('cube', 'steel', loc=(0, 0, z), scale=(r, 0.02, 0.02) if a == 0 else (0.02, r, 0.02), parent=root)
+    # 감시 상자와 난간
+    _box(root, 'armor', (0, 0, 1.32), (0.27, 0.27, 0.12), 0.03)
+    part('cube', 'visor', loc=(0, -0.275, 1.33), scale=(0.2, 0.008, 0.03), parent=root)
+    _box(root, 'hull', (0, 0, 1.46), (0.3, 0.3, 0.025), 0.01)
+    part('cube', 'visor_orange', loc=(0, -0.275, 1.23), scale=(0.24, 0.008, 0.012), parent=root)
+    # 레이더 접시 (남쪽 위로 기울여 화면에서 잘 보이게) + 받침
+    part('cyl', 'steel', vertices=10, loc=(0, 0.05, 1.56), scale=(0.04, 0.04, 0.09), parent=root)
+    part('uv', 'steel_light', segments=16, ring_count=8, loc=(0, 0.02, 1.7), scale=(0.3, 0.3, 0.07),
+         rot=(0.6, 0, 0), parent=root)
+    part('cyl', 'visor', vertices=10, loc=(0, -0.04, 1.75), scale=(0.05, 0.05, 0.03), rot=(0.6, 0, 0), parent=root)
+    # 꼭대기 감지등
+    part('cyl', 'gun', vertices=8, loc=(0.2, 0.15, 1.62), scale=(0.012, 0.012, 0.16), parent=root)
+    part('uv', 'visor', segments=8, ring_count=6, loc=(0.2, 0.15, 1.8), scale=(0.04, 0.04, 0.04), parent=root)
+
+
 # ---------- 차량 (앞쪽 +X) ----------
 def _wheel(root, x, y, r, width):
     part('cyl', 'suit', vertices=14, loc=(x, y, r), scale=(r, r, width), rot=(math.pi / 2, 0, 0), parent=root)

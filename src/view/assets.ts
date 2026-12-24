@@ -38,6 +38,7 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   vehicleLab: 'vehicle_lab',
   reinforcedWall: 'reinforced_wall',
   bunker: 'bunker',
+  scoutTower: 'scout_tower',
   scout: 'scout',
   tank: 'tank',
   tankSiege: 'tank_siege',
@@ -122,6 +123,8 @@ export const IMAGES = [
   'vehicle_lab',
   'reinforced_wall',
   'bunker',
+  // 정찰탑 (1칸이지만 높아서 그림 96x192)
+  'scout_tower',
   // 가스 분출구 (2x2, 그림 144x192)
   'geyser',
   // 짓는 중 (크기 공용 비계): 1칸, 2x2, 3x3
@@ -140,7 +143,7 @@ export interface SheetSpec {
 }
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
-export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3' } as const;
+export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4' } as const;
 export type MapName = keyof typeof TERRAIN_KEYS;
 
 export function preloadAssets(scene: Phaser.Scene): void {

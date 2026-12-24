@@ -8,7 +8,8 @@ import { BUILDING_ATTACK } from '../../data/combat.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
-import type { World } from '../../sim/world.ts';
+import { isFord, type World } from '../../sim/world.ts';
+import { BUILDING_SIGHT } from '../../data/vision.ts';
 import type { ControlGroups } from '../controlGroups.ts';
 
 /**
@@ -90,6 +91,8 @@ export function buildingRole(kind: BuildingKind): string {
       return '튼튼한 벽. 간이벽 위에 바로 올릴 수 있습니다';
     case 'bunker':
       return `보병 ${BUILDINGS.bunker.holds}명이 들어가 안에서 쏩니다. 사거리 +${BUNKER_RANGE_BONUS}`;
+    case 'scoutTower':
+      return `둘레 ${BUILDING_SIGHT.scoutTower}칸을 봅니다. 밤에도 시야가 줄지 않습니다`;
   }
 }
 
@@ -113,6 +116,12 @@ export function describeTile(world: World, tile: Point): SelectionText | null {
   if (f.geysers.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
     return { title: '가스 분출구', status: '위에 정제소를 지으면 일꾼이 가스를 떠 올 수 있습니다' };
   }
+  if (isFord(world, tile.x, tile.y)) {
+    return world.flood?.active
+      ? { title: '잠긴 여울', status: '물이 빠질 때까지 건널 수 없습니다' }
+      : { title: '여울', status: '걸어서 건널 수 있지만 물이 차오르면 막힙니다. 지을 수는 없습니다' };
+  }
+  if (world.map.features.water.some((p) => p.x === tile.x && p.y === tile.y)) return { title: '호수', status: '지나갈 수도, 지을 수도 없습니다' };
   if (!isPassable(world.map.grid, tile.x, tile.y)) return { title: '절벽', status: '지나갈 수도, 지을 수도 없습니다' };
   return null;
 }

@@ -159,6 +159,8 @@ JOBS = {
     'reinforced_wall': lambda out, n: static(out, n, vehicles.reinforced_wall, frame_tiles=2.0, frame_height=3.0,
                                           stretch=True),
     'bunker': lambda out, n: static(out, n, vehicles.bunker, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'scout_tower': lambda out, n: static(out, n, vehicles.scout_tower, frame_tiles=2.0, frame_height=4.0,
+                                      stretch=True),
     'scout': lambda out, n: directional(out, n, vehicles.scout, scale=1.35),
     # 고정 모드는 받침다리와 든 포신이 커서 3x3칸 그림 (assets.ts SHEETS 의 size)
     'tank': lambda out, n: turreted(out, n, vehicles.tank, scale=1.15),

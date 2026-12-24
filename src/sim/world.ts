@@ -22,6 +22,7 @@ import { stepProduction } from './systems/production.ts';
 import { stepResearch } from './research.ts';
 import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepNight, type NightState } from './night.ts';
+import { stepFlood, type FloodState } from './flood.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepUnits } from './systems/units.ts';
 import { stepBunkers } from './systems/bunker.ts';
@@ -194,6 +195,10 @@ export interface World {
   vision: Vision | null;
   /** 밤 위협 (night.ts). 없는 스테이지는 null */
   night: NightState | null;
+  /** 물 차오름 위협 (flood.ts). 없는 스테이지는 null */
+  flood: FloodState | null;
+  /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
+  readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
   readonly objective: Objective;
   /** 거울 적. 생존형 맵에서는 null */
@@ -250,6 +255,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     lockedBuildings: new Set(),
     vision: null,
     night: null,
+    flood: null,
+    fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
@@ -305,7 +312,14 @@ export function entranceDirections(world: World): Direction[] {
 
 /** 유닛이 이 칸을 밟을 수 있는지 (지형 + 자원·건물) */
 export function isWalkable(world: World, x: number, y: number): boolean {
-  return isPassable(world.map.grid, x, y) && !world.occupied.has(tileIndex(world.map.grid, x, y));
+  if (!isPassable(world.map.grid, x, y)) return false;
+  const i = tileIndex(world.map.grid, x, y);
+  return !world.occupied.has(i) && !(world.flood?.active === true && world.fords.has(i));
+}
+
+/** 여울 칸인지 (물이 찼든 말랐든) */
+export function isFord(world: World, x: number, y: number): boolean {
+  return inBounds(world.map.grid, x, y) && world.fords.has(tileIndex(world.map.grid, x, y));
 }
 
 /**
@@ -446,6 +460,7 @@ export function stepWorld(world: World): void {
   const now = elapsedSeconds(world);
   // 낮·밤을 먼저 정해야 이 틱의 공격·시야가 맞는다
   stepNight(world, now);
+  stepFlood(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);

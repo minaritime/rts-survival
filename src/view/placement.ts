@@ -23,6 +23,7 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   vehicleLab: { done: 'vehicle_lab', frame: 'frame_2' },
   reinforcedWall: { done: 'reinforced_wall', frame: 'frame_1' },
   bunker: { done: 'bunker', frame: 'frame_2' },
+  scoutTower: { done: 'scout_tower', frame: 'frame_1' },
 };
 
 export interface Placement {

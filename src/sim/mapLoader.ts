@@ -10,7 +10,11 @@ export type TileKind =
   | 'geyser'
   | 'entranceNorth'
   | 'entranceEast'
-  | 'entranceWest';
+  | 'entranceWest'
+  /** 깊은 물: 늘 막힘 (4맵 호수) */
+  | 'water'
+  /** 여울: 평소엔 걸어서 건너지만 물이 차오르면 막힘 (sim/flood.ts). 짓지는 못함 */
+  | 'ford';
 
 export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   '.': 'ground',
@@ -22,6 +26,8 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   N: 'entranceNorth',
   E: 'entranceEast',
   W: 'entranceWest',
+  '~': 'water',
+  ',': 'ford',
 };
 
 export interface MapFeatures {
@@ -30,6 +36,10 @@ export interface MapFeatures {
   readonly debris: readonly Point[];
   /** 가스 분출구 (2x2, 왼쪽 위 칸). 정제소를 그 위에 짓는다 */
   readonly geysers: readonly Point[];
+  /** 여울 칸 (물이 차면 막힘). 없는 지도는 빈 목록 */
+  readonly fords: readonly Point[];
+  /** 깊은 물 칸 (늘 막힘, 설명·미니맵용) */
+  readonly water: readonly Point[];
   readonly entrances: {
     readonly north: readonly Point[];
     readonly east: readonly Point[];
@@ -38,7 +48,7 @@ export interface MapFeatures {
 }
 
 export interface MapDef {
-  /** 지형만 (절벽만 막힘). 자원·건물이 칸을 막는 것은 규칙 쪽에서 따로 다룬다 */
+  /** 지형만 (절벽·깊은 물만 막힘). 자원·건물이 칸을 막는 것은 규칙 쪽에서 따로 다룬다 */
   readonly grid: Grid;
   readonly features: MapFeatures;
 }
@@ -86,7 +96,7 @@ export function parseMap(rows: readonly string[]): MapDef {
   const starts = collect(kinds, 'start');
   if (starts.length !== 1) throw new Error(`시작 지점(S)은 1개여야 하는데 ${starts.length}개`);
 
-  const grid = createGrid(kinds[0]!.length, kinds.length, (x, y) => kinds[y]![x] !== 'cliff');
+  const grid = createGrid(kinds[0]!.length, kinds.length, (x, y) => kinds[y]![x] !== 'cliff' && kinds[y]![x] !== 'water');
 
   return {
     grid,
@@ -95,6 +105,8 @@ export function parseMap(rows: readonly string[]): MapDef {
       minerals: collect(kinds, 'mineral'),
       debris: collect(kinds, 'debris'),
       geysers: collectGeysers(kinds),
+      fords: collect(kinds, 'ford'),
+      water: collect(kinds, 'water'),
       entrances: {
         north: collect(kinds, 'entranceNorth'),
         east: collect(kinds, 'entranceEast'),

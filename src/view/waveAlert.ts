@@ -3,6 +3,7 @@ import { TILE_SIZE } from '../data/constants.ts';
 import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
 import { nextNightChange, nightWarning } from '../sim/night.ts';
+import { floodWarning, nextFloodChange } from '../sim/flood.ts';
 import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
@@ -64,11 +65,26 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const monsterIcon = fix(scene.add.image(0, ROW_Y + 11, iconKey('swarm')).setDisplaySize(26, 26));
   const waveText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const nightText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const floodText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText]) o.setVisible(false);
+  };
+
+  /** 물결 세 줄 (물 차오름). full 이면 진하게 (잠긴 동안) */
+  const drawWaves = (x: number, y: number, full: boolean, alpha: number): void => {
+    top.lineStyle(5, 0x000000, 0.7 * alpha);
+    for (let i = 0; i < 3; i++) waveLine(x, y + 4 + i * 6);
+    top.lineStyle(2.5, full ? 0x69b1ff : 0xbfbfbf, alpha);
+    for (let i = 0; i < 3; i++) waveLine(x, y + 4 + i * 6);
+  };
+  const waveLine = (x: number, y: number): void => {
+    top.beginPath();
+    top.moveTo(x, y);
+    for (let s = 1; s <= 8; s++) top.lineTo(x + s * 2.5, y + Math.sin((s / 8) * Math.PI * 2) * 2);
+    top.strokePath();
   };
 
   /** 모래시계 (글 대신) */
@@ -169,6 +185,8 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const now = elapsedSeconds(world);
       const nightSoon = nightWarning(world, now);
       const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
+      const floodSoon = floodWarning(world, now);
+      const flood = world.flood ? { active: world.flood.active, left: nextFloodChange(now).at - now } : null;
 
       const warning = waveWarning(world, now);
       warning?.directions.forEach((d, i) => {
@@ -184,6 +202,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const blocks: number[] = [];
       if (survive !== null) blocks.push(22 + 58);
       if (night) blocks.push(26 + 58);
+      if (flood) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
       let x = width / 2 - total / 2;
@@ -200,6 +219,18 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         nightText
           .setText(formatClock(Math.ceil(night.left)))
           .setColor(night.active ? '#adc6ff' : nightSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
+      }
+      if (flood) {
+        // 물결 + 잠기거나 빠지기까지. 30초 안에 잠기면 깜박임
+        const pulse = floodSoon !== null ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        drawWaves(x + 1, ROW_Y + 1, flood.active, pulse);
+        floodText
+          .setText(formatClock(Math.ceil(flood.left)))
+          .setColor(flood.active ? '#69b1ff' : floodSoon !== null ? COLOR.warning : COLOR.text)
           .setAlpha(pulse)
           .setPosition(x + 26, ROW_Y)
           .setVisible(true);

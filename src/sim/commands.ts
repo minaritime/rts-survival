@@ -9,7 +9,7 @@ import { clearSite } from './systems/construction.ts';
 import { inBounds, type Point } from './grid.ts';
 import { gateBreaker, pathToward, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
-import { addBuilding, buildingAt, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
+import { addBuilding, buildingAt, isFord, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
 import { enqueue, issue, reorder, willQueue } from './orderQueue.ts';
 
@@ -155,6 +155,7 @@ export function tooCloseToResource(world: World, kind: BuildingKind, x: number, 
 
 /** 이 칸이 비었거나, 그 건물을 바로 올릴 수 있는 다 지은 내 건물이 있는지 (강화벽 ← 간이벽) */
 export function isBuildableTile(world: World, kind: BuildingKind, x: number, y: number): boolean {
+  if (isFord(world, x, y)) return false; // 여울은 물이 마른 동안에도 못 짓는다
   return isWalkable(world, x, y) || replaceable(world, kind, { x, y }) !== undefined;
 }
 

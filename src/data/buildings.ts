@@ -13,7 +13,8 @@ export type BuildingKind =
   | 'factory'
   | 'vehicleLab'
   | 'reinforcedWall'
-  | 'bunker';
+  | 'bunker'
+  | 'scoutTower';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -110,6 +111,11 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     over: 'barricade',
   },
   bunker: { name: '벙커', width: 2, height: 2, mineral: 100, buildSeconds: 30, maxHp: 400, requires: ['barracks'], holds: 4 },
+  /**
+   * 정찰탑 (12/24 사용자 요청: 넓은 시야를 가진 건물). 기획서 6장의 감지탑 값(75+가스 25, 체력 200, 20초, 시야 12칸, 밤에도 그대로).
+   * 기획서는 발전기가 있어야 짓지만 전력은 5맵부터라 지금은 사령부만 있으면 된다. 크기 1칸은 임시
+   */
+  scoutTower: { name: '정찰탑', width: 1, height: 1, mineral: 75, gas: 25, buildSeconds: 20, maxHp: 200, requires: ['commandCenter'] },
 };
 
 /** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
@@ -119,7 +125,7 @@ export const BUNKER_RANGE_BONUS = 1;
  * 처음부터 열려 있지 않은 건물: 그 스테이지가 열어 줘야 짓는다.
  * 차량 단계는 기획서에서 2맵을 깬 보상·연구 포인트지만, 캠페인이 아직 없어 가스가 나오는 2맵부터 연다 (2026-12-21)
  */
-export const STAGE_UNLOCKS: readonly BuildingKind[] = ['factory', 'vehicleLab', 'reinforcedWall', 'bunker'];
+export const STAGE_UNLOCKS: readonly BuildingKind[] = ['factory', 'vehicleLab', 'reinforcedWall', 'bunker', 'scoutTower'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

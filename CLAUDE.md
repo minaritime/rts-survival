@@ -20,6 +20,15 @@
 - 2맵 밸런스 측정(`tests/defenseModel.ts`)은 지휘관 죽음 대신 **본진 사령부를 잃으면 뚫림**으로 봄. 12/23 잰 값: 본진만 = 시드 1·3·4 뚫림(17:51~18:00), 앞마당 = 4판 다 버팀 (전과 같음)
 - 화면 점검 `node scripts/screenshot.mjs`(새로 씀, 10장: 시작 기지·끌어 고르기·채집·F1·일꾼·병영·1스테이지 공격·승리)
 
+## 4스테이지 호숫가 + 정찰탑 (2026-12-24 사용자 요청: 나머지 스테이지를 4번부터 하나씩)
+- 사용자 결정: 4번부터 차례로 한 스테이지씩 완성·배포. 식량 때문에 사라진 특징은 다른 위협으로 바꿈. 판 고르기는 지금처럼 목록에 더하고, 깨면 다음이 열리는 방식은 나중에 따로
+- 지도 `src/maps/map4.ts` (초안 그림을 보여 주고 확정, 머리 주석에 구멍·입구·자원 자리). 새 지도 글자 `~` 깊은 물(늘 막힘, `features.water`), `,` 여울(`features.fords`, `world.fords`). 지형 `npm run art:terrain4` (`render_terrain.py` 테마 `lake` = 숲 + `build_water`)
+- **물 차오름** (`sim/flood.ts`, 수치 `data/environment.ts FLOOD`, 임시): 4:00 부터 6분마다 2분 여울이 잠김. `world.isWalkable` 이 잠긴 여울을 막고, 잠기는 순간 여울 위 유닛·괴물은 뭍으로 밀려나며 길을 다시 찾음. 여울에는 늘 못 지음(`isBuildableTile`). 화면: 잠긴 여울은 물빛(`view/floodDraw.ts`, 30초 전 깜박임), 위 가운데 줄에 물결 + 바뀌기까지 시간(`waveAlert`). `ModeSpec.flood`
+- 공격 `STAGE4_WAVES` = 2맵과 같은 수치 (더 세게 하면 자동 수비 8판이 모두 뚫림). 자동 수비 `tests/defenseModel.ts` 는 지도별 `DefenseLayout`(MAP2_LAYOUT·MAP4_LAYOUT)로 나눔. 4맵은 뒷문에 서쪽 괴물과 물이 찬 동안 돌아오는 북쪽 괴물이 같이 와서 두 몫을 지킴. 앞마당 북문은 재 보고 3칸 → 2칸으로 좁힘
+- 가스: 본진·앞마당 분출구 모두 미네랄 곁 사령부 자리에서 2맵 본진과 같은 거리 (일꾼 셋이 쉬지 않고 번갈아)
+- **정찰탑** `scoutTower` (기획서 감지탑 값: 75+가스 25, 20초, 체력 200, 시야 12, 밤에도 그대로 `data/vision.NIGHT_SIGHTED`): 1칸, 사령부만 있으면, `STAGE_UNLOCKS`(2맵부터). 고급 건물 쪽 Z. 그림 `vehicles.scout_tower`(그림 96x192). 거울 적은 안 씀
+- 점검 `tests/stage4.test.ts`, `tests/balance18Lake.test.ts`, `node scripts/shot-stage4.mjs`(개발 서버 필요, 6장). 다음 = 5번 설원(전력·발전기·대공포·비행 괴물, 혹한은 식량 대신 다른 효과로)
+
 ## Shift 예약 (2026-12-24 사용자 요청: 짓기뿐 아니라 어떤 명령이든, 10개까지)
 - `Unit.orderQueue: Order[]` (옛 `buildQueue` 대신), 최대 `ORDER_QUEUE_MAX`(10, `data/units.ts`). 넘치면 무시
 - `sim/orderQueue.ts`: `issue(unit, order, queue)` 가 예약 또는 바로 바꾸기(줄 비움). 끝이 없는 일(쉬기·채집·가스·지키기) 중이고 줄이 비었으면 Shift 여도 바로 바꾼다. 일이 끝나 goIdle 되면 다음 틱 `stepUnits` 가 `startQueued` (이동은 그때 길 찾기)

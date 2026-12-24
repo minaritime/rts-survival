@@ -28,7 +28,12 @@ export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
   vehicleLab: 6,
   reinforcedWall: 3,
   bunker: 8,
+  /** 기획서 감지탑 값 */
+  scoutTower: 12,
 };
+
+/** 스스로 빛을 내 밤에도 시야가 줄지 않는 건물 (기획.md 9장: 밤의 대응 = 감지탑) */
+export const NIGHT_SIGHTED: readonly BuildingKind[] = ['scoutTower'];
 
 /** 짓는 중인 건물은 이만큼만 본다 */
 export const UNFINISHED_SIGHT = 3;

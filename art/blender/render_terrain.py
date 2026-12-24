@@ -1,7 +1,7 @@
 """
 지도 한 장 전체(바닥 + 절벽 + 괴물 입구)를 찍는다.
   blender -b -P render_terrain.py -- <지도 .ts 파일> <출력.png> [샘플 수] [테마]
-테마: rock(기본, 바위 절벽) / forest(2맵 숲: # 칸이 빽빽한 침엽수, 바닥은 이끼 낀 흙)
+테마: rock(기본, 바위 절벽) / forest(2맵 숲: # 칸이 빽빽한 침엽수, 바닥은 이끼 낀 흙) / lake(4맵 호숫가: 숲 + ~ 깊은 물 + , 얕은 여울)
 
 칸 (c, r) 은 Blender 늘리기 전 좌표로 x ∈ [c, c+1], y ∈ [-(r+1), -r] (r 이 클수록 남쪽).
 장면은 남북으로 늘려 찍으므로(common.STRETCH_Y) 바닥 칸이 그림에서 정확히 TILE_PX 정사각형이 된다.
@@ -41,6 +41,8 @@ GROUND_COLORS = {
     'rock': ((0.008, 0.01, 0.016, 1), (0.035, 0.038, 0.048, 1), (0.07, 0.055, 0.042, 1)),
     # 숲: 검푸른 흙 + 이끼 얼룩 (밤 숲이라 어둡게, 유닛이 묻히지 않을 만큼)
     'forest': ((0.008, 0.012, 0.01, 1), (0.03, 0.042, 0.03, 1), (0.03, 0.06, 0.03, 1)),
+    # 호숫가: 숲보다 조금 밝고 축축한 모래 얼룩
+    'lake': ((0.01, 0.013, 0.012, 1), (0.034, 0.042, 0.036, 1), (0.06, 0.055, 0.04, 1)),
 }
 
 
@@ -264,6 +266,77 @@ def leaf_material():
     return m
 
 
+def water_material(name, dark, light, roughness, ripple):
+    """수면: 큰 얼룩(두 빛깔) + 잔물결 요철. ripple = 요철 세기"""
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except AttributeError:
+        pass
+    nt = m.node_tree
+    nodes = nt.nodes
+    bsdf = nodes.get('Principled BSDF')
+    bsdf.inputs['Roughness'].default_value = roughness
+    coord = nodes.new('ShaderNodeTexCoord')
+    patches = nodes.new('ShaderNodeTexNoise')
+    patches.inputs['Scale'].default_value = 0.35
+    patches.inputs['Detail'].default_value = 4.0
+    link(nt, coord.outputs['Object'], patches.inputs['Vector'])
+    ramp = nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = (*dark, 1)
+    ramp.color_ramp.elements[1].position = 0.7
+    ramp.color_ramp.elements[1].color = (*light, 1)
+    link(nt, patches.outputs['Fac'], ramp.inputs['Fac'])
+    link(nt, ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    # 잔물결: 한쪽으로 늘린 무늬 (바람 방향)
+    mapping = nodes.new('ShaderNodeMapping')
+    mapping.inputs['Scale'].default_value = (1.0, 3.5, 1.0)
+    link(nt, coord.outputs['Object'], mapping.inputs['Vector'])
+    waves = nodes.new('ShaderNodeTexNoise')
+    waves.inputs['Scale'].default_value = 2.2
+    waves.inputs['Detail'].default_value = 5.0
+    link(nt, mapping.outputs['Vector'], waves.inputs['Vector'])
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = ripple
+    link(nt, waves.outputs['Fac'], bump.inputs['Height'])
+    link(nt, bump.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+
+
+def build_water(rows, root, rng):
+    """
+    ~ 칸 = 깊은 물 (검푸르고 매끈한 수면), , 칸 = 마른 여울 (젖은 모래 + 얕은 물웅덩이 + 징검돌).
+    물이 차오른 모습은 게임 화면이 여울 위에 물빛을 덮어 그린다 (view/floodDraw.ts)
+    """
+    deep, shallow, stones, glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            cx, cy = c + 0.5, -(r + 0.5)
+            if ch == '~':
+                bmesh.ops.create_cube(deep, size=2.0, matrix=Matrix.Translation((cx, cy, 0.012))
+                                      @ Matrix.Diagonal((0.5, 0.5, 0.004, 1)))
+                # 물가(옆이 뭍) 칸에는 빛나는 물풀을 조금
+                near_land = any(rows[r + dr][c + dc] not in '~,' for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                if 0 <= r + dr < len(rows) and 0 <= c + dc < len(row))
+                if near_land and rng.random() < 0.3:
+                    s = rng.uniform(0.03, 0.05)
+                    rough_boulder(glow, Vector((cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), 0.02)), s, s * 0.4, rng, 0.01)
+            elif ch == ',':
+                bmesh.ops.create_cube(shallow, size=2.0, matrix=Matrix.Translation((cx, cy, 0.008))
+                                      @ Matrix.Diagonal((0.5, 0.5, 0.003, 1)))
+                for _ in range(rng.randint(2, 4)):
+                    s = rng.uniform(0.06, 0.13)
+                    rough_boulder(stones, Vector((cx + rng.uniform(-0.38, 0.38), cy + rng.uniform(-0.38, 0.38), s * 0.25)),
+                                  s, s * 0.5, rng)
+    add_mesh_object('deep_water', deep, water_material('deep_water', (0.003, 0.012, 0.035), (0.01, 0.04, 0.08), 0.08, 0.35), root)
+    # 여울: 젖은 모래와 얕은 물이 섞인 빛 (깊은 물보다 훨씬 밝아 건널 수 있는 길로 읽히게)
+    add_mesh_object('ford', shallow, water_material('ford', (0.05, 0.05, 0.04), (0.07, 0.11, 0.12), 0.3, 0.2), root)
+    add_mesh_object('ford_stones', stones, rock_material(), root)
+    add_mesh_object('water_glow', glow, common.material('water_glow', (0.0, 0.15, 0.2), roughness=0.4, emission=(0.1, 0.8, 1.0),
+                                                        emission_strength=2.0), root)
+
+
 def build_pebbles(rows, root, rng):
     """빈 땅에 작은 돌을 흩어 놓아 바닥이 밋밋하지 않게"""
     bm = bmesh.new()
@@ -322,10 +395,12 @@ def main():
     ground.parent = root
     ground.data.materials.append(ground_material(theme))
 
-    if theme == 'forest':
+    if theme in ('forest', 'lake'):
         build_forest(rows, root, rng)
     else:
         build_cliffs(rows, root, rng)
+    if any(ch in '~,' for row in rows for ch in row):
+        build_water(rows, root, rng)
     build_pebbles(rows, root, rng)
     build_entrances(rows, root)
 

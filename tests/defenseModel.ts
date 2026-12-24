@@ -3,6 +3,8 @@ import { TICKS_PER_SECOND } from '../src/data/constants.ts';
 import type { BuildingKind } from '../src/data/buildings.ts';
 import type { TrainableKind } from '../src/data/units.ts';
 import { MAP2_ROWS } from '../src/maps/map2.ts';
+import { MAP4_ROWS } from '../src/maps/map4.ts';
+import { enableFlood } from '../src/sim/flood.ts';
 import { commandAttackMove } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Building } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
@@ -29,14 +31,60 @@ const GAS_PER_MINUTE = 80;
 const ARMY_AT_FIRST_WAVE = 8;
 /** 건물에서 이만큼 안에 들어온 괴물만 쫓는다 (구멍 밖까지 쫓아 나가 넓은 데서 싸우지 않게) */
 const CHASE = 6;
-/** 포탑 자리: 본진 뒷문 안쪽·앞마당으로 이어진 입구, 앞마당 북쪽·동쪽 구멍 안쪽 (2026-12-22 새 2맵) */
-const MAIN_TURRETS = [[11, 28], [19, 31], [19, 35], [6, 28], [17, 29], [17, 35], [13, 28], [19, 33], [4, 29], [15, 29], [19, 37], [15, 33]] as const;
-const EXPANSION_TURRETS = [[30, 28], [35, 28], [42, 35], [42, 40], [33, 30], [40, 37]] as const;
-const MAIN_POST = { x: 18, y: 33 };
-/** 이보다 동쪽이면 앞마당 쪽 (본진과 앞마당 사이 숲띠) */
-const MAP_MIDDLE = 22;
-const EXPANSION_POST = { x: 36, y: 34 };
-const EXPANSION_CENTER = { x: 30, y: 40 };
+type Spot = readonly [number, number];
+type Post = { readonly x: number; readonly y: number };
+
+/** 지도마다 다른 자리 (12/24 4맵을 재려고 나눔) */
+export interface DefenseLayout {
+  readonly rows: readonly string[];
+  readonly mainCenter: Post;
+  readonly mainBuildings: readonly (readonly [BuildingKind, number, number])[];
+  /** 포탑 자리: 앞의 둘은 처음부터 */
+  readonly mainTurrets: readonly Spot[];
+  readonly expansionTurrets: readonly Spot[];
+  readonly mainPost: Post;
+  readonly expansionPost: Post;
+  readonly expansionCenter: Post;
+  /** 이보다 동쪽이면 앞마당 쪽 (본진과 앞마당 사이 숲띠) */
+  readonly middle: number;
+  /** 지키는 자리: 구멍 안쪽. 앞마당이 없으면 뒷문과 앞마당으로 이어진 입구, 있으면 기지의 구멍 전부 */
+  readonly mainGuard: readonly Post[];
+  readonly fullGuard: readonly Post[];
+  /** 물 차오름 (4맵) */
+  readonly flood?: boolean;
+}
+
+/** 2026-12-22 새 2맵: 본진 뒷문 안쪽·앞마당으로 이어진 입구, 앞마당 북쪽·동쪽 구멍 안쪽 */
+export const MAP2_LAYOUT: DefenseLayout = {
+  rows: MAP2_ROWS,
+  mainCenter: { x: 7, y: 33 },
+  mainBuildings: [['barracks', 12, 38], ['barracks', 16, 38], ['supplyDepot', 7, 38], ['supplyDepot', 9, 40], ['infantryLab', 12, 42]],
+  mainTurrets: [[11, 28], [19, 31], [19, 35], [6, 28], [17, 29], [17, 35], [13, 28], [19, 33], [4, 29], [15, 29], [19, 37], [15, 33]],
+  expansionTurrets: [[30, 28], [35, 28], [42, 35], [42, 40], [33, 30], [40, 37]],
+  mainPost: { x: 18, y: 33 },
+  expansionPost: { x: 36, y: 34 },
+  expansionCenter: { x: 30, y: 40 },
+  middle: 22,
+  mainGuard: [{ x: 10, y: 30 }, { x: 19, y: 34 }],
+  fullGuard: [{ x: 10, y: 30 }, { x: 33, y: 30 }, { x: 41, y: 38 }],
+};
+
+/** 4맵 호숫가 (12/24): 본진 뒷문 x8~9, 앞마당 북문 x33~35, 동문 y38~40. 본진과 앞마당 사이는 y36~41 로 열림 */
+export const MAP4_LAYOUT: DefenseLayout = {
+  rows: MAP4_ROWS,
+  mainCenter: { x: 6, y: 36 },
+  mainBuildings: [['barracks', 12, 39], ['barracks', 16, 39], ['supplyDepot', 11, 44], ['supplyDepot', 14, 44], ['infantryLab', 16, 43]],
+  mainTurrets: [[10, 33], [19, 36], [19, 39], [12, 33], [17, 36], [4, 42], [14, 33], [6, 33], [15, 33], [15, 36]],
+  expansionTurrets: [[32, 33], [36, 33], [43, 37], [43, 40], [34, 35], [41, 38]],
+  mainPost: { x: 18, y: 38 },
+  expansionPost: { x: 34, y: 37 },
+  expansionCenter: { x: 30, y: 41 },
+  middle: 22,
+  mainGuard: [{ x: 9, y: 34 }, { x: 20, y: 38 }],
+  // 뒷문에는 서쪽 괴물과 물이 찬 동안 돌아오는 북쪽 괴물이 같이 오므로 두 몫을 둔다
+  fullGuard: [{ x: 9, y: 34 }, { x: 10, y: 34 }, { x: 34, y: 34 }, { x: 43, y: 39 }],
+  flood: true,
+};
 
 export interface DefenseResult {
   readonly survived: boolean;
@@ -55,16 +103,12 @@ function put(w: World, kind: BuildingKind, x: number, y: number): Building {
   return b;
 }
 
-/** 지키는 자리: 구멍 안쪽. 앞마당이 없으면 뒷문과 앞마당으로 이어진 입구, 있으면 뒷문과 앞마당 구멍 둘 */
-const MAIN_GUARD = [{ x: 10, y: 30 }, { x: 19, y: 34 }] as const;
-const FULL_GUARD = [{ x: 10, y: 30 }, { x: 33, y: 30 }, { x: 41, y: 38 }] as const;
-
 /** 본진과 앞마당은 붙어 있어 한 기지처럼 지킨다: 쉬는 병력은 구멍 안쪽에 서 있다가 기지 안으로 들어온 괴물을 친다 */
-function rally(w: World, expansionAlive: boolean): void {
+function rally(w: World, layout: DefenseLayout, expansionAlive: boolean): void {
   const threats = w.creatures.filter((c) => !c.retreating && w.buildings.some((b) => distanceToBuilding(b, c.x, c.y) <= CHASE));
   for (const u of w.units) {
     if (u.order.type !== 'idle' || u.engageId !== null) continue;
-    const posts = expansionAlive ? FULL_GUARD : MAIN_GUARD;
+    const posts = expansionAlive ? layout.fullGuard : layout.mainGuard;
     const near = threats
       .map((c) => ({ c, d: Math.hypot(c.x - u.x, c.y - u.y) }))
       .sort((p, q) => p.d - q.d)[0];
@@ -73,23 +117,27 @@ function rally(w: World, expansionAlive: boolean): void {
   }
 }
 
-export function simulateDefense(economy: Economy, seed: number, plan: WavePlan = STAGE2_WAVES): DefenseResult {
-  const w = createWorld(parseMap(MAP2_ROWS), seed, null, false);
+export function simulateDefense(economy: Economy, seed: number, plan: WavePlan = STAGE2_WAVES, layout: DefenseLayout = MAP2_LAYOUT): DefenseResult {
+  const w = createWorld(parseMap(layout.rows), seed, null, false);
   startWaves(w, plan);
+  if (layout.flood) enableFlood(w);
+  const MAIN_TURRETS = layout.mainTurrets;
+  const EXPANSION_TURRETS = layout.expansionTurrets;
+  const MAP_MIDDLE = layout.middle;
   // 첫 공격 30초 전부터 본다 (그 앞은 아무 일도 없음)
   w.tick = (plan.firstSeconds - 30) * TICKS_PER_SECOND;
-  put(w, 'commandCenter', 7, 33);
-  for (const [k, x, y] of [['barracks', 12, 38], ['barracks', 16, 38], ['supplyDepot', 7, 38], ['supplyDepot', 9, 40], ['infantryLab', 12, 42]] as const) put(w, k, x, y);
+  put(w, 'commandCenter', layout.mainCenter.x, layout.mainCenter.y);
+  for (const [k, x, y] of layout.mainBuildings) put(w, k, x, y);
   let army = 0;
   let gas = 0;
   let turrets = 0;
   let spentUpgrades = 0;
   const add = (kind: TrainableKind, atExpansion: boolean): void => {
-    const p = atExpansion ? EXPANSION_POST : MAIN_POST;
+    const p = atExpansion ? layout.expansionPost : layout.mainPost;
     w.units.push(createTrainedUnit(w.nextId++, kind, { x: p.x + (w.nextId % 4), y: p.y + (w.nextId % 3) }));
   };
-  put(w, 'turret', ...MAIN_TURRETS[0]);
-  put(w, 'turret', ...MAIN_TURRETS[1]);
+  put(w, 'turret', ...MAIN_TURRETS[0]!);
+  put(w, 'turret', ...MAIN_TURRETS[1]!);
   turrets = 2;
   for (let i = 0; i < ARMY_AT_FIRST_WAVE; i++) add('rifleman', false);
 
@@ -101,8 +149,8 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
     // 본진 사령부를 잃으면 뚫린 것으로 본다 (12/23 전에는 본진 안 지휘관이 죽으면 패배였다)
     if (!mainAlive) break;
     if (economy.expandAt !== null && Math.abs(now - economy.expandAt) < 0.5) {
-      put(w, 'commandCenter', EXPANSION_CENTER.x, EXPANSION_CENTER.y);
-      put(w, 'turret', ...EXPANSION_TURRETS[0]);
+      put(w, 'commandCenter', layout.expansionCenter.x, layout.expansionCenter.y);
+      put(w, 'turret', ...EXPANSION_TURRETS[0]!);
     }
     const expansionAlive = w.buildings.some((b) => b.kind === 'commandCenter' && b.x >= MAP_MIDDLE);
     // 확장에 쓴 돈만큼 그 앞 2분은 군대가 덜 는다
@@ -135,7 +183,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
       army -= kind === 'rifleman' || kind === 'medic' ? 50 : 75;
       trained += 1;
     }
-    rally(w, expansionAlive);
+    rally(w, layout, expansionAlive);
   }
   return {
     survived: w.outcome !== 'defeat' && w.buildings.some((b) => b.kind === 'commandCenter' && b.x < MAP_MIDDLE),

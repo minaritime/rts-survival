@@ -1,5 +1,5 @@
 import { NIGHT } from '../data/environment.ts';
-import { BUILDING_SIGHT, UNFINISHED_SIGHT, UNIT_SIGHT, VISION_REFRESH_SECONDS } from '../data/vision.ts';
+import { BUILDING_SIGHT, NIGHT_SIGHTED, UNFINISHED_SIGHT, UNIT_SIGHT, VISION_REFRESH_SECONDS } from '../data/vision.ts';
 import type { Building, Unit } from './entities.ts';
 import type { World } from './world.ts';
 
@@ -48,7 +48,7 @@ function unitSight(world: World, unit: Unit): number {
 
 function buildingSight(world: World, b: Building): number {
   if (!b.complete) return UNFINISHED_SIGHT * sightScale(world, false);
-  return BUILDING_SIGHT[b.kind] * sightScale(world, false);
+  return BUILDING_SIGHT[b.kind] * sightScale(world, NIGHT_SIGHTED.includes(b.kind));
 }
 
 /** 환경 위협이 시야를 줄이는 배율. glows = 스스로 빛나는 것은 안 줄어듦 */

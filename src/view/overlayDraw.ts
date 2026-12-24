@@ -12,6 +12,7 @@ import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
 import { drawCarry, drawOrderQueue } from './unitMarks.ts';
+import { drawFords } from './floodDraw.ts';
 
 /** 유닛 그림 위·아래에 얹는 표시: 발밑 선택 고리(그림보다 아래), 머리 위 작업 진행 막대(맨 위) */
 function drawSelection(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number = PALETTE.selection): void {
@@ -243,6 +244,7 @@ export function drawOverlays(
 ): void {
   ground.clear();
   top.clear();
+  drawFords(ground, world);
   // 고른 자원: 발밑 고리 / 살펴보는 칸: 칸 테두리
   for (const n of world.nodes) if (selectedIds.has(n.id)) drawSelection(ground, tileToPx(n.x), tileToPx(n.y));
   if (inspected) {

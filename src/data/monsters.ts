@@ -119,6 +119,26 @@ export const STAGE1_WAVES: WavePlan = {
  * 2026-12-21 사용자 요청으로 올림 (전에는 75초마다 8 x 1.18^(n-1), 한 방향, 강화 없음):
  * 자동 수비(tests/defenseModel.ts)로 재서, 본진만으로는 17분대에 뚫리고 확장하고 지키면 버티게 맞췄다
  */
+/**
+ * 4맵 호숫가 (12/24): 공격 수치는 2맵과 같다. 물 차오름으로 오는 길이 바뀌는 것이 이 판의 어려움.
+ * 자동 수비(tests/defenseModel MAP4_LAYOUT)로 잰 값(시드 1~4): 2맵 수치면 본진만 3판 버팀(1판 17:59 뚫림), 앞마당 3판 버팀(1판 17:49).
+ * 처음 값(12, 1.07배씩)과 중간 값(11, 1.065배씩)은 8판 모두 17:03~17:54 에 뚫려 너무 셌다
+ */
+export const STAGE4_WAVES: WavePlan = {
+  firstSeconds: 300,
+  intervalSeconds: 55,
+  firstValue: 10,
+  growth: 1.16,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  chargerShare: [0.25, 0.02, 0.4],
+  spitterShare: [0.2, 0.02, 0.35],
+  twoWaysFromWave: 5,
+  threeWaysFromWave: 10,
+  strengthPerWave: 0.06,
+  surviveSeconds: 18 * 60,
+};
+
 export const STAGE2_WAVES: WavePlan = {
   firstSeconds: 300,
   intervalSeconds: 55,
