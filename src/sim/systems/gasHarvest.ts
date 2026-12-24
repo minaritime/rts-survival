@@ -6,7 +6,7 @@ import type { World } from '../world.ts';
 import { deposit, nearestDepot } from './harvest.ts';
 
 /**
- * 가스 채집 (기획.md 4-1): 일꾼이 내 정제소 곁에서 떠서(GAS.workSeconds) 4 를 들고 사령부로 나른다.
+ * 가스 채집 (기획.md 4-1): 일꾼이 내 정제소 곁에서 떠서(GAS.workSeconds) GAS.perTrip 을 들고 사령부로 나른다.
  * 정제소 하나는 한 번에 한 명만 뜬다. 다른 일꾼은 곁에서 기다린다 (그래서 3기쯤이면 꽉 참).
  */
 

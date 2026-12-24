@@ -66,7 +66,7 @@ describe('가스 분출구·정제소 (11/29)', () => {
     expect(w.stock.gas % GAS.perTrip).toBe(0);
   });
 
-  it('정제소 하나는 한 번에 한 명만 뜬다: 일꾼 6기여도 분당 약 120 을 넘지 않는다', () => {
+  it('정제소 하나는 한 번에 한 명만 뜬다: 일꾼 6기여도 분당 약 240 을 넘지 않는다', () => {
     const { w } = gasBase();
     const ids = Array.from({ length: 6 }, (_, i) => worker(w, 8 + (i % 3), 35 + Math.floor(i / 3)).id);
     commandSmart(w, ids, { x: GEYSER.x, y: GEYSER.y });
