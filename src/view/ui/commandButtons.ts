@@ -93,6 +93,8 @@ const ADVANCED_BUTTONS: typeof BUILD_BUTTONS = [
   { row: 0, col: 2, kind: 'factory' },
   { row: 0, col: 3, kind: 'vehicleLab' },
   { row: 2, col: 0, kind: 'scoutTower' },
+  { row: 2, col: 1, kind: 'generator' },
+  { row: 2, col: 2, kind: 'aaGun' },
 ];
 
 function pageButton(to: BuildPage): CommandButton {

@@ -4,6 +4,7 @@ import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
 import { nextNightChange, nightWarning } from '../sim/night.ts';
 import { floodWarning, nextFloodChange } from '../sim/flood.ts';
+import { coldWarning, nextColdChange } from '../sim/cold.ts';
 import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
@@ -66,11 +67,12 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const waveText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const nightText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const floodText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const coldText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText]) o.setVisible(false);
   };
 
   /** 물결 세 줄 (물 차오름). full 이면 진하게 (잠긴 동안) */
@@ -85,6 +87,24 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     top.moveTo(x, y);
     for (let s = 1; s <= 8; s++) top.lineTo(x + s * 2.5, y + Math.sin((s / 8) * Math.PI * 2) * 2);
     top.strokePath();
+  };
+
+  /** 눈송이 (혹한): 가지 여섯 + 끝의 작은 갈래. 혹한 중이면 푸른 흰빛 */
+  const drawSnowflake = (cx: number, cy: number, active: boolean, alpha: number): void => {
+    const arms = (width: number, color: number, a: number): void => {
+      top.lineStyle(width, color, a);
+      for (let i = 0; i < 6; i++) {
+        const t = (i / 6) * Math.PI * 2;
+        const ex = cx + Math.cos(t) * 10;
+        const ey = cy + Math.sin(t) * 10;
+        top.lineBetween(cx, cy, ex, ey);
+        const bx = cx + Math.cos(t) * 6;
+        const by = cy + Math.sin(t) * 6;
+        for (const s of [-1, 1]) top.lineBetween(bx, by, bx + Math.cos(t + s * 0.8) * 3.5, by + Math.sin(t + s * 0.8) * 3.5);
+      }
+    };
+    arms(4.5, 0x000000, 0.7 * alpha);
+    arms(2, active ? 0x91caff : 0xbfbfbf, alpha);
   };
 
   /** 모래시계 (글 대신) */
@@ -187,6 +207,8 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
       const floodSoon = floodWarning(world, now);
       const flood = world.flood ? { active: world.flood.active, left: nextFloodChange(now).at - now } : null;
+      const coldSoon = coldWarning(world, now);
+      const cold = world.cold ? { active: world.cold.active, left: nextColdChange(now).at - now } : null;
 
       const warning = waveWarning(world, now);
       warning?.directions.forEach((d, i) => {
@@ -203,6 +225,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       if (survive !== null) blocks.push(22 + 58);
       if (night) blocks.push(26 + 58);
       if (flood) blocks.push(26 + 58);
+      if (cold) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
       let x = width / 2 - total / 2;
@@ -231,6 +254,18 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         floodText
           .setText(formatClock(Math.ceil(flood.left)))
           .setColor(flood.active ? '#69b1ff' : floodSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
+      }
+      if (cold) {
+        // 눈송이 + 혹한이 오거나 끝나기까지. 30초 안에 오면 깜박임
+        const pulse = coldSoon !== null ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        drawSnowflake(x + 11, ROW_Y + 11, cold.active, pulse);
+        coldText
+          .setText(formatClock(Math.ceil(cold.left)))
+          .setColor(cold.active ? '#91caff' : coldSoon !== null ? COLOR.warning : COLOR.text)
           .setAlpha(pulse)
           .setPosition(x + 26, ROW_Y)
           .setVisible(true);

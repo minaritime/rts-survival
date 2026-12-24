@@ -94,6 +94,9 @@ def mat(name):
         'burnt': dict(color=(0.2, 0.07, 0.03), metallic=0.5, roughness=0.55),
         'burnt_light': dict(color=(0.35, 0.14, 0.05), metallic=0.55, roughness=0.5),
         'gas_mist': dict(color=(0.02, 0.15, 0.06), roughness=0.4, emission=(0.2, 0.85, 0.35), emission_strength=1.1),
+        # 5맵: 발전기 전기 코일 (노란 흰빛), 비행형 날개 막 (검붉고 반쯤 비침)
+        'volt': dict(color=(0.5, 0.45, 0.1), roughness=0.1, emission=(1.0, 0.92, 0.45), emission_strength=4.5),
+        'membrane': dict(color=(0.07, 0.015, 0.025), roughness=0.75, emission=(0.5, 0.03, 0.04), emission_strength=0.12),
     }
     _MATS[name] = common.material(name, **specs[name])
     return _MATS[name]

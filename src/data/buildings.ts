@@ -14,7 +14,9 @@ export type BuildingKind =
   | 'vehicleLab'
   | 'reinforcedWall'
   | 'bunker'
-  | 'scoutTower';
+  | 'scoutTower'
+  | 'generator'
+  | 'aaGun';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -45,6 +47,10 @@ export interface BuildingSpec {
   readonly over?: BuildingKind;
   /** 보병을 이만큼 태운다 (벙커) */
   readonly holds?: number;
+  /** 다 지으면 전력을 이만큼 준다 (발전기, 기획.md 4-1) */
+  readonly power?: number;
+  /** 다 지은 뒤 전력을 이만큼 쓴다. 모자라면 쓰는 건물이 절반 빠르기 (기획.md 4-1) */
+  readonly powerUse?: number;
 }
 
 export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
@@ -116,6 +122,10 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
    * 기획서는 발전기가 있어야 짓지만 전력은 5맵부터라 지금은 사령부만 있으면 된다. 크기 1칸은 임시
    */
   scoutTower: { name: '정찰탑', width: 1, height: 1, mineral: 75, gas: 25, buildSeconds: 20, maxHp: 200, requires: ['commandCenter'] },
+  /** 전력 (기획.md 4-1·6장, 5맵부터). 크기 2x2 는 임시. 혹한 때 둘레가 따뜻하다 (12/24 사용자 확정, data/environment COLD) */
+  generator: { name: '발전기', width: 2, height: 2, mineral: 100, gas: 25, buildSeconds: 30, maxHp: 300, requires: ['commandCenter'], power: 10 },
+  /** 대공포 (기획.md 6장: 대공 12, 사거리 8, 전력 1). 크기는 포탑과 같은 2x2 */
+  aaGun: { name: '대공포', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 300, requires: ['generator'], powerUse: 1 },
 };
 
 /** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
@@ -126,6 +136,9 @@ export const BUNKER_RANGE_BONUS = 1;
  * 차량 단계는 기획서에서 2맵을 깬 보상·연구 포인트지만, 캠페인이 아직 없어 가스가 나오는 2맵부터 연다 (2026-12-21)
  */
 export const STAGE_UNLOCKS: readonly BuildingKind[] = ['factory', 'vehicleLab', 'reinforcedWall', 'bunker', 'scoutTower'];
+
+/** 5맵(전력 관문)이 여는 건물 (기획.md 7-2: 입장할 때 발전기·대공포) */
+export const POWER_UNLOCKS: readonly BuildingKind[] = ['generator', 'aaGun'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

@@ -10,6 +10,7 @@ import {
   UNIT_ARMOR,
   attackOf,
   damageMultiplier,
+  hitsTarget,
   type ArmorType,
   type AttackSpec,
 } from '../../data/combat.ts';
@@ -25,6 +26,8 @@ import { spillGarrison } from './bunker.ts';
 import { isVisibleAt } from '../vision.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
 import { NIGHT } from '../../data/environment.ts';
+import { CREATURES } from '../../data/monsters.ts';
+import { isUnderpowered, LOW_POWER_SPEED } from '../power.ts';
 
 /**
  * 전투 (기획.md 3·5·6장 수치, data/combat.ts).
@@ -89,7 +92,7 @@ function hit(world: World, from: Point, target: Unit | Building | Creature, spec
 /** 범위 공격 (화염병, 고정 전차): 맞은 곳 spec.splash 칸 안의 다른 적(괴물·다른 편 유닛)도 같은 피해. 같은 편은 안 다침 */
 function splash(world: World, attacker: Unit, at: Point, main: Unit | Building | Creature, spec: AttackSpec): void {
   const radius = spec.splash ?? 0;
-  for (const m of hostileMobiles(world, attacker.owner)) {
+  for (const m of hostileMobiles(world, attacker.owner, spec)) {
     if (m === main || Math.hypot(m.x - at.x, m.y - at.y) > radius) continue;
     hit(world, attacker, m, spec, false);
   }
@@ -141,11 +144,21 @@ function liveMonsters(world: World): Creature[] {
 /** 움직이는 싸움 상대: 괴물 또는 다른 편 유닛 */
 type Mobile = Creature | Unit;
 
-/** 이 편이 싸울 움직이는 상대: 괴물(물러가는 것 빼고) + 다른 편 유닛 */
-function hostileMobiles(world: World, owner: Owner): Mobile[] {
+/** 나는 괴물인지 (비행형) */
+export function isFlying(m: Mobile): boolean {
+  return 'retreating' in m && CREATURES[m.kind].flying === true;
+}
+
+/** 이 공격이 맞힐 수 있는 상대인지: 나는 괴물은 대공 공격만, 대공 전용은 나는 괴물만 */
+export function canStrike(spec: AttackSpec, target: Mobile | Building): boolean {
+  return hitsTarget(spec, !isBuilding(target) && isFlying(target));
+}
+
+/** 이 편이 싸울 움직이는 상대: 괴물(물러가는 것 빼고) + 다른 편 유닛. spec 을 주면 그 공격이 맞힐 수 있는 것만 */
+function hostileMobiles(world: World, owner: Owner, spec?: AttackSpec): Mobile[] {
   const foes: Mobile[] = liveMonsters(world);
   for (const u of world.units) if (u.hp > 0 && u.owner !== owner) foes.push(u);
-  return foes;
+  return spec ? foes.filter((m) => canStrike(spec, m)) : foes;
 }
 
 /** 길이 없던 상대를 다시 노려 보기까지 (초) */
@@ -157,6 +170,7 @@ const UNREACHABLE_SECONDS = 3;
 function nearestFoe(
   world: World,
   owner: Owner,
+  spec: AttackSpec,
   x: number,
   y: number,
   within: number,
@@ -165,7 +179,7 @@ function nearestFoe(
 ): Mobile | Building | undefined {
   let best: Mobile | Building | undefined;
   let bestD = within;
-  for (const c of hostileMobiles(world, owner)) {
+  for (const c of hostileMobiles(world, owner, spec)) {
     if (c.id === skipId) continue;
     const d = Math.hypot(c.x - x, c.y - y);
     if (d <= bestD && sees(c)) {
@@ -173,7 +187,7 @@ function nearestFoe(
       bestD = d;
     }
   }
-  if (best) return best;
+  if (best || spec.air === 'only') return best;
   let bestArmed = false;
   for (const b of world.buildings) {
     if (b.owner === owner || b.hp <= 0 || b.id === skipId) continue;
@@ -209,7 +223,7 @@ function isBuilding(t: Mobile | Building): t is Building {
  */
 function engage(world: World, unit: Unit, target: Mobile): boolean {
   const spec = weaponOf(unit);
-  if (!spec) return false;
+  if (!spec || !canStrike(spec, target)) return false;
   const d = Math.hypot(target.x - unit.x, target.y - unit.y);
   if (withinRange(spec, d)) {
     unit.path = []; // 그 자리에 선다
@@ -308,7 +322,7 @@ function acquire(world: World, unit: Unit): boolean {
   const spec = weaponOf(unit);
   if (!spec) return false;
   const skip = world.tick < unit.unreachableUntil ? unit.unreachableId : null;
-  const found = nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + AUTO_ACQUIRE_EXTRA, skip);
+  const found = nearestFoe(world, unit.owner, spec, unit.x, unit.y, spec.range + AUTO_ACQUIRE_EXTRA, skip);
   if (!found) return false;
   unit.engageId = found.id;
   return keepEngaged(world, unit);
@@ -339,7 +353,7 @@ export function stepHold(world: World, unit: Unit): void {
   const kept = unit.engageId === null ? undefined : findTarget(world, unit.engageId);
   const target = kept && kept !== unit && canHit(world, unit, kept, spec)
     ? kept
-    : nearestFoe(world, unit.owner, unit.x, unit.y, spec.range + RANGE_SLACK, null, (t) => sees(world, unit, t));
+    : nearestFoe(world, unit.owner, spec, unit.x, unit.y, spec.range + RANGE_SLACK, null, (t) => sees(world, unit, t));
   unit.engageId = target?.id ?? null;
   if (!target || unit.cooldown > 0) return;
   strike(world, unit, target, spec, isBuilding(target));
@@ -348,7 +362,7 @@ export function stepHold(world: World, unit: Unit): void {
 
 /** 사거리 안의 살아 있는, 보이는 상대인지 */
 function canHit(world: World, unit: Unit, t: Mobile | Building, spec: AttackSpec): boolean {
-  return t.hp > 0 && withinRange(spec, distanceTo(unit, t)) && sees(world, unit, t);
+  return t.hp > 0 && canStrike(spec, t) && withinRange(spec, distanceTo(unit, t)) && sees(world, unit, t);
 }
 
 /** 고정 모드 전차는 사거리가 시야보다 길어서 안개 속은 못 쏜다. 나머지는 늘 true */
@@ -392,7 +406,9 @@ export function stepTurrets(world: World, dt: number): void {
     const spec = BUILDING_ATTACK[b.kind];
     if (!spec || !b.complete) continue;
     b.cooldown = Math.max(0, b.cooldown - dt);
-    if (b.cooldown <= 0 && fireFrom(world, b, b, spec)) b.cooldown = spec.cooldown;
+    // 전력이 모자라면 절반 빠르기로 쏜다 (대공포, 기획.md 4-1)
+    const speed = isUnderpowered(world, b) ? LOW_POWER_SPEED : 1;
+    if (b.cooldown <= 0 && fireFrom(world, b, b, spec)) b.cooldown = spec.cooldown / speed;
   }
 }
 
@@ -400,7 +416,7 @@ export function stepTurrets(world: World, dt: number): void {
 export function fireFrom(world: World, b: Building, shooter: Building | Unit, spec: AttackSpec): boolean {
   let best: Mobile | undefined;
   let bestD = Infinity;
-  for (const c of hostileMobiles(world, b.owner)) {
+  for (const c of hostileMobiles(world, b.owner, spec)) {
     const d = distanceToBuilding(b, c.x, c.y);
     if (withinRange(spec, d) && d < bestD) {
       best = c;
@@ -409,7 +425,7 @@ export function fireFrom(world: World, b: Building, shooter: Building | Unit, sp
   }
   const from = { ...shooter, x: b.x + (b.width - 1) / 2, y: b.y + (b.height - 1) / 2 };
   // 움직이는 상대가 없으면 사거리 안 다른 편 건물을 쏜다 (11/29 사용자 요청)
-  const target = best ?? nearestFoeBuilding(world, b, spec);
+  const target = best ?? (spec.air === 'only' ? undefined : nearestFoeBuilding(world, b, spec));
   if (!target) return false;
   strike(world, from, target, spec, isBuilding(target));
   return true;

@@ -11,6 +11,21 @@ export const NIGHT = {
 } as const;
 
 /**
+ * 혹한 (기획.md 9장, 5맵 설원): 6분마다 2분, 따뜻한 곳 밖의 생물 유닛이 초당 1 피해.
+ * 식량 효과는 식량과 함께 없앴고, 따뜻한 곳은 모닥불·피난소 대신 다 지은 사령부·발전기 둘레 4칸과 벙커 안 (12/24 사용자 확정).
+ * 첫 혹한 시각은 기획서에 없어 임시 (첫 공격 4:30 뒤)
+ */
+export const COLD = {
+  firstSeconds: 330,
+  intervalSeconds: 360,
+  durationSeconds: 120,
+  warnSeconds: 30,
+  damagePerSecond: 1,
+  warmRange: 4,
+  warmBuildings: ['commandCenter', 'generator'],
+} as const;
+
+/**
  * 물 차오름 (12/24 사용자 확정, 4맵 호숫가): 기획서의 "배급처가 물길에 막힘"을 식량이 없어져서 바꾼 위협.
  * 4:00 부터 6분마다 2분 동안 여울(지도 글자 ,)이 물에 잠겨 막힌다. 30초 전 경고. 값은 임시
  */

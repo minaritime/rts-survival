@@ -2,6 +2,7 @@ import { FLOOD } from '../data/environment.ts';
 import { goIdle, unitTile } from './entities.ts';
 import { inBounds, tileIndex, type Point } from './grid.ts';
 import { gateBreaker, pathToward } from './navigation.ts';
+import { isActiveAt, nextChange, startWarning } from './periodic.ts';
 import { isWalkable, type World } from './world.ts';
 
 /**
@@ -16,26 +17,18 @@ export interface FloodState {
 
 /** 이 시각에 여울이 잠겨 있는지 */
 export function isFloodedAt(seconds: number): boolean {
-  if (seconds < FLOOD.firstSeconds) return false;
-  return (seconds - FLOOD.firstSeconds) % FLOOD.intervalSeconds < FLOOD.durationSeconds;
+  return isActiveAt(FLOOD, seconds);
 }
 
-/** 다음에 잠기거나 빠지는 시각과, 그 뒤가 잠긴 것인지 */
-export function nextFloodChange(seconds: number): { at: number; toFlood: boolean } {
-  if (seconds < FLOOD.firstSeconds) return { at: FLOOD.firstSeconds, toFlood: true };
-  const into = (seconds - FLOOD.firstSeconds) % FLOOD.intervalSeconds;
-  const start = seconds - into;
-  return into < FLOOD.durationSeconds
-    ? { at: start + FLOOD.durationSeconds, toFlood: false }
-    : { at: start + FLOOD.intervalSeconds, toFlood: true };
+/** 다음에 잠기거나 빠지는 시각 */
+export function nextFloodChange(seconds: number): { at: number; starts: boolean } {
+  return nextChange(FLOOD, seconds);
 }
 
 /** 30초 안에 잠기면 남은 초, 아니면 null (화면 경고) */
 export function floodWarning(world: World, seconds: number): number | null {
   if (!world.flood || world.flood.active) return null;
-  const next = nextFloodChange(seconds);
-  const left = next.at - seconds;
-  return next.toFlood && left <= FLOOD.warnSeconds ? left : null;
+  return startWarning(FLOOD, FLOOD.warnSeconds, seconds);
 }
 
 /** 물 차오름을 켠다 (그 스테이지에 이 위협이 있을 때 화면 쪽이 부른다) */

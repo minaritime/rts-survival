@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { elapsedSeconds, formatClock, supplyCap, supplyUsed, type World } from '../../sim/world.ts';
+import { powerSupply, powerUsed } from '../../sim/power.ts';
 import { DEPTH } from '../palette.ts';
 import { contains, type HudLayout } from './layout.ts';
 import { COLOR, FONT, RADIUS, SPACE, textStyle } from './tokens.ts';
@@ -28,6 +29,9 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
   const gas = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
   let hasGas = false;
   const supply = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
+  // 전력: 발전기가 열린 맵에서만 (기획.md 4-1, 5맵부터). 쓰는 양이 공급보다 많으면 경고색
+  const power = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
+  let hasPower = false;
   // 경과 시간은 스타2처럼 미니맵 바로 위 왼쪽 (layout.clock)
   // 아래 판 바탕보다 먼저 만들어지므로 한 단 위에 그려야 가려지지 않는다
   const clock = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 1)).setDepth(DEPTH.hud + 1);
@@ -58,14 +62,22 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     gas.setPosition(x + ICON / 2 + SPACE.xs, mid).setVisible(hasGas);
     if (hasGas) x += 110;
     supply.setPosition(x - ICON / 2, mid);
+    power.setPosition(x - ICON / 2 + 170, mid).setVisible(hasPower);
   };
 
   return {
     update(world, cursor) {
       const withGas = world.map.features.geysers.length > 0;
-      if (withGas !== hasGas) {
+      const withPower = !world.lockedBuildings.has('generator');
+      if (withGas !== hasGas || withPower !== hasPower) {
         hasGas = withGas;
+        hasPower = withPower;
         place();
+      }
+      if (hasPower) {
+        const pUsed = powerUsed(world);
+        const pCap = powerSupply(world);
+        power.setText(`전력 ${pUsed} / ${pCap}`).setColor(pUsed > pCap ? COLOR.warning : COLOR.text);
       }
       mineral.setText(String(Math.floor(world.stock.mineral)));
       gas.setText(String(Math.floor(world.stock.gas)));

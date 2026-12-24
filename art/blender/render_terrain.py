@@ -2,6 +2,7 @@
 지도 한 장 전체(바닥 + 절벽 + 괴물 입구)를 찍는다.
   blender -b -P render_terrain.py -- <지도 .ts 파일> <출력.png> [샘플 수] [테마]
 테마: rock(기본, 바위 절벽) / forest(2맵 숲: # 칸이 빽빽한 침엽수, 바닥은 이끼 낀 흙) / lake(4맵 호숫가: 숲 + ~ 깊은 물 + , 얕은 여울)
+     / snow(5맵 설원: 푸르스름한 눈밭 + # 칸은 눈 덮인 얼음 바위)
 
 칸 (c, r) 은 Blender 늘리기 전 좌표로 x ∈ [c, c+1], y ∈ [-(r+1), -r] (r 이 클수록 남쪽).
 장면은 남북으로 늘려 찍으므로(common.STRETCH_Y) 바닥 칸이 그림에서 정확히 TILE_PX 정사각형이 된다.
@@ -43,6 +44,8 @@ GROUND_COLORS = {
     'forest': ((0.008, 0.012, 0.01, 1), (0.03, 0.042, 0.03, 1), (0.03, 0.06, 0.03, 1)),
     # 호숫가: 숲보다 조금 밝고 축축한 모래 얼룩
     'lake': ((0.01, 0.013, 0.012, 1), (0.034, 0.042, 0.036, 1), (0.06, 0.055, 0.04, 1)),
+    # 설원: 푸르스름한 눈 + 바람에 쓸려 드러난 얼음 얼룩 (흰 유닛이 묻히지 않게 아주 밝게는 안 함)
+    'snow': ((0.16, 0.18, 0.22, 1), (0.38, 0.41, 0.47, 1), (0.2, 0.25, 0.32, 1)),
 }
 
 
@@ -97,7 +100,9 @@ def ground_material(theme='rock'):
     link(nt, coord.outputs['Object'], cracks.inputs['Vector'])
     crack_ramp = nodes.new('ShaderNodeValToRGB')
     crack_ramp.color_ramp.elements[0].position = 0.0
-    crack_ramp.color_ramp.elements[0].color = (0.62, 0.62, 0.62, 1)  # 옅게 (진하면 큰 판처럼 보임)
+    # 옅게 (진하면 큰 판처럼 보임). 눈밭은 더 옅게 (타일 바닥처럼 보이지 않게)
+    faint = 0.9 if theme == 'snow' else 0.62
+    crack_ramp.color_ramp.elements[0].color = (faint, faint, faint, 1)
     crack_ramp.color_ramp.elements[1].position = 0.012
     crack_ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
     link(nt, cracks.outputs['Distance'], crack_ramp.inputs['Fac'])
@@ -175,8 +180,10 @@ def rock_slab(bm, cx, cy, h, rng):
             v.co += Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), rng.uniform(-0.08, 0.1)))
 
 
-def build_cliffs(rows, root, rng):
+def build_cliffs(rows, root, rng, snow=False):
+    """# 칸 바위 절벽. snow 면 푸른 얼음 바위 + 꼭대기마다 눈 더미"""
     bm = bmesh.new()
+    caps = bmesh.new()
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
             if ch != '#':
@@ -194,6 +201,14 @@ def build_cliffs(rows, root, rng):
             for _ in range(rng.randint(3, 5)):
                 rough_boulder(bm, Vector((cx + rng.uniform(-0.45, 0.45), cy + rng.uniform(-0.45, 0.45), h * 0.5)),
                               rng.uniform(0.18, 0.38), h * rng.uniform(0.25, 0.6), rng, 0.08)
+            if snow:
+                # 칸을 거의 덮는 낮은 눈 더미 둘: 옆 칸과 이어져 능선 전체에 눈이 쌓인 것처럼, 바위 끝이 군데군데 뚫고 나옴
+                for _ in range(2):
+                    rough_boulder(caps, Vector((cx + rng.uniform(-0.25, 0.25), cy + rng.uniform(-0.25, 0.25), h * 0.62)),
+                                  rng.uniform(0.45, 0.62), h * rng.uniform(0.12, 0.2), rng, 0.1)
+    if snow:
+        add_mesh_object('snow_caps', caps, common.material('snow_cap', (0.62, 0.66, 0.74), roughness=0.8), root)
+        return add_mesh_object('cliffs', bm, common.material('ice_rock', (0.06, 0.09, 0.14), metallic=0.1, roughness=0.35), root)
     return add_mesh_object('cliffs', bm, rock_material(), root)
 
 
@@ -337,12 +352,12 @@ def build_water(rows, root, rng):
                                                         emission_strength=2.0), root)
 
 
-def build_pebbles(rows, root, rng):
+def build_pebbles(rows, root, rng, density=0.35):
     """빈 땅에 작은 돌을 흩어 놓아 바닥이 밋밋하지 않게"""
     bm = bmesh.new()
     for r, row in enumerate(rows):
         for c, ch in enumerate(row):
-            if ch != '.' or rng.random() > 0.35:
+            if ch != '.' or rng.random() > density:
                 continue
             for _ in range(rng.randint(1, 3)):
                 s = rng.uniform(0.03, 0.09)
@@ -398,10 +413,10 @@ def main():
     if theme in ('forest', 'lake'):
         build_forest(rows, root, rng)
     else:
-        build_cliffs(rows, root, rng)
+        build_cliffs(rows, root, rng, snow=theme == 'snow')
     if any(ch in '~,' for row in rows for ch in row):
         build_water(rows, root, rng)
-    build_pebbles(rows, root, rng)
+    build_pebbles(rows, root, rng, 0.1 if theme == 'snow' else 0.35)
     build_entrances(rows, root)
 
     common.add_camera(width / 2, -height / 2, width, height, stretch=True)

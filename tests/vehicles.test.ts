@@ -194,8 +194,8 @@ describe('명령 칸', () => {
     const me = new Set([commander(w).id]);
     const icons = (page: 'basic' | 'advanced'): string[] => commandsFor(w, me, page).flatMap((b) => (b.icon ? [b.icon] : []));
     expect(icons('basic')).not.toContain('icon_factory');
-    expect(icons('advanced')).toEqual(['icon_reinforced_wall', 'icon_bunker', 'icon_factory', 'icon_vehicle_lab', 'icon_scout_tower']);
-    w.lockedBuildings = new Set(['factory', 'vehicleLab', 'reinforcedWall', 'bunker', 'scoutTower'] as const);
+    expect(icons('advanced')).toEqual(['icon_reinforced_wall', 'icon_bunker', 'icon_factory', 'icon_vehicle_lab', 'icon_scout_tower', 'icon_generator', 'icon_aa_gun']);
+    w.lockedBuildings = new Set(['factory', 'vehicleLab', 'reinforcedWall', 'bunker', 'scoutTower', 'generator', 'aaGun'] as const);
     expect(commandsFor(w, me).some((b) => b.symbol === 'more')).toBe(false);
     expect(icons('advanced')).toContain('icon_barracks');
   });

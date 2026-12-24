@@ -1,7 +1,7 @@
 import type { AttackSpec } from './combat.ts';
 
-/** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터 */
-export type MonsterKind = 'swarm' | 'charger' | 'spitter';
+/** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터, 비행형은 5맵부터 */
+export type MonsterKind = 'swarm' | 'charger' | 'spitter' | 'flyer';
 /** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23) */
 export type CreatureKind = MonsterKind;
 
@@ -17,6 +17,8 @@ export interface CreatureSpec {
   readonly aggroRange: number;
   /** 벽 너머 공격 (침 뱉기): 사거리 안에 벽 말고 다른 내 것이 있으면 그것을 먼저 친다 */
   readonly overWalls?: boolean;
+  /** 난다 (비행형): 벽·바위·물을 무시하고 곧장 날아오며, 대공 공격(AttackSpec.air)만 맞힌다 */
+  readonly flying?: boolean;
   readonly role: string;
 }
 
@@ -49,6 +51,17 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     aggroRange: 6,
     overWalls: true,
     role: '멀리서 산성 침을 뱉습니다. 벽 너머의 유닛·건물을 노립니다',
+  },
+  /** 기획.md 5-2 (가치 3, 체력 70, 공격 8 보통, 사거리 3, 빠름, 벽 무시, 대공 필요). 공격 간격·장갑은 표에 없어 임시 (12/24) */
+  flyer: {
+    name: '비행형',
+    maxHp: 70,
+    speed: 3.6,
+    value: 3,
+    attack: { damage: 8, range: 3, cooldown: 1.2 },
+    aggroRange: 6,
+    flying: true,
+    role: '날개 달린 괴물입니다. 벽을 넘어 곧장 날아오며 대공포와 소총병만 맞힙니다',
   },
 };
 
@@ -83,9 +96,12 @@ export interface WavePlan {
   readonly chargerFromWave: number;
   /** 이 번째 공격부터 침 뱉기 (기획.md 8-1: 5번째부터). null 이면 안 나옴 */
   readonly spitterFromWave: number | null;
+  /** 이 번째 공격부터 비행형 (기획.md 8-1: 5맵 이후). null 이면 안 나옴 */
+  readonly flyerFromWave: number | null;
   /** 돌진형·침 뱉기가 차지하는 가치 비율: [처음 나올 때, 공격마다 느는 값, 상한] */
   readonly chargerShare: ShareCurve;
   readonly spitterShare: ShareCurve;
+  readonly flyerShare: ShareCurve;
   /** 이 번째 공격부터 두 방향, 세 방향에서 한꺼번에 온다. null 이면 늘 한 방향 */
   readonly twoWaysFromWave: number | null;
   readonly threeWaysFromWave: number | null;
@@ -108,6 +124,8 @@ export const STAGE1_WAVES: WavePlan = {
   spitterFromWave: null,
   chargerShare: [0.3, 0, 0.3],
   spitterShare: [0.25, 0, 0.25],
+  flyerFromWave: null,
+  flyerShare: [0, 0, 0],
   twoWaysFromWave: null,
   threeWaysFromWave: null,
   strengthPerWave: 0,
@@ -119,6 +137,23 @@ export const STAGE1_WAVES: WavePlan = {
  * 2026-12-21 사용자 요청으로 올림 (전에는 75초마다 8 x 1.18^(n-1), 한 방향, 강화 없음):
  * 자동 수비(tests/defenseModel.ts)로 재서, 본진만으로는 17분대에 뚫리고 확장하고 지키면 버티게 맞췄다
  */
+export const STAGE2_WAVES: WavePlan = {
+  firstSeconds: 300,
+  intervalSeconds: 55,
+  firstValue: 10,
+  growth: 1.16,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  chargerShare: [0.25, 0.02, 0.4],
+  spitterShare: [0.2, 0.02, 0.35],
+  flyerFromWave: null,
+  flyerShare: [0, 0, 0],
+  twoWaysFromWave: 5,
+  threeWaysFromWave: 10,
+  strengthPerWave: 0.06,
+  surviveSeconds: 18 * 60,
+};
+
 /**
  * 4맵 호숫가 (12/24): 공격 수치는 2맵과 같다. 물 차오름으로 오는 길이 바뀌는 것이 이 판의 어려움.
  * 자동 수비(tests/defenseModel MAP4_LAYOUT)로 잰 값(시드 1~4): 2맵 수치면 본진만 3판 버팀(1판 17:59 뚫림), 앞마당 3판 버팀(1판 17:49).
@@ -133,23 +168,32 @@ export const STAGE4_WAVES: WavePlan = {
   spitterFromWave: 5,
   chargerShare: [0.25, 0.02, 0.4],
   spitterShare: [0.2, 0.02, 0.35],
+  flyerFromWave: null,
+  flyerShare: [0, 0, 0],
   twoWaysFromWave: 5,
   threeWaysFromWave: 10,
   strengthPerWave: 0.06,
   surviveSeconds: 18 * 60,
 };
 
-export const STAGE2_WAVES: WavePlan = {
-  firstSeconds: 300,
-  intervalSeconds: 55,
-  firstValue: 10,
-  growth: 1.16,
+/**
+ * 5맵 설원 (12/24): 기획.md 8-1 줄 그대로 20분, 4:30 첫 공격, 60초마다, 12 x 1.15^(n-1). 4번째부터 비행형이 섞인다.
+ * 여러 방향·비행형 비율은 임시. 자동 수비(tests/defenseModel MAP5_LAYOUT, 혹한 포함)로 잰 값(시드 1~4):
+ * 강화 없이 본진만 = 18:36·19:12 에 뚫림, 앞마당 = 3판 버팀(1판 19:46). 2맵처럼 번째마다 +5% 강화하면 8판 모두 14~17분에 뚫려 뺐다
+ */
+export const STAGE5_WAVES: WavePlan = {
+  firstSeconds: 270,
+  intervalSeconds: 60,
+  firstValue: 12,
+  growth: 1.15,
   chargerFromWave: 3,
   spitterFromWave: 5,
-  chargerShare: [0.25, 0.02, 0.4],
-  spitterShare: [0.2, 0.02, 0.35],
-  twoWaysFromWave: 5,
-  threeWaysFromWave: 10,
-  strengthPerWave: 0.06,
-  surviveSeconds: 18 * 60,
+  flyerFromWave: 4,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  twoWaysFromWave: 6,
+  threeWaysFromWave: 11,
+  strengthPerWave: 0,
+  surviveSeconds: 20 * 60,
 };

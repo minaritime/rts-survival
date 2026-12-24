@@ -20,6 +20,17 @@
 - 2맵 밸런스 측정(`tests/defenseModel.ts`)은 지휘관 죽음 대신 **본진 사령부를 잃으면 뚫림**으로 봄. 12/23 잰 값: 본진만 = 시드 1·3·4 뚫림(17:51~18:00), 앞마당 = 4판 다 버팀 (전과 같음)
 - 화면 점검 `node scripts/screenshot.mjs`(새로 씀, 10장: 시작 기지·끌어 고르기·채집·F1·일꾼·병영·1스테이지 공격·승리)
 
+## 5스테이지 설원: 전력·대공포·비행형·혹한 (2026-12-24, 초안 그림을 보여 주고 확정)
+- 사용자 결정: 비행형은 **대공포와 소총병만** 맞힌다(`AttackSpec.air`: 소총병 'also', 대공포 'only', 없으면 땅만. `combat.canStrike` 가 대상 고르기·쫓기·범위 피해·포탑을 모두 거름). 혹한의 따뜻한 곳 = **다 지은 사령부·발전기 둘레 4칸 + 벙커 안**
+- 지도 `src/maps/map5.ts` (머리 주석에 구멍·입구·자원·분출구 자리). 본진 남쪽 가운데, 앞마당 동쪽(아래가 트여 이어짐), 먼 확장 북서. 서문 안쪽은 미네랄 옆 한 칸 길. 지형 `npm run art:terrain5` (`render_terrain.py` 테마 `snow`: 푸르스름한 눈밭 + 눈 덮인 얼음 바위)
+- 분출구 셋 모두 미네랄 곁 사령부 자리 옆 5칸: 일꾼 셋이면 꽉 차고(1기 136, 3기 352), 뜨는 일꾼이 사령부 곁 따뜻한 곳 안에 있다
+- **비행형** `flyer` (`data/monsters.ts`, 기획서 값, 공격 간격 1.2초·경장 임시): 길을 찾지 않고 목표로 곧장 난다(`creatures.flyToward`), 땅 충돌에서 빠지고 비행형끼리만 살짝 밀어냄(`spreadFlyers`). `WavePlan.flyerFromWave`·`flyerShare` (5맵 4번째부터). 그림 `art/blender/power.py flyer`(날갯짓 `pose_flap`, 떠 있어서 3x3칸 그림, 그림자는 바닥에), 화면에서는 늘 날갯짓하고 땅의 것 위에 그림(`spriteLayer FLYING_DEPTH`)
+- **전력** (`sim/power.ts`): 다 지은 발전기마다 10, 다 지은 대공포가 1씩. 모자라면 대공포가 절반 빠르기(`stepTurrets`). 위 줄 "전력 쓰는 양 / 공급"(발전기가 열린 판만, 모자라면 경고색). 정찰탑은 전력 안 씀(그대로)
+- **발전기** `generator`(100+가스 25, 30초, 300, 2x2, 사령부 필요, 고급 쪽 X)·**대공포** `aaGun`(100, 25초, 300, 2x2, 발전기 필요, 고급 쪽 C). `POWER_UNLOCKS` 라 5맵에서만 열림(1맵까지는 `FIRST_LOCKS`)
+- **혹한** (`sim/cold.ts`, 수치 `data/environment.ts COLD`, 첫 혹한 5:30 임시): 6분마다 2분. `isFreezing` = 혹한 중 따뜻한 곳 밖의 생물 유닛, 초당 1 피해. 화면: 위 줄 눈송이 + 시간(30초 전 깜박임), 오기 30초 전부터 따뜻한 곳을 주황 둘레로(`view/coldDraw.ts`), 어는 유닛은 푸르게 칠하고 머리 위 눈송이. 되풀이 시각 계산은 물 차오름과 같이 `sim/periodic.ts`
+- 공격 `STAGE5_WAVES` = 기획.md 8-1 줄(20분, 4:30, 60초마다, 12 x 1.15^(n-1))에 **강화 없음**. 자동 수비 `MAP5_LAYOUT`(지키는 자리마다 발전기, 비행형 한 번 전부터 포탑 둘에 대공포 하나)로 잰 값: 본진만 = 18:36·19:12 뚫림, 앞마당 = 4판 중 3판 버팀. 2맵처럼 +5%씩 강화하면 8판 모두 14~17분에 뚫림(혹한 영향이 가장 큼)
+- 점검 `tests/stage5.test.ts`, `tests/balance20Snow.test.ts`, `node scripts/shot-stage5.mjs`(개발 서버 필요, 6장). 다음 = 6번 고원(섬멸형, 폭풍)
+
 ## 4스테이지 호숫가 + 정찰탑 (2026-12-24 사용자 요청: 나머지 스테이지를 4번부터 하나씩)
 - 사용자 결정: 4번부터 차례로 한 스테이지씩 완성·배포. 식량 때문에 사라진 특징은 다른 위협으로 바꿈. 판 고르기는 지금처럼 목록에 더하고, 깨면 다음이 열리는 방식은 나중에 따로
 - 지도 `src/maps/map4.ts` (초안 그림을 보여 주고 확정, 머리 주석에 구멍·입구·자원 자리). 새 지도 글자 `~` 깊은 물(늘 막힘, `features.water`), `,` 여울(`features.fords`, `world.fords`). 지형 `npm run art:terrain4` (`render_terrain.py` 테마 `lake` = 숲 + `build_water`)
@@ -27,7 +38,7 @@
 - 공격 `STAGE4_WAVES` = 2맵과 같은 수치 (더 세게 하면 자동 수비 8판이 모두 뚫림). 자동 수비 `tests/defenseModel.ts` 는 지도별 `DefenseLayout`(MAP2_LAYOUT·MAP4_LAYOUT)로 나눔. 4맵은 뒷문에 서쪽 괴물과 물이 찬 동안 돌아오는 북쪽 괴물이 같이 와서 두 몫을 지킴. 앞마당 북문은 재 보고 3칸 → 2칸으로 좁힘
 - 가스: 본진·앞마당 분출구 모두 미네랄 곁 사령부 자리에서 2맵 본진과 같은 거리 (일꾼 셋이 쉬지 않고 번갈아)
 - **정찰탑** `scoutTower` (기획서 감지탑 값: 75+가스 25, 20초, 체력 200, 시야 12, 밤에도 그대로 `data/vision.NIGHT_SIGHTED`): 1칸, 사령부만 있으면, `STAGE_UNLOCKS`(2맵부터). 고급 건물 쪽 Z. 그림 `vehicles.scout_tower`(그림 96x192). 거울 적은 안 씀
-- 점검 `tests/stage4.test.ts`, `tests/balance18Lake.test.ts`, `node scripts/shot-stage4.mjs`(개발 서버 필요, 6장). 다음 = 5번 설원(전력·발전기·대공포·비행 괴물, 혹한은 식량 대신 다른 효과로)
+- 점검 `tests/stage4.test.ts`, `tests/balance18Lake.test.ts`, `node scripts/shot-stage4.mjs`(개발 서버 필요, 6장)
 
 ## Shift 예약 (2026-12-24 사용자 요청: 짓기뿐 아니라 어떤 명령이든, 10개까지)
 - `Unit.orderQueue: Order[]` (옛 `buildQueue` 대신), 최대 `ORDER_QUEUE_MAX`(10, `data/units.ts`). 넘치면 무시

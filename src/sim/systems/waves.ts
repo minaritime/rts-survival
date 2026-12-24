@@ -32,12 +32,14 @@ function shareAt(n: number, from: number, [start, step, max]: WavePlan['chargerS
 /** n 번째 공격에 올 괴물 수 */
 export function waveComposition(n: number, plan: WavePlan = STAGE1_WAVES): Readonly<Record<MonsterKind, number>> {
   const value = waveValue(n, plan);
-  const countOf = (kind: 'charger' | 'spitter', from: number | null, curve: WavePlan['chargerShare']): number =>
+  const countOf = (kind: 'charger' | 'spitter' | 'flyer', from: number | null, curve: WavePlan['chargerShare']): number =>
     from === null || n < from ? 0 : Math.max(1, Math.round((value * shareAt(n, from, curve)) / CREATURES[kind].value));
   const charger = countOf('charger', plan.chargerFromWave, plan.chargerShare);
   const spitter = countOf('spitter', plan.spitterFromWave, plan.spitterShare);
-  const swarm = Math.max(1, Math.round(value - charger * CREATURES.charger.value - spitter * CREATURES.spitter.value));
-  return { swarm, charger, spitter };
+  const flyer = countOf('flyer', plan.flyerFromWave, plan.flyerShare);
+  const others = charger * CREATURES.charger.value + spitter * CREATURES.spitter.value + flyer * CREATURES.flyer.value;
+  const swarm = Math.max(1, Math.round(value - others));
+  return { swarm, charger, spitter, flyer };
 }
 
 /** n 번째 공격 괴물의 체력·공격 배율 */
@@ -72,6 +74,7 @@ export function spawnWave(world: World, n: number, directions: readonly Directio
   const kinds: MonsterKind[] = [
     ...Array<MonsterKind>(comp.charger).fill('charger'),
     ...Array<MonsterKind>(comp.spitter).fill('spitter'),
+    ...Array<MonsterKind>(comp.flyer).fill('flyer'),
     ...Array<MonsterKind>(comp.swarm).fill('swarm'),
   ];
   const power = waveStrength(n, plan);

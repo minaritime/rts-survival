@@ -3,6 +3,7 @@ import { isVehicle, PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../d
 import { canBuild, canGather, createBuilding, isHarvesting, isRooted, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
 import { findTarget } from './systems/combat.ts';
 import { attackOf } from '../data/combat.ts';
+import { CREATURES } from '../data/monsters.ts';
 import { canTrain } from './systems/production.ts';
 import { canBoard, commandBoard } from './systems/bunker.ts';
 import { clearSite } from './systems/construction.ts';
@@ -179,7 +180,8 @@ export function canPlace(world: World, kind: BuildingKind, at: Point, builderIds
       if (!isBuildableTile(world, kind, x, y) || tooCloseToResource(world, kind, x, y)) return false;
     }
   }
-  if (world.creatures.some((c) => c.hp > 0 && inRect(rect, Math.round(c.x), Math.round(c.y)))) return false;
+  // 떠 있는 비행형은 땅을 막지 않는다
+  if (world.creatures.some((c) => c.hp > 0 && !CREATURES[c.kind].flying && inRect(rect, Math.round(c.x), Math.round(c.y)))) return false;
   return !world.units.some(
     (u) => u.hp > 0 && !builderIds.includes(u.id) && inRect(rect, Math.round(u.x), Math.round(u.y)),
   );

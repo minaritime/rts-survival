@@ -24,6 +24,8 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   reinforcedWall: { done: 'reinforced_wall', frame: 'frame_1' },
   bunker: { done: 'bunker', frame: 'frame_2' },
   scoutTower: { done: 'scout_tower', frame: 'frame_1' },
+  generator: { done: 'generator', frame: 'frame_2' },
+  aaGun: { done: 'aa_gun', frame: 'frame_2' },
 };
 
 export interface Placement {

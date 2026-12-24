@@ -10,6 +10,8 @@ export const PALETTE = {
   enemy: 0xff4d4f,
   /** 거울 적 그림에 곱하는 색 (붉게) */
   enemyTint: 0xff9a8a,
+  /** 혹한에 따뜻한 곳 밖에서 어는 유닛 (cold.isFreezing) */
+  frost: 0x8fc8ff,
   progress: 0x76ff03,
   barBack: 0x000000,
 } as const;

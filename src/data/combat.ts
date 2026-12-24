@@ -30,6 +30,13 @@ export interface AttackSpec {
   readonly splash?: number;
   /** 화면에 그리는 날아가는 것 (침 뱉기: 산성 침, 고정 전차: 포탄). 없으면 총알·근접 */
   readonly projectile?: 'spit' | 'shell';
+  /** 나는 괴물을 맞히는지 (12/24 사용자 확정: 대공포와 소총병만). also = 땅과 공중 둘 다, only = 공중만. 없으면 땅만 */
+  readonly air?: 'also' | 'only';
+}
+
+/** 이 공격이 그 상대(나는지)를 맞힐 수 있는지 */
+export function hitsTarget(spec: AttackSpec, flying: boolean): boolean {
+  return flying ? spec.air !== undefined : spec.air !== 'only';
 }
 
 /** 유닛 장갑 (기획.md 5-1 표) */
@@ -48,6 +55,7 @@ export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
   swarm: 'light',
   charger: 'heavy',
   spitter: 'light',
+  flyer: 'light',
 };
 
 /** 건물은 모두 중장 (스타처럼) */
@@ -59,7 +67,7 @@ export type ArmedKind = Exclude<UnitKind, 'medic'>;
 /** 내 유닛 공격 (기획.md 5-1 유닛표). 화염병 범위는 기획서에 없어 1칸 (2026-11-29 임시) */
 export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   worker: { damage: 5, range: 1, cooldown: 1 },
-  rifleman: { damage: 6, range: 5, cooldown: 1 },
+  rifleman: { damage: 6, range: 5, cooldown: 1, air: 'also' },
   assault: { damage: 10, range: 1, cooldown: 1 },
   flamer: { damage: 8, range: 2, cooldown: 1, type: 'antiLight', splash: 1 },
   scout: { damage: 8, range: 5, cooldown: 1 },
@@ -81,6 +89,8 @@ export function attackOf(kind: UnitKind): AttackSpec | undefined {
 export const BUILDING_ATTACK: Readonly<Partial<Record<BuildingKind, AttackSpec>>> = {
   scrapTurret: { damage: 6, range: 5, cooldown: 1 },
   turret: { damage: 10, range: 7, cooldown: 1 },
+  /** 기획.md 6장 (대공 12, 사거리 8). 쏘는 간격은 표에 없어 포탑과 같은 1초 (12/24 임시) */
+  aaGun: { damage: 12, range: 8, cooldown: 1, air: 'only' },
 };
 
 /** 가만히 있는 유닛이 괴물을 알아채는 거리 = 사거리 + 이 값. 쫓아가다 사거리 + LEASH 를 넘으면 놓아 줌 */

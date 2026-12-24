@@ -14,6 +14,7 @@ import { canStepToward, skipPassedWaypoints } from '../steering.ts';
  * 단 거울 적 유닛·포탑은 가까이 온 괴물을 친다 (combat.ts).
  * 괴물: 맞으면 때린 유닛·포탑에게 간다 (provoke.ts). 아니면 가까이(aggroRange) 있는 내 유닛·건물, 없으면 가장 가까운 내 건물(없으면 유닛)로.
  *       벽은 노리지 않고, 길이 막혔을 때만 부수며 간다. 괴물끼리·유닛과는 겹쳐 지나간다.
+ * 비행형(spec.flying): 길을 찾지 않고 목표로 곧장 난다. 벽·바위·물 위로 지나가고 유닛과 부딪히지 않는다.
  */
 
 /** 막힌 칸을 부수며 지나가는 값 (칸 수로 셈): 이만큼 넘게 돌아가야 하면 부순다 */
@@ -171,11 +172,40 @@ function nearestExit(world: World, c: Creature): Point | undefined {
   return [...e.north, ...e.east, ...e.west].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
 }
 
+/** 날아서 그 점 쪽으로 distance 만큼 (비행형) */
+function flyToward(c: Creature, to: Point, distance: number): void {
+  const dx = to.x - c.x;
+  const dy = to.y - c.y;
+  const gap = Math.hypot(dx, dy);
+  if (gap <= distance) {
+    c.x = to.x;
+    c.y = to.y;
+    return;
+  }
+  c.x += (dx / gap) * distance;
+  c.y += (dy / gap) * distance;
+}
+
+/** 목표의 가장 가까운 점 (건물이면 사각형 위) */
+function nearestPointOf(c: Creature, t: Target): Point {
+  if ('unit' in t) return { x: t.unit.x, y: t.unit.y };
+  const b = t.building;
+  return { x: Math.max(b.x, Math.min(c.x, b.x + b.width - 1)), y: Math.max(b.y, Math.min(c.y, b.y + b.height - 1)) };
+}
+
+function isFlyer(c: Creature): boolean {
+  return CREATURES[c.kind].flying === true;
+}
+
 /** 물러가기: 입구로 걸어가 맵 밖으로. 도착하면 true (치운다) */
 function stepRetreating(world: World, c: Creature, dt: number): boolean {
   const exit = nearestExit(world, c);
   if (!exit) return true;
   if (Math.hypot(exit.x - c.x, exit.y - c.y) < 0.6) return true;
+  if (isFlyer(c)) {
+    flyToward(c, exit, CREATURES[c.kind].speed * 1.2 * dt);
+    return false;
+  }
   if (c.path.length === 0) {
     const through = walkableThroughBuildings(world);
     c.path = findPath((x, y) => isWalkable(world, x, y), tileOf(c), exit) ?? findPath(through, tileOf(c), exit) ?? [];
@@ -213,7 +243,7 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
   if (now >= c.repathAt || !target) {
     c.repathAt = now + REPATH_SECONDS + (c.id % 5) * 0.05;
     target = chooseTarget(world, c, target);
-    if (target && !withinRange(attack, distanceTo(c, target))) {
+    if (target && !spec.flying && !withinRange(attack, distanceTo(c, target))) {
       let path = pathTo(world, tileOf(c), target);
       // 목표가 절벽 너머라 닿을 수 없으면 본진 목표로 (때린 것이면 다시 맞을 때까지 잊는다)
       if (path === null) {
@@ -237,7 +267,8 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
     }
     return;
   }
-  walkCreature(world, c, spec.speed * dt);
+  if (spec.flying) flyToward(c, nearestPointOf(c, target), spec.speed * dt);
+  else walkCreature(world, c, spec.speed * dt);
 }
 
 export function stepCreatures(world: World, dt: number, now: number): void {
@@ -257,7 +288,9 @@ export function stepCreatures(world: World, dt: number, now: number): void {
 
 /** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {
-  const monsters = world.creatures.filter((c) => c.hp > 0);
+  const all = world.creatures.filter((c) => c.hp > 0);
+  spreadFlyers(all.filter(isFlyer), dt);
+  const monsters = all.filter((c) => !isFlyer(c));
   // 때리느라 서 있는 괴물은 밀리지 않고, 뒤에 온 괴물이 옆으로 돌아 에워싼다
   collideCrowd(world, monsters.filter((c) => !c.retreating), dt, (c) => c.path.length === 0);
   collideUnitsWithMonsters(
@@ -266,6 +299,33 @@ function spreadMonsters(world: World, dt: number): void {
     monsters.filter((c) => !c.retreating),
   );
   for (const c of monsters) trackBlocked(c, CREATURES[c.kind].speed * dt, dt);
+}
+
+/** 나는 괴물끼리 한 점에 뭉치지 않게 살짝 밀어낸다 (땅을 안 보므로 spacing.ts 대신) */
+const FLYER_GAP = 0.6;
+const FLYER_PUSH = 2;
+function spreadFlyers(flyers: readonly Creature[], dt: number): void {
+  for (let i = 0; i < flyers.length; i++) {
+    for (let j = i + 1; j < flyers.length; j++) {
+      const a = flyers[i]!;
+      const b = flyers[j]!;
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      let d = Math.hypot(dx, dy);
+      if (d >= FLYER_GAP) continue;
+      if (d === 0) {
+        // 딱 겹쳤으면 id 로 정한 쪽으로 (난수 없이 같은 판이 같게)
+        dx = ((a.id + b.id) % 2) * 2 - 1;
+        dy = 0;
+        d = 1;
+      }
+      const push = Math.min(FLYER_GAP - d, FLYER_PUSH * dt) / 2;
+      a.x -= (dx / d) * push;
+      a.y -= (dy / d) * push;
+      b.x += (dx / d) * push;
+      b.y += (dy / d) * push;
+    }
+  }
 }
 
 /** 칸 번호 (테스트·화면용) */

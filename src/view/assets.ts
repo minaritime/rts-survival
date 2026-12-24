@@ -22,6 +22,7 @@ export const SHEETS = {
   swarm: { frames: 5 },
   charger: { frames: 5 },
   spitter: { frames: 5 },
+  flyer: { frames: 5, size: 144 },
 } as const;
 
 /** 명령 버튼 아이콘 (art/tools/make-icons.mjs). 게임 안 이름(BuildingKind·UnitKind) → 그림 파일 이름 */
@@ -39,6 +40,8 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   reinforcedWall: 'reinforced_wall',
   bunker: 'bunker',
   scoutTower: 'scout_tower',
+  generator: 'generator',
+  aaGun: 'aa_gun',
   scout: 'scout',
   tank: 'tank',
   tankSiege: 'tank_siege',
@@ -50,6 +53,7 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   swarm: 'swarm',
   charger: 'charger',
   spitter: 'spitter',
+  flyer: 'flyer',
   mineral: 'mineral_0',
   debris: 'debris_0',
 };
@@ -125,6 +129,8 @@ export const IMAGES = [
   'bunker',
   // 정찰탑 (1칸이지만 높아서 그림 96x192)
   'scout_tower',
+  'generator',
+  'aa_gun',
   // 가스 분출구 (2x2, 그림 144x192)
   'geyser',
   // 짓는 중 (크기 공용 비계): 1칸, 2x2, 3x3
@@ -143,7 +149,7 @@ export interface SheetSpec {
 }
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
-export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4' } as const;
+export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4', map5: 'terrain-map5' } as const;
 export type MapName = keyof typeof TERRAIN_KEYS;
 
 export function preloadAssets(scene: Phaser.Scene): void {

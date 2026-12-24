@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
+import { CREATURES } from '../data/monsters.ts';
+import { isFreezing } from '../sim/cold.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../sim/entities.ts';
 import { BUILDING_IMAGE } from './placement.ts';
 import type { World } from '../sim/world.ts';
@@ -17,6 +19,8 @@ const POWER_SCALE = 0.3;
 
 /** 걷기 그림이 넘어가는 속도 (장/초) */
 const WALK_FPS = 8;
+/** 나는 괴물 그림을 땅의 그림(depth = 화면 y, 지도 높이 픽셀 안)보다 위로. 안개(DEPTH.fog)보다는 아래 */
+const FLYING_DEPTH = 10_000;
 
 export interface SpriteLayer {
   update(world: World, alpha: number, timeMs: number): void;
@@ -160,11 +164,14 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       }
       const { x, y } = unitScreenPos(c, alpha);
       const cols = SHEETS[c.kind].frames;
-      const moving = Math.hypot(c.x - c.prevX, c.y - c.prevY) > MOVE_EPSILON;
+      // 나는 괴물은 멈춰 있어도 늘 날갯짓
+      const flying = CREATURES[c.kind].flying === true;
+      const moving = flying || Math.hypot(c.x - c.prevX, c.y - c.prevY) > MOVE_EPSILON;
       // 괴물은 걸음이 빠르므로 그림도 빠르게 넘긴다
-      const fps = c.kind === 'swarm' ? WALK_FPS * 1.6 : WALK_FPS;
+      const fps = c.kind === 'swarm' || flying ? WALK_FPS * 1.6 : WALK_FPS;
       const step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * fps) % (cols - 1)) : 0;
-      sprite.setPosition(x, y).setDepth(y).setFrame(faceOfCreature(c) * cols + step);
+      // 나는 괴물은 땅의 것(건물·유닛) 위에 그린다
+      sprite.setPosition(x, y).setDepth(flying ? y + FLYING_DEPTH : y).setFrame(faceOfCreature(c) * cols + step);
       // 안개 속 괴물은 안 보인다 (vision.ts)
       sprite.setVisible(isVisibleAt(world, c.x, c.y));
     }
@@ -197,7 +204,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       if (!sprite) {
         const enemy = unit.owner === 'enemy';
         sprite = scene.add.sprite(0, 0, textureFor(unit.kind, enemy));
-        if (needsEnemyTint(unit.kind, enemy)) sprite.setTint(PALETTE.enemyTint);
         unitSprites.set(unit.id, sprite);
       }
       const key = textureFor(unitSheet(unit), unit.owner === 'enemy');
@@ -211,6 +217,11 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       if (sheet.turret) step = ((foeDirection(unit) ?? dir) - dir + 8) % 8;
       sprite.setPosition(x, y).setDepth(y).setFrame(dir * cols + step);
       sprite.setVisible(unit.owner === 'player' || isVisibleAt(world, unit.x, unit.y));
+      // 혹한에 따뜻한 곳 밖이면 푸르게 언다 (다치는 중)
+      const enemyTint = needsEnemyTint(unit.kind, unit.owner === 'enemy');
+      if (isFreezing(world, unit)) sprite.setTint(PALETTE.frost);
+      else if (enemyTint) sprite.setTint(PALETTE.enemyTint);
+      else sprite.clearTint();
     }
     // 세계에서 빠진 유닛의 그림·방향 기억을 지운다
     for (const id of fallen) if (!alive.has(id)) fallen.delete(id);

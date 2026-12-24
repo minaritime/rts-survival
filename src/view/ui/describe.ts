@@ -10,6 +10,7 @@ import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
 import { isFord, type World } from '../../sim/world.ts';
 import { BUILDING_SIGHT } from '../../data/vision.ts';
+import { COLD } from '../../data/environment.ts';
 import type { ControlGroups } from '../controlGroups.ts';
 
 /**
@@ -93,6 +94,10 @@ export function buildingRole(kind: BuildingKind): string {
       return `보병 ${BUILDINGS.bunker.holds}명이 들어가 안에서 쏩니다. 사거리 +${BUNKER_RANGE_BONUS}`;
     case 'scoutTower':
       return `둘레 ${BUILDING_SIGHT.scoutTower}칸을 봅니다. 밤에도 시야가 줄지 않습니다`;
+    case 'generator':
+      return `전력 +${BUILDINGS.generator.power}. 혹한 때 둘레 ${COLD.warmRange}칸이 따뜻합니다`;
+    case 'aaGun':
+      return `나는 괴물만 쏘는 대공포. 공격 ${BUILDING_ATTACK.aaGun!.damage}, 사거리 ${BUILDING_ATTACK.aaGun!.range}, 전력 ${BUILDINGS.aaGun.powerUse}`;
   }
 }
 

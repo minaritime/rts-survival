@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import common  # noqa: E402
 import models  # noqa: E402
 import vehicles  # noqa: E402
+import power  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -165,6 +166,11 @@ JOBS = {
     # 고정 모드는 받침다리와 든 포신이 커서 3x3칸 그림 (assets.ts SHEETS 의 size)
     'tank': lambda out, n: turreted(out, n, vehicles.tank, scale=1.15),
     'tank_siege': lambda out, n: turreted(out, n, vehicles.tank_siege, frame_tiles=3.0, scale=1.15),
+    # 5맵 설원 (power.py): 발전기·대공포, 비행형은 떠 있어서 3x3칸 그림 (assets.ts SHEETS 의 size)
+    'generator': lambda out, n: static(out, n, power.generator, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'aa_gun': lambda out, n: static(out, n, power.aa_gun, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'flyer': lambda out, n: directional(out, n, power.flyer, pose=power.pose_flap, frames=1 + WALK_FRAMES,
+                                        frame_tiles=3.0, scale=NORMAL),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy

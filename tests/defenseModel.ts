@@ -4,7 +4,9 @@ import type { BuildingKind } from '../src/data/buildings.ts';
 import type { TrainableKind } from '../src/data/units.ts';
 import { MAP2_ROWS } from '../src/maps/map2.ts';
 import { MAP4_ROWS } from '../src/maps/map4.ts';
+import { MAP5_ROWS } from '../src/maps/map5.ts';
 import { enableFlood } from '../src/sim/flood.ts';
+import { enableCold } from '../src/sim/cold.ts';
 import { commandAttackMove } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Building } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
@@ -52,6 +54,13 @@ export interface DefenseLayout {
   readonly fullGuard: readonly Post[];
   /** 물 차오름 (4맵) */
   readonly flood?: boolean;
+  /** 혹한 (5맵): 지키는 자리마다 발전기(따뜻한 곳)를 둔다 */
+  readonly cold?: boolean;
+  /** 대공포 자리 (5맵, 비행형이 나오기 한 번 전부터 산다). 앞마당 것은 앞마당을 먹은 뒤 */
+  readonly mainAa?: readonly Spot[];
+  readonly expansionAa?: readonly Spot[];
+  /** 앞마당을 먹을 때 같이 짓는 건물 (5맵 앞마당 북문 발전기) */
+  readonly expansionBuildings?: readonly (readonly [BuildingKind, number, number])[];
 }
 
 /** 2026-12-22 새 2맵: 본진 뒷문 안쪽·앞마당으로 이어진 입구, 앞마당 북쪽·동쪽 구멍 안쪽 */
@@ -84,6 +93,31 @@ export const MAP4_LAYOUT: DefenseLayout = {
   // 뒷문에는 서쪽 괴물과 물이 찬 동안 돌아오는 북쪽 괴물이 같이 오므로 두 몫을 둔다
   fullGuard: [{ x: 9, y: 34 }, { x: 10, y: 34 }, { x: 34, y: 34 }, { x: 43, y: 39 }],
   flood: true,
+};
+
+/**
+ * 5맵 설원 (12/24): 본진 북문 x31~32, 서문 x18~19 y36~38 (안쪽은 미네랄 옆 한 칸 길 x20), 앞마당 북문 x55~57. 본진과 앞마당은 y41~46 으로 이어짐.
+ * 발전기를 북문·서문·앞마당 쪽 이음목 곁에 두어 지키는 병력이 혹한에 얼지 않게 한다 (발전기 값은 따로 빼지 않음)
+ */
+export const MAP5_LAYOUT: DefenseLayout = {
+  rows: MAP5_ROWS,
+  mainCenter: { x: 25, y: 38 },
+  mainBuildings: [
+    ['barracks', 28, 43], ['barracks', 34, 43], ['supplyDepot', 40, 44], ['supplyDepot', 42, 44], ['infantryLab', 38, 40],
+    ['generator', 22, 33], ['generator', 33, 33], ['generator', 42, 42],
+  ],
+  mainTurrets: [[29, 33], [20, 43], [35, 33], [20, 33], [31, 35], [22, 45], [26, 33], [37, 35]],
+  expansionTurrets: [[53, 33], [57, 35], [49, 41], [52, 35]],
+  mainPost: { x: 34, y: 40 },
+  expansionPost: { x: 54, y: 36 },
+  expansionCenter: { x: 57, y: 38 },
+  middle: 46,
+  mainGuard: [{ x: 31, y: 34 }, { x: 20, y: 35 }, { x: 44, y: 43 }],
+  fullGuard: [{ x: 31, y: 34 }, { x: 20, y: 35 }, { x: 56, y: 34 }],
+  cold: true,
+  mainAa: [[29, 36], [36, 37], [31, 44], [44, 40]],
+  expansionAa: [[53, 41], [59, 44]],
+  expansionBuildings: [['generator', 59, 33]],
 };
 
 export interface DefenseResult {
@@ -121,6 +155,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   const w = createWorld(parseMap(layout.rows), seed, null, false);
   startWaves(w, plan);
   if (layout.flood) enableFlood(w);
+  if (layout.cold) enableCold(w);
   const MAIN_TURRETS = layout.mainTurrets;
   const EXPANSION_TURRETS = layout.expansionTurrets;
   const MAP_MIDDLE = layout.middle;
@@ -131,6 +166,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   let army = 0;
   let gas = 0;
   let turrets = 0;
+  let aaGuns = 0;
   let spentUpgrades = 0;
   const add = (kind: TrainableKind, atExpansion: boolean): void => {
     const p = atExpansion ? layout.expansionPost : layout.mainPost;
@@ -151,6 +187,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
     if (economy.expandAt !== null && Math.abs(now - economy.expandAt) < 0.5) {
       put(w, 'commandCenter', layout.expansionCenter.x, layout.expansionCenter.y);
       put(w, 'turret', ...EXPANSION_TURRETS[0]!);
+      for (const [k, x, y] of layout.expansionBuildings ?? []) put(w, k, x, y);
     }
     const expansionAlive = w.buildings.some((b) => b.kind === 'commandCenter' && b.x >= MAP_MIDDLE);
     // 확장에 쓴 돈만큼 그 앞 2분은 군대가 덜 는다
@@ -168,7 +205,18 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
       spentUpgrades += 1;
     }
     const spots = [...MAIN_TURRETS, ...(expansionAlive ? EXPANSION_TURRETS : [])];
+    const aaSpots = [...(layout.mainAa ?? []), ...(expansionAlive ? (layout.expansionAa ?? []) : [])];
+    // 비행형이 나오기 한 번 전부터: 포탑 둘에 대공포 하나꼴
+    const flyersSoon = plan.flyerFromWave !== null && w.waves.number >= plan.flyerFromWave - 1;
+    const free = (list: readonly Spot[]): Spot | undefined => list.find(([x, y]) => !w.buildings.some((b) => b.x === x && b.y === y));
     while (army >= 100) {
+      const aaSpot = flyersSoon && aaGuns * 2 < turrets ? free(aaSpots) : undefined;
+      if (aaSpot && turrets * 100 + aaGuns * 100 < economy.turretShare * (trained * 55 + turrets * 100 + aaGuns * 100) + 100) {
+        put(w, 'aaGun', aaSpot[0], aaSpot[1]);
+        aaGuns += 1;
+        army -= 100;
+        continue;
+      }
       const wantTurret = turrets < spots.length && turrets * 100 < economy.turretShare * (trained * 55 + turrets * 100);
       const spot = wantTurret ? spots.find(([x, y]) => !w.buildings.some((b) => b.x === x && b.y === y)) : undefined;
       if (spot) {
