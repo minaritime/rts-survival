@@ -6,6 +6,7 @@ import { canPlace, commandBuild, commandMove, commandSmart } from '../src/sim/co
 import { createBuilding, createTrainedUnit, type Unit } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { addBuilding, createWorld, isWalkable, removeBuilding, type World } from '../src/sim/world.ts';
+import { TICKS_PER_SECOND } from '../src/data/constants.ts';
 import { run } from './helpers.ts';
 
 /** 3맵 내 쪽 분출구 (5,33) */
@@ -66,7 +67,7 @@ describe('가스 분출구·정제소 (11/29)', () => {
     expect(w.stock.gas % GAS.perTrip).toBe(0);
   });
 
-  it('정제소 하나는 한 번에 한 명만 뜬다: 일꾼 6기여도 분당 약 240 을 넘지 않는다', () => {
+  it('정제소 하나는 한 번에 한 명만 뜬다: 일꾼 6기여도 뜨는 시간이 꽉 찬 만큼을 넘지 않는다', () => {
     const { w } = gasBase();
     const ids = Array.from({ length: 6 }, (_, i) => worker(w, 8 + (i % 3), 35 + Math.floor(i / 3)).id);
     commandSmart(w, ids, { x: GEYSER.x, y: GEYSER.y });
@@ -74,7 +75,8 @@ describe('가스 분출구·정제소 (11/29)', () => {
     const before = w.stock.gas;
     run(w, 60);
     const perMinute = w.stock.gas - before;
-    expect(perMinute).toBeLessThanOrEqual((60 / GAS.workSeconds) * GAS.perTrip + GAS.perTrip);
+    // 앞 일꾼이 다 뜬 틱에 다음 일꾼이 바로 시작할 수 있어 한 틱씩 겹친다
+    expect(perMinute).toBeLessThanOrEqual((60 / (GAS.workSeconds - 1 / TICKS_PER_SECOND)) * GAS.perTrip + GAS.perTrip);
     expect(perMinute).toBeGreaterThan(80);
   });
 

@@ -251,7 +251,7 @@ node scripts/screenshot.mjs [주소] [폴더]   # 개발 서버를 띄운 뒤 �
 - **자원 계획 (기획.md 4-1)**: 미네랄(1맵) → 가스(2맵) → 전력(5맵, 공급량) → 결정(9맵, 최종 유닛 전용). 2맵은 아직 없어서 가스를 3맵에 먼저 넣음. 1맵은 가스 없음(분출구가 없으면 위 줄 가스 칸·정제소 버튼이 안 보임)
 - **분출구**: 지도 글자 `G` 2x2 (`mapLoader.collectGeysers`, `features.geysers` = 왼쪽 위 칸). 칸은 늘 막힘(`world.occupied`, 정제소가 부서져도 `removeBuilding` 이 다시 안 엶, `geyserTiles`). 사령부는 분출구와도 3칸 떨어져야 함(`tooCloseToResource`). 3맵: 내 쪽 (5,33) / 적 본진 (58,1) / 남동 (58,42) / 북서 (5,10)
 - **정제소** `refinery` (2x2, 75, 25초, 300, `onGeyser`): `canPlace` 가 빈 분출구 왼쪽 위만 허락. 놓기 미리보기는 분출구에 딱 맞춤. 짓는 버튼 Z. 다 지은 일꾼은 바로 가스로
-- **가스 채집** (`systems/gasHarvest.ts`, order `gatherGas`): 일꾼만, 정제소 곁에서 2초 떠서 8(12/24 사용자 요청으로 4 → 8). **정제소 하나는 한 번에 한 명**(나머지는 곁에서 기다림) → 정제소당 최대 분당 약 240. 채집 중이면 충돌에서 빠짐(`isHarvesting`). 정제소 우클릭 = 가스, 다쳤으면 먼저 고치고 다 고치면 가스로(`stepRepair`)
+- **가스 채집** (`systems/gasHarvest.ts`, order `gatherGas`): 일꾼만, 정제소 곁에서 1.4초 떠서 8(12/24 사용자 요청으로 4 → 8, 2초 → 1.4초: 2맵 본진 왕복 2.8초 = 뜨기 x 2 라 일꾼 3기가 쉬지 않고 번갈아 뜸). **정제소 하나는 한 번에 한 명**(나머지는 곁에서 기다림) → 정제소당 최대 분당 약 340. 채집 중이면 충돌에서 빠짐(`isHarvesting`). 정제소 우클릭 = 가스, 다쳤으면 먼저 고치고 다 고치면 가스로(`stepRepair`)
 - **값**: `sim/cost.ts` (`costOf`·`canAfford`·`pay`·`refund`·`shortfall`). `BuildingSpec.gas`·`UnitSpec.gas`(지금은 쓰는 것 없음). `Stock.gas`. 말풍선은 `researchButtons.costLine`/`shortLine`
 - **업그레이드** (`data/upgrades.ts`, `sim/research.ts`): 보병 연구소에서 보병 공격·방어 각 3단계, 미네랄·가스 100/175/250, 60/90/120초 (기획.md 5-1 그대로). 공격 n = 소총병·돌격병 피해 +n, 방어 n = 맞는 보병 피해 -n(최소 0.5, `MIN_DAMAGE`). 모두 `combat.strike` 에서. `world.upgrades[owner]`, `Building.research`. 한 건물에 하나씩, 같은 것을 두 곳에서 동시에 못 함. 취소·건물 파괴 = 전액 환불
 - 화면: 연구소 Q 공격(총신 기호)·W 방어(방패) + 단계 점 3개, 연구 중 B 취소. 정보 칸 "보병 공격 1단계 연구 중 40%". 보병 정보에 "공격 +1 · 방어 +1"
