@@ -225,3 +225,30 @@ function slideDirection(walker: Body, ux: number, uy: number): { tx: number; ty:
   const side = Math.abs(dot) > 1e-3 ? Math.sign(dot) : walker.id % 2 === 0 ? 1 : -1;
   return { tx: -uy * side, ty: ux * side };
 }
+
+/** 나는 것(비행형 괴물·비행 유닛)끼리 한 점에 뭉치지 않게 살짝 밀어낸다. 땅을 안 보므로 collideCrowd 와 따로 */
+const FLYER_GAP = 0.6;
+const FLYER_PUSH = 2;
+export function spreadAirborne(flyers: readonly { readonly id: number; x: number; y: number }[], dt: number): void {
+  for (let i = 0; i < flyers.length; i++) {
+    for (let j = i + 1; j < flyers.length; j++) {
+      const a = flyers[i]!;
+      const b = flyers[j]!;
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      let d = Math.hypot(dx, dy);
+      if (d >= FLYER_GAP) continue;
+      if (d === 0) {
+        // 딱 겹쳤으면 id 로 정한 쪽으로 (난수 없이 같은 판이 같게)
+        dx = ((a.id + b.id) % 2) * 2 - 1;
+        dy = 0;
+        d = 1;
+      }
+      const push = Math.min(FLYER_GAP - d, FLYER_PUSH * dt) / 2;
+      a.x -= (dx / d) * push;
+      a.y -= (dy / d) * push;
+      b.x += (dx / d) * push;
+      b.y += (dy / d) * push;
+    }
+  }
+}

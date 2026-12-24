@@ -5,6 +5,8 @@ import { commandGather, commandMove } from '../commands.ts';
 import { createTrainedUnit, type Building } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
+import { isUnderpowered, LOW_POWER_SPEED } from '../power.ts';
+import { isStorming } from '../storm.ts';
 import { isWalkable, notify, supplyCap, supplyUsed, type World } from '../world.ts';
 
 /** 이 건물이 뽑을 수 있는 유닛인지 */
@@ -58,10 +60,14 @@ export function stepProduction(world: World, dt: number): void {
       b.trainStarted = true;
     }
     const seconds = world.tutorialRules ? TUTORIAL_RULES.trainSeconds : UNITS[kind].trainSeconds;
-    b.trainProgress = Math.min(1, b.trainProgress + dt / seconds);
+    // 전력을 쓰는 생산 건물(비행장)은 전력이 모자라면 느려진다 (power.ts)
+    const speed = isUnderpowered(world, b) ? LOW_POWER_SPEED : 1;
+    b.trainProgress = Math.min(1, b.trainProgress + (dt * speed) / seconds);
     if (b.trainProgress < 1 - 1e-9) continue;
 
     const unit = createTrainedUnit(world.nextId++, kind, spawnTile(world, b), b.owner);
+    // 폭풍 중에 나온 비행 유닛은 처음부터 내려앉아 있다 (stepStorm 은 생산보다 먼저 돎)
+    unit.landed = UNITS[kind].flying === true && isStorming(world);
     world.units.push(unit);
     if (b.owner === 'player') world.stats.unitsTrained += 1;
     notify(world, b, { kind: 'unit', what: kind });

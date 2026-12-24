@@ -1,4 +1,4 @@
-import { isSoldier, isVehicle, UNITS } from '../../data/units.ts';
+import { isAirUnit, isSoldier, isVehicle, UNITS } from '../../data/units.ts';
 import { MIN_DAMAGE, type UpgradeKind } from '../../data/upgrades.ts';
 import {
   AUTO_ACQUIRE_EXTRA,
@@ -16,7 +16,7 @@ import {
 } from '../../data/combat.ts';
 import { goIdle, unitTile, weaponOf, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
-import { gateBreaker, pathToward } from '../navigation.ts';
+import { routeFor } from '../navigation.ts';
 import { countsAsBase, findCreature, findUnit, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { forgetProvoker, provoke, provoker } from './provoke.ts';
@@ -146,7 +146,9 @@ type Mobile = Creature | Unit;
 
 /** 나는 괴물인지 (비행형) */
 export function isFlying(m: Mobile): boolean {
-  return 'retreating' in m && CREATURES[m.kind].flying === true;
+  if ('retreating' in m) return CREATURES[m.kind].flying === true;
+  // 비행 유닛도 폭풍에 내려앉아 있으면 땅에 있는 것 (storm.ts)
+  return isAirUnit(m.kind) && !m.landed;
 }
 
 /** 이 공격이 맞힐 수 있는 상대인지: 나는 괴물은 대공 공격만, 대공 전용은 나는 괴물만 */
@@ -236,7 +238,7 @@ function engage(world: World, unit: Unit, target: Mobile): boolean {
   const goal = { x: Math.round(target.x), y: Math.round(target.y) };
   const end = unit.path.at(-1);
   if (end && Math.hypot(end.x - goal.x, end.y - goal.y) <= 1.5) return true; // 길이 아직 쓸 만함
-  const path = pathToward(world, unitTile(unit), goal, gateBreaker(unit));
+  const path = routeFor(world, unit, goal);
   if (path === null) {
     // 벽 너머 등 갈 수 없는 상대: 잠시 잊는다 (안 그러면 다음 틱에 또 알아채서 길찾기를 되풀이)
     unit.unreachableId = target.id;
@@ -274,7 +276,7 @@ function engageBuilding(world: World, unit: Unit, b: Building): boolean {
     return true;
   }
   if (unit.path.length > 0) return true;
-  const path = pathToward(world, unitTile(unit), { x: b.x, y: b.y }, gateBreaker(unit));
+  const path = routeFor(world, unit, { x: b.x, y: b.y });
   if (path === null || path.length === 0) return false;
   unit.path = path;
   return true;
@@ -395,7 +397,7 @@ export function stepAttackMove(world: World, unit: Unit, target: Point): void {
     goIdle(unit);
     return;
   }
-  const path = pathToward(world, here, target, gateBreaker(unit));
+  const path = routeFor(world, unit, target);
   if (path === null || path.length === 0) goIdle(unit);
   else unit.path = path;
 }

@@ -5,6 +5,7 @@ import type { Point } from '../sim/grid.ts';
 import type { Creature, Unit } from '../sim/entities.ts';
 import { buildingAt, nodeAt, type World } from '../sim/world.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
+import { isFlying } from '../sim/systems/combat.ts';
 import { unitScreenPos, type ScreenPoint } from './coords.ts';
 import { DEPTH, PALETTE } from './palette.ts';
 import type { PingKind } from './commandPings.ts';
@@ -138,7 +139,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     if (deps.isBlockedAt(screen)) return;
     const world = deps.getWorld();
     const at = toWorld(screen);
-    const foe = unitAt(visibleCreatures(world), at, deps.getAlpha()) ?? unitAt(enemyUnits(world), at, deps.getAlpha());
+    const foe = unitAt(visibleCreatures(world), at, deps.getAlpha(), isFlying) ?? unitAt(enemyUnits(world), at, deps.getAlpha(), isFlying);
     const queue = isShift(pointer);
 
     if (targeting) {
@@ -216,7 +217,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     const end = toWorld(deps.cursorAt());
     const picked =
       dragDistance(d) > DRAG_THRESHOLD
-        ? unitsInBox(ownUnits(world), d.startWorld, end, alpha).map((u) => u.id)
+        ? unitsInBox(ownUnits(world), d.startWorld, end, alpha, isFlying).map((u) => u.id)
         : [clickPick(world, end, alpha)].filter((id): id is number => id !== undefined);
     selected = nextSelection(selected, picked, d.additive);
     targeting = false;
@@ -268,9 +269,9 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
    * 자원 그림은 칸 위로 솟아 있어서 누른 칸 바로 아래 칸의 자원도 본다.
    */
   function clickPick(world: World, at: WorldPoint, alpha: number): number | undefined {
-    const unit = unitAt(ownUnits(world), at, alpha) ?? unitAt(enemyUnits(world), at, alpha);
+    const unit = unitAt(ownUnits(world), at, alpha, isFlying) ?? unitAt(enemyUnits(world), at, alpha, isFlying);
     if (unit) return unit.id;
-    const creature = unitAt(visibleCreatures(world), at, alpha);
+    const creature = unitAt(visibleCreatures(world), at, alpha, isFlying);
     if (creature) return creature.id;
     const t = tileOf(at);
     return seenBuildingAt(world, t)?.id ?? nodeAt(world, t.x, t.y)?.id ?? nodeAt(world, t.x, t.y + 1)?.id;

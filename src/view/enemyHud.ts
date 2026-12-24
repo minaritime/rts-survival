@@ -44,7 +44,7 @@ export function createEnemyHud(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       for (const p of parts) p.setVisible(on);
       if (!on) return;
       baseText.setText(String(world.buildings.filter((b) => b.owner === 'enemy' && countsAsBase(b)).length));
-      armyText.setText(String(world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isSoldier(u.kind)).length));
+      armyText.setText(String(world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && (isSoldier(u.kind) || u.kind === 'tank')).length));
     },
     layout(width) {
       centerX = width / 2;

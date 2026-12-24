@@ -4,7 +4,7 @@ import type { BuildingKind } from './buildings.ts';
  * 생산 유닛 수치 (기획.md 5장).
  * 미네랄은 한 번에 8 (2026-11-24 사용자 확정): 캐는 데 5.5초 + 사령부까지 오가는 시간.
  */
-export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank';
+export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank' | 'fighter' | 'bomber';
 export type UnitKind = TrainableKind;
 
 export interface UnitSpec {
@@ -20,6 +20,8 @@ export interface UnitSpec {
   readonly speed: number;
   /** 이 건물들을 (그 편이) 다 지어 두어야 뽑을 수 있다 (테크 유닛) */
   readonly requires?: readonly BuildingKind[];
+  /** 비행 유닛: 길을 찾지 않고 곧장 날며, 대공 공격에만 맞는다 (폭풍 중에는 내려앉음, sim/storm.ts) */
+  readonly flying?: boolean;
 }
 
 export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
@@ -34,6 +36,9 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   /** 차량 (기획.md 5-1, 2026-12-21). 속도는 기획서에 "매우 빠름" 뿐이라 임시: 떼거리(3.6)보다 빠르게 */
   scout: { name: '정찰 차량', mineral: 75, trainSeconds: 20, supply: 2, maxHp: 80, speed: 4.8 },
   tank: { name: '포격 전차', mineral: 150, gas: 100, trainSeconds: 40, supply: 3, maxHp: 150, speed: 2.4, requires: ['vehicleLab'] },
+  /** 비행 (기획.md 5-1, 6맵부터 비행장, 2026-12-24). 빠르기는 기획서에 없어 임시 */
+  fighter: { name: '전투기', mineral: 150, gas: 100, trainSeconds: 40, supply: 2, maxHp: 120, speed: 5, flying: true },
+  bomber: { name: '폭격기', mineral: 200, gas: 150, trainSeconds: 50, supply: 3, maxHp: 180, speed: 3.2, flying: true },
 };
 
 /** 포격 전차 고정 모드로 바꾸거나 푸는 시간 (초). 그동안 움직이지도 쏘지도 못한다 */
@@ -52,6 +57,16 @@ export function isSoldier(kind: UnitKind): boolean {
 /** 차량 = 공장에서 뽑는 유닛 (차량 업그레이드를 받고, 치료 대신 수리) */
 export function isVehicle(kind: UnitKind): boolean {
   return kind === 'scout' || kind === 'tank';
+}
+
+/** 비행 유닛 (비행장에서 뽑음) */
+export function isAirUnit(kind: UnitKind): boolean {
+  return UNITS[kind].flying === true;
+}
+
+/** 기계 유닛 = 차량·비행: 치료 대신 일꾼이 고친다 */
+export function isMechanical(kind: UnitKind): boolean {
+  return isVehicle(kind) || isAirUnit(kind);
 }
 
 /** 생물 유닛 (치료병이 고칠 수 있음). 차량·비행이 생기면 그것들은 빠진다 */

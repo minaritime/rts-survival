@@ -5,6 +5,7 @@ import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts
 import { nextNightChange, nightWarning } from '../sim/night.ts';
 import { floodWarning, nextFloodChange } from '../sim/flood.ts';
 import { coldWarning, nextColdChange } from '../sim/cold.ts';
+import { nextStormChange, stormWarning } from '../sim/storm.ts';
 import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
@@ -29,6 +30,8 @@ const RED = 0xff4d4f;
 const MAX_WAYS = 3;
 const BAR = { width: 120, height: 5 } as const;
 const ROW_Y = TOP_BAR_HEIGHT + 8;
+/** 섬멸형 위 가운데 적 기지 칸(enemyHud)의 오른쪽 끝 (가운데에서 픽셀) */
+const ENEMY_HUD_RIGHT = 110;
 
 
 /** 입구 칸들에서 지도 안쪽을 향하는 방향 (한 칸 단위) */
@@ -68,11 +71,12 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const nightText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const floodText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const coldText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const stormText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText, stormText]) o.setVisible(false);
   };
 
   /** 물결 세 줄 (물 차오름). full 이면 진하게 (잠긴 동안) */
@@ -105,6 +109,22 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     };
     arms(4.5, 0x000000, 0.7 * alpha);
     arms(2, active ? 0x91caff : 0xbfbfbf, alpha);
+  };
+
+  /** 바람 세 줄기 (폭풍): 끝이 말린 가로 줄. 폭풍 중이면 모래빛 */
+  const drawGust = (x: number, y: number, active: boolean, alpha: number): void => {
+    const gusts = (lineWidth: number, color: number, a: number): void => {
+      top.lineStyle(lineWidth, color, a);
+      for (const [dy, len] of [[3, 18], [10, 22], [17, 14]] as const) {
+        top.beginPath();
+        top.moveTo(x, y + dy);
+        top.lineTo(x + len - 4, y + dy);
+        top.arc(x + len - 4, y + dy - 3, 3, Math.PI / 2, -Math.PI / 2, true);
+        top.strokePath();
+      }
+    };
+    gusts(5, 0x000000, 0.7 * alpha);
+    gusts(2.5, active ? 0xd4b106 : 0xbfbfbf, alpha);
   };
 
   /** 모래시계 (글 대신) */
@@ -201,7 +221,10 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       top.clear();
       hideAll();
       const w = world.waves;
-      if (!w.enabled || w.retreatAt !== null || world.outcome !== 'playing') return;
+      if (world.outcome !== 'playing') return;
+      // 공격이 없는 판(섬멸형)에도 환경 위협은 보인다
+      const wavesOn = w.enabled && w.retreatAt === null;
+      if (!wavesOn && w.retreatAt !== null) return;
       const now = elapsedSeconds(world);
       const nightSoon = nightWarning(world, now);
       const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
@@ -209,8 +232,10 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const flood = world.flood ? { active: world.flood.active, left: nextFloodChange(now).at - now } : null;
       const coldSoon = coldWarning(world, now);
       const cold = world.cold ? { active: world.cold.active, left: nextColdChange(now).at - now } : null;
+      const stormSoon = stormWarning(world, now);
+      const storm = world.storm ? { active: world.storm.active, left: nextStormChange(now).at - now } : null;
 
-      const warning = waveWarning(world, now);
+      const warning = wavesOn ? waveWarning(world, now) : null;
       warning?.directions.forEach((d, i) => {
         const gates = world.map.features.entrances[d];
         if (gates.length > 0) drawGateAlert(world, gates, countdowns[i]!, warning.secondsLeft, timeMs);
@@ -218,17 +243,19 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
 
       // 위 가운데: [모래시계 남은 생존 시간]  [괴물 다음 공격까지 / 공격 중 괴물 수]
       const alive = world.creatures.filter((c) => c.hp > 0 && !c.retreating).length;
-      const more = hasMoreWaves(world);
-      const survive = w.surviveSeconds !== null ? formatClock(Math.ceil(w.surviveSeconds - now)) : null;
-      const waveLabel = alive > 0 ? `${alive}` : more ? formatClock(Math.ceil(w.nextAt - now)) : null;
+      const more = wavesOn && hasMoreWaves(world);
+      const survive = wavesOn && w.surviveSeconds !== null ? formatClock(Math.ceil(w.surviveSeconds - now)) : null;
+      const waveLabel = !wavesOn ? null : alive > 0 ? `${alive}` : more ? formatClock(Math.ceil(w.nextAt - now)) : null;
       const blocks: number[] = [];
       if (survive !== null) blocks.push(22 + 58);
       if (night) blocks.push(26 + 58);
       if (flood) blocks.push(26 + 58);
       if (cold) blocks.push(26 + 58);
+      if (storm) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
-      let x = width / 2 - total / 2;
+      // 섬멸형은 가운데에 적 기지 칸(enemyHud)이 있어 그 오른쪽에 둔다
+      let x = world.objective === 'annihilate' ? width / 2 + ENEMY_HUD_RIGHT : width / 2 - total / 2;
       if (survive !== null) {
         drawHourglass(x, ROW_Y + 1, 0xd9d9d9);
         surviveText.setText(survive).setColor(COLOR.text).setPosition(x + 22, ROW_Y).setVisible(true);
@@ -266,6 +293,18 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         coldText
           .setText(formatClock(Math.ceil(cold.left)))
           .setColor(cold.active ? '#91caff' : coldSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
+      }
+      if (storm) {
+        // 바람 + 폭풍이 오거나 그치기까지. 30초 안에 오면 깜박임
+        const pulse = stormSoon !== null ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        drawGust(x, ROW_Y + 1, storm.active, pulse);
+        stormText
+          .setText(formatClock(Math.ceil(storm.left)))
+          .setColor(storm.active ? '#d4b106' : stormSoon !== null ? COLOR.warning : COLOR.text)
           .setAlpha(pulse)
           .setPosition(x + 26, ROW_Y)
           .setVisible(true);

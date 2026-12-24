@@ -1,4 +1,4 @@
-import { NIGHT } from '../data/environment.ts';
+import { NIGHT, STORM } from '../data/environment.ts';
 import { BUILDING_SIGHT, NIGHT_SIGHTED, UNFINISHED_SIGHT, UNIT_SIGHT, VISION_REFRESH_SECONDS } from '../data/vision.ts';
 import type { Building, Unit } from './entities.ts';
 import type { World } from './world.ts';
@@ -53,8 +53,10 @@ function buildingSight(world: World, b: Building): number {
 
 /** 환경 위협이 시야를 줄이는 배율. glows = 스스로 빛나는 것은 안 줄어듦 */
 export function sightScale(world: World, glows: boolean): number {
-  if (glows) return 1;
-  return world.night?.active ? NIGHT.sightScale : 1;
+  // 폭풍은 빛나는 것도 가린다 (모래·눈보라)
+  const storm = world.storm?.active ? STORM.sightScale : 1;
+  if (glows) return storm;
+  return (world.night?.active ? NIGHT.sightScale : 1) * storm;
 }
 
 /** (cx, cy) 를 가운데로 반지름 r 안의 칸을 보이게 */

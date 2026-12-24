@@ -1,6 +1,6 @@
 import { ORDER_QUEUE_MAX } from '../data/units.ts';
-import { unitTile, type Order, type Unit } from './entities.ts';
-import { gateBreaker, pathToward } from './navigation.ts';
+import type { Order, Unit } from './entities.ts';
+import { routeFor } from './navigation.ts';
 import type { World } from './world.ts';
 
 /**
@@ -50,7 +50,7 @@ export function startQueued(world: World, unit: Unit): void {
   unit.workSeconds = 0;
   unit.engageId = null;
   if (next.type !== 'move') return;
-  const path = pathToward(world, unitTile(unit), next.target, gateBreaker(unit));
+  const path = routeFor(world, unit, next.target);
   if (path === null) unit.order = { type: 'idle' };
   else unit.path = path;
 }

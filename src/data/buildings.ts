@@ -16,7 +16,8 @@ export type BuildingKind =
   | 'bunker'
   | 'scoutTower'
   | 'generator'
-  | 'aaGun';
+  | 'aaGun'
+  | 'airfield';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -126,6 +127,19 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   generator: { name: '발전기', width: 2, height: 2, mineral: 100, gas: 25, buildSeconds: 30, maxHp: 300, requires: ['commandCenter'], power: 10 },
   /** 대공포 (기획.md 6장: 대공 12, 사거리 8, 전력 1). 크기는 포탑과 같은 2x2 */
   aaGun: { name: '대공포', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 300, requires: ['generator'], powerUse: 1 },
+  /** 비행장 (기획.md 6장: 150+100, 전력 2, 체력 900, 50초, 공장 필요, 12/24). 크기 3x3 은 임시. 전력이 모자라면 절반 빠르기로 뽑는다 */
+  airfield: {
+    name: '비행장',
+    width: 3,
+    height: 3,
+    mineral: 150,
+    gas: 100,
+    buildSeconds: 50,
+    maxHp: 900,
+    requires: ['factory'],
+    trains: ['fighter', 'bomber'],
+    powerUse: 2,
+  },
 };
 
 /** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
@@ -139,6 +153,9 @@ export const STAGE_UNLOCKS: readonly BuildingKind[] = ['factory', 'vehicleLab', 
 
 /** 5맵(전력 관문)이 여는 건물 (기획.md 7-2: 입장할 때 발전기·대공포) */
 export const POWER_UNLOCKS: readonly BuildingKind[] = ['generator', 'aaGun'];
+
+/** 6맵부터 여는 건물 (기획.md 7-2: 5맵을 깨면 비행장) */
+export const AIR_UNLOCKS: readonly BuildingKind[] = ['airfield'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

@@ -51,5 +51,5 @@ export function provoke(world: World, attacker: Unit | Building, victim: Angry):
     return;
   }
   if (victim.owner !== 'enemy') return;
-  for (const u of world.units) if (u.owner === 'enemy' && isSoldier(u.kind) && near(u)) remember(world, u, attacker);
+  for (const u of world.units) if (u.owner === 'enemy' && (isSoldier(u.kind) || u.kind === 'tank') && near(u)) remember(world, u, attacker);
 }

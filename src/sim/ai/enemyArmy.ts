@@ -3,6 +3,7 @@ import { isSoldier, UNITS, type TrainableKind } from '../../data/units.ts';
 import { commandAttack, commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
 import { goIdle, unitTile, type Unit } from '../entities.ts';
 import { pathToward } from '../navigation.ts';
+import { sightScale } from '../vision.ts';
 import type { Point } from '../grid.ts';
 import { between, nextRandom } from '../random.ts';
 import { costOf } from '../cost.ts';
@@ -42,7 +43,7 @@ function armyPower(units: readonly Unit[]): number {
 
 /** 공격에 나가지 않은(집에 있는) 병사 */
 export function homeArmy(world: World, enemy: EnemyState): Unit[] {
-  return world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isSoldier(u.kind) && !enemy.attackers.includes(u.id));
+  return world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isArmyKind(u.kind) && !enemy.attackers.includes(u.id));
 }
 
 /** 판 시작: 첫 공격 시각·규모·인내심을 시드 난수로 */
@@ -71,15 +72,32 @@ export function trainSoldiers(world: World, enemy: EnemyState, spare: number): v
   for (const b of enemyBuildings(world)) for (const k of b.trainQueue) power += powerOf(k);
   if (power >= soldierTarget(enemy) && spare - ENEMY_SURPLUS.reserve >= UNITS.rifleman.mineral) growTarget(enemy);
   const want = soldierTarget(enemy);
-  for (const b of enemyBuildings(world)) {
+  // 공장 먼저: 가스는 전차에 쓴다 (병영만 돌면 가스가 쌓임)
+  const producers = [...enemyBuildings(world)].sort((a, b) => Number(b.kind === 'factory') - Number(a.kind === 'factory'));
+  for (const b of producers) {
     if (power >= want) return;
-    if (b.kind !== 'barracks' || !b.complete || b.trainQueue.length > 0) continue;
+    if (!b.complete || b.trainQueue.length > 0) continue;
+    if (b.kind === 'factory') {
+      // 공장: 차량 연구소를 다 지었고 값이 되면 포격 전차 (6맵부터, 12/24 사용자 확정)
+      const cost = costOf(UNITS.tank);
+      if (spare >= cost.mineral && enemy.stock.gas >= cost.gas && missingUnitRequirement(world, 'tank', 'enemy') === null && commandTrain(world, b.id, 'tank')) {
+        spare -= cost.mineral;
+        power += powerOf('tank');
+      }
+      continue;
+    }
+    if (b.kind !== 'barracks') continue;
     const kind = pickSoldier(world, enemy, spare);
     if (kind && commandTrain(world, b.id, kind)) {
       spare -= UNITS[kind].mineral;
       power += powerOf(kind);
     }
   }
+}
+
+/** 적 병력으로 세는 유닛: 보병 + 포격 전차 */
+function isArmyKind(kind: TrainableKind): boolean {
+  return isSoldier(kind) || kind === 'tank';
 }
 
 /** 집에 모아 둘 힘: 다음 공격 규모 + 수비 병력 */
@@ -212,7 +230,7 @@ function stepAttack(world: World, enemy: EnemyState, now: number): void {
 
 /** 공격대 누군가의 시야 안에 있는 내 건물(먼저)·유닛 중 선두에 가장 가까운 것 */
 function seenTarget(world: World, squad: readonly Unit[], lead: Unit): Point | undefined {
-  const r = ENEMY_ATTACK.sightRadius;
+  const r = ENEMY_ATTACK.sightRadius * sightScale(world, false); // 밤·폭풍에는 적도 덜 본다
   const building = world.buildings
     .filter((b) => b.owner === 'player' && squad.some((u) => distanceToBuilding(b, u.x, u.y) <= r))
     .sort((a, b) => distanceToBuilding(a, lead.x, lead.y) - distanceToBuilding(b, lead.x, lead.y))[0];

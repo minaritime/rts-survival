@@ -95,6 +95,7 @@ const ADVANCED_BUTTONS: typeof BUILD_BUTTONS = [
   { row: 2, col: 0, kind: 'scoutTower' },
   { row: 2, col: 1, kind: 'generator' },
   { row: 2, col: 2, kind: 'aaGun' },
+  { row: 2, col: 3, kind: 'airfield' },
 ];
 
 function pageButton(to: BuildPage): CommandButton {
@@ -119,6 +120,8 @@ const TRAIN_BUTTONS: Readonly<Record<TrainableKind, { readonly row: number; read
   medic: { row: 1, col: 4 },
   scout: { row: 1, col: 0 },
   tank: { row: 1, col: 1 },
+  fighter: { row: 1, col: 0 },
+  bomber: { row: 1, col: 1 },
 };
 
 const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
@@ -129,6 +132,8 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   medic: `곁의 다친 아군을 초당 ${HEAL.perSecond} 고칩니다 (사거리 ${HEAL.range}). 공격은 못 합니다`,
   scout: `가장 빠르고 멀리 보는 경차. 공격 ${UNIT_ATTACK.scout.damage}, 사거리 ${UNIT_ATTACK.scout.range}`,
   tank: `공격 ${UNIT_ATTACK.tank.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.tank.range}\n땅에 고정하면 공격 ${SIEGE_ATTACK.damage} 범위, 사거리 ${SIEGE_ATTACK.range}`,
+  fighter: `나는 것만 쏘는 비행 유닛. 공격 ${UNIT_ATTACK.fighter.damage}, 사거리 ${UNIT_ATTACK.fighter.range}\n폭풍에는 내려앉습니다`,
+  bomber: `땅만 범위로 폭격하는 비행 유닛. 공격 ${UNIT_ATTACK.bomber.damage}, 사거리 ${UNIT_ATTACK.bomber.range}, ${UNIT_ATTACK.bomber.cooldown}초마다\n폭풍에는 내려앉습니다`,
 };
 
 const ATTACK: CommandButton = {

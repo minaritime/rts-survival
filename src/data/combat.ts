@@ -48,6 +48,8 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   flamer: 'light',
   scout: 'light',
   tank: 'heavy',
+  fighter: 'light',
+  bomber: 'heavy',
 };
 
 /** 괴물 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
@@ -72,6 +74,9 @@ export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   flamer: { damage: 8, range: 2, cooldown: 1, type: 'antiLight', splash: 1 },
   scout: { damage: 8, range: 5, cooldown: 1 },
   tank: { damage: 15, range: 7, cooldown: 1, type: 'antiHeavy' },
+  /** 비행 (기획.md 5-1, 12/24): 전투기는 대공 전용(쏘는 간격 1초 임시), 폭격기는 땅만 범위 30, 3초마다 (범위 1.5칸 임시, 고정 전차와 같게) */
+  fighter: { damage: 10, range: 6, cooldown: 1, air: 'only' },
+  bomber: { damage: 30, range: 5, cooldown: 3, splash: 1.5, projectile: 'shell' },
 };
 
 /**

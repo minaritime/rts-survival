@@ -1,12 +1,14 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../../data/buildings.ts';
-import { ENEMY, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '../../data/enemy.ts';
-import { UNITS } from '../../data/units.ts';
+import { ENEMY, ENEMY_ANTI_AIR, ENEMY_ATTACK, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '../../data/enemy.ts';
+import { isAirUnit, UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
 import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
 import { createBuilding, createTrainedUnit, isHarvesting, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
 import { pathToward } from '../navigation.ts';
 import type { Point } from '../grid.ts';
 import { rectDistance } from '../path.ts';
+import { distanceToBuilding } from '../systems/combat.ts';
+import { sightScale } from '../vision.ts';
 import { between } from '../random.ts';
 import { addBuilding, isWalkable, supplyCap, supplyUsed, type EnemyState, type World } from '../world.ts';
 import { controlArmy, openWayTo, planFirstAttack, trainSoldiers } from './enemyArmy.ts';
@@ -73,6 +75,7 @@ export function stepEnemyAi(world: World, now: number): void {
   if (enemyBuildings(world).length === 0) return;
   manageWorkers(world);
   resumeAbandoned(world);
+  noticeAir(world, enemy);
   const reserved = planBuilding(world, enemy, now);
   trainUnits(world, enemy, reserved);
   controlArmy(world, enemy, now);
@@ -142,6 +145,9 @@ function planBuilding(world: World, enemy: EnemyState, now: number): number {
     const slot = freeSlot(world, 'supplyDepot', enemy.plan.depotSlots) ?? spotNearBase(world, 'supplyDepot');
     if (slot) return Math.max(0, attempt(world, enemy, 'supplyDepot', slot));
   }
+  // 내 비행 유닛을 봤으면 대공이 먼저다
+  const antiAir = planAntiAir(world, enemy);
+  if (antiAir > 0) return antiAir;
   const waiting = followBuildOrder(world, enemy, now);
   if (waiting > 0) return waiting;
   const saving = planExpansion(world, enemy, now);
@@ -223,15 +229,51 @@ function planBaseTurret(world: World, enemy: EnemyState, extra: boolean): number
   return slot ? Math.max(0, attempt(world, enemy, 'turret', slot)) : 0;
 }
 
+/**
+ * 적은 내 정보를 미리 모른다: 자기 유닛·건물의 시야 안에 내 비행 유닛이 들어와야 안다 (12/24 사용자 확정).
+ * 한 번 보면 계속 기억한다
+ */
+function noticeAir(world: World, enemy: EnemyState): void {
+  if (enemy.sawAir) return;
+  const r = ENEMY_ATTACK.sightRadius * sightScale(world, false);
+  const air = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && isAirUnit(u.kind));
+  enemy.sawAir = air.some(
+    (p) =>
+      world.units.some((e) => e.owner === 'enemy' && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= r) ||
+      enemyBuildings(world).some((b) => distanceToBuilding(b, p.x, p.y) <= r),
+  );
+}
+
+/**
+ * 대공: 내 비행 유닛을 본 뒤로 발전기 하나(전력), 그다음 다 지은 사령부마다 대공포 ENEMY_ANTI_AIR.perBase 개.
+ * 짓는 중인 것이 있으면 다 지을 때까지 기다린다. 미네랄을 모으며 기다리는 중이면 그 값
+ */
+function planAntiAir(world: World, enemy: EnemyState): number {
+  if (!enemy.sawAir) return 0;
+  const own = enemyBuildings(world);
+  if (own.some((b) => (b.kind === 'generator' || b.kind === 'aaGun') && !b.complete)) return 0;
+  if (!own.some((b) => b.kind === 'generator')) {
+    const spot = spotNearBase(world, 'generator');
+    return spot ? Math.max(0, attempt(world, enemy, 'generator', spot)) : 0;
+  }
+  const guns = own.filter((b) => b.kind === 'aaGun');
+  const base = own
+    .filter((b) => b.kind === 'commandCenter' && b.complete)
+    .find((cc) => guns.filter((g) => rectDistance(cc, g.x, g.y) <= ENEMY_TURRETS.radius).length < ENEMY_ANTI_AIR.perBase);
+  if (!base) return 0;
+  const slot = turretSpot(world, base, 'aaGun');
+  return slot ? Math.max(0, attempt(world, enemy, 'aaGun', slot)) : 0;
+}
+
 /** 사령부 둘레 2~4칸 고리에서 내 시작 자리에 가장 가까운 빈 자리 (자원 덤불·미네랄 칸은 canPlace 가 막음) */
-function turretSpot(world: World, base: Building): Point | undefined {
+function turretSpot(world: World, base: Building, kind: BuildingKind = 'turret'): Point | undefined {
   const start = world.map.features.start;
   const spots: Point[] = [];
   for (let y = base.y - 4; y <= base.y + base.height + 4; y++) {
     for (let x = base.x - 4; x <= base.x + base.width + 4; x++) {
       const ring = rectDistance(base, x, y);
       if (ring < 2 || ring > 4) continue;
-      if (canPlace(world, 'turret', { x, y }, allUnitIds(world))) spots.push({ x, y });
+      if (canPlace(world, kind, { x, y }, allUnitIds(world))) spots.push({ x, y });
     }
   }
   return spots.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y))[0];

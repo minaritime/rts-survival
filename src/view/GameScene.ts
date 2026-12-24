@@ -4,8 +4,10 @@ import { MAP1_ROWS } from '../maps/map1.ts';
 import { MAP2_ROWS } from '../maps/map2.ts';
 import { MAP4_ROWS } from '../maps/map4.ts';
 import { MAP5_ROWS } from '../maps/map5.ts';
+import { MAP6_ENEMY, MAP6_ROWS } from '../maps/map6.ts';
 import { enableFlood } from '../sim/flood.ts';
 import { enableCold } from '../sim/cold.ts';
+import { enableStorm } from '../sim/storm.ts';
 import { MAP3_ENEMY, MAP3_ROWS, type EnemyPlan } from '../maps/map3.ts';
 import { createStepper, type Stepper } from '../sim/fixedStep.ts';
 import { parseMap } from '../sim/mapLoader.ts';
@@ -28,8 +30,9 @@ import { canBuild } from '../sim/entities.ts';
 import { createTutorialView, type TutorialView } from './tutorialView.ts';
 import { createUnitInput, type UnitInput } from './unitInput.ts';
 import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
+import { createStormDraw, type StormDraw } from './stormDraw.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
-import { POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
+import { AIR_UNLOCKS, POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
 import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
 import { enableNight } from '../sim/night.ts';
@@ -43,7 +46,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6';
 
 interface ModeSpec {
   readonly label: string;
@@ -63,18 +66,23 @@ interface ModeSpec {
   readonly flood?: boolean;
   /** 혹한 (5맵, sim/cold.ts) */
   readonly cold?: boolean;
+  /** 폭풍 (6맵, sim/storm.ts) */
+  readonly storm?: boolean;
 }
 
-/** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS)와 전력 단계(POWER_UNLOCKS, 5맵부터) */
-const FIRST_LOCKS: readonly BuildingKind[] = [...STAGE_UNLOCKS, ...POWER_UNLOCKS];
+/** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS), 전력 단계(POWER_UNLOCKS, 5맵부터), 비행 단계(AIR_UNLOCKS, 6맵부터) */
+const FIRST_LOCKS: readonly BuildingKind[] = [...STAGE_UNLOCKS, ...POWER_UNLOCKS, ...AIR_UNLOCKS];
+/** 2~4맵: 전력·비행 단계가 잠김 */
+const GAS_LOCKS: readonly BuildingKind[] = [...POWER_UNLOCKS, ...AIR_UNLOCKS];
 
 const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   tutorial: { label: '튜토리얼', title: '튜토리얼', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: null, locked: FIRST_LOCKS, fog: false, night: false },
   stage1: { label: '1 초원', title: '1스테이지 초원', map: 'map1', rows: MAP1_ROWS, enemy: null, waves: STAGE1_WAVES, locked: FIRST_LOCKS, fog: true, night: false },
-  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: POWER_UNLOCKS, fog: true, night: true },
-  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: POWER_UNLOCKS, fog: true, night: false },
-  stage4: { label: '4 호숫가', title: '4스테이지 호숫가: 18분을 버티십시오', map: 'map4', rows: MAP4_ROWS, enemy: null, waves: STAGE4_WAVES, locked: POWER_UNLOCKS, fog: true, night: true, flood: true },
-  stage5: { label: '5 설원', title: '5스테이지 설원: 20분을 버티십시오', map: 'map5', rows: MAP5_ROWS, enemy: null, waves: STAGE5_WAVES, locked: [], fog: true, night: false, cold: true },
+  stage2: { label: '2 숲', title: '2스테이지 숲: 18분을 버티십시오', map: 'map2', rows: MAP2_ROWS, enemy: null, waves: STAGE2_WAVES, locked: GAS_LOCKS, fog: true, night: true },
+  stage3: { label: '3 협곡', title: '3스테이지 협곡: 적 기지를 부수십시오', map: 'map3', rows: MAP3_ROWS, enemy: MAP3_ENEMY, waves: null, locked: GAS_LOCKS, fog: true, night: false },
+  stage4: { label: '4 호숫가', title: '4스테이지 호숫가: 18분을 버티십시오', map: 'map4', rows: MAP4_ROWS, enemy: null, waves: STAGE4_WAVES, locked: GAS_LOCKS, fog: true, night: true, flood: true },
+  stage5: { label: '5 설원', title: '5스테이지 설원: 20분을 버티십시오', map: 'map5', rows: MAP5_ROWS, enemy: null, waves: STAGE5_WAVES, locked: AIR_UNLOCKS, fog: true, night: false, cold: true },
+  stage6: { label: '6 고원', title: '6스테이지 고원: 적 기지를 부수십시오', map: 'map6', rows: MAP6_ROWS, enemy: MAP6_ENEMY, waves: null, locked: [], fog: true, night: false, storm: true },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -85,6 +93,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '3') return 'stage3';
   if (stage === '4') return 'stage4';
   if (stage === '5') return 'stage5';
+  if (stage === '6') return 'stage6';
   return undefined;
 }
 
@@ -113,6 +122,7 @@ export class GameScene extends Phaser.Scene {
   private tutorial!: TutorialState;
   private stageDialog!: StageDialog;
   private waveAlert!: WaveAlert;
+  private stormDraw!: StormDraw;
   private resultDialog!: ResultDialog;
   private enemyHud!: EnemyHud;
   /** 괴물 퇴각 번쩍임을 한 번만 */
@@ -156,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     if (spec.night) enableNight(this.world);
     if (spec.flood) enableFlood(this.world);
     if (spec.cold) enableCold(this.world);
+    if (spec.storm) enableStorm(this.world);
     // ?nofog: 화면 점검 스크립트가 적 기지 등을 찍을 때 안개를 끈다
     if (spec.fog && !new URLSearchParams(window.location.search).has('nofog')) enableVision(this.world);
     // 괴물 공격은 생존형 스테이지만 (튜토리얼은 배우는 데만 집중). 그 시간을 버티면 승리
@@ -228,6 +239,7 @@ export class GameScene extends Phaser.Scene {
       minimapCamera: this.minimap.camera,
     });
     this.waveAlert = createWaveAlert(this, this.minimap.camera);
+    this.stormDraw = createStormDraw(this, this.minimap.camera);
     this.waveAlert.layout(this.scale.width, this.scale.height);
     this.resultDialog = createResultDialog(this, this.minimap.camera, cursorAt, isRunning, () =>
       this.scene.restart({ mode: this.mode }),
@@ -271,6 +283,7 @@ export class GameScene extends Phaser.Scene {
     this.notices.update(this.world);
     this.minimap.update(this.world, time);
     this.waveAlert.update(this.world, time);
+    this.stormDraw.update(this.world, time);
     this.enemyHud.update(this.world);
     this.resultDialog.update(this.world, cursorPoint(this.cursor));
     // 버텼다: 화면이 한 번 번쩍이고 괴물이 물러간다 (기획.md 4장)

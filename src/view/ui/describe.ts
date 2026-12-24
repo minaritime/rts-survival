@@ -97,7 +97,9 @@ export function buildingRole(kind: BuildingKind): string {
     case 'generator':
       return `전력 +${BUILDINGS.generator.power}. 혹한 때 둘레 ${COLD.warmRange}칸이 따뜻합니다`;
     case 'aaGun':
-      return `나는 괴물만 쏘는 대공포. 공격 ${BUILDING_ATTACK.aaGun!.damage}, 사거리 ${BUILDING_ATTACK.aaGun!.range}, 전력 ${BUILDINGS.aaGun.powerUse}`;
+      return `나는 것만 쏘는 대공포. 공격 ${BUILDING_ATTACK.aaGun!.damage}, 사거리 ${BUILDING_ATTACK.aaGun!.range}, 전력 ${BUILDINGS.aaGun.powerUse}`;
+    case 'airfield':
+      return `비행 유닛(전투기·폭격기)을 뽑습니다. 전력 ${BUILDINGS.airfield.powerUse}, 모자라면 절반 빠르기`;
   }
 }
 

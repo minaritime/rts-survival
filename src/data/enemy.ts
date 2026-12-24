@@ -56,6 +56,8 @@ export const POWER: Readonly<Record<string, number>> = {
   assault: 1.5,
   flamer: 1.3,
   medic: 0.8,
+  /** 포격 전차 (6맵부터 적도 씀, 12/24): 보급 3 몫 */
+  tank: 3,
 };
 
 /** 발전: 쓸 미네랄이 쌓이면 병영을 더 짓는다 (최대 maxBarracks) */
@@ -71,6 +73,11 @@ export const ENEMY_GROW = {
 export const ENEMY_TURRETS = {
   radius: 6,
   perBase: 3,
+} as const;
+
+/** 내 비행 유닛을 보면 다 지은 사령부마다 대공포를 이만큼 (발전기는 하나, 12/24 사용자 확정, 수는 임시) */
+export const ENEMY_ANTI_AIR = {
+  perBase: 2,
 } as const;
 
 /**

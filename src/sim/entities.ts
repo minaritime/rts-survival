@@ -141,6 +141,8 @@ export interface Unit {
   /** 포격 전차: 고정 모드인지, 모드를 바꾸는 중이면 남은 초 (아니면 0) (systems/siege.ts) */
   sieged: boolean;
   shiftSeconds: number;
+  /** 비행 유닛이 폭풍에 내려앉아 있는지 (sim/storm.ts) */
+  landed: boolean;
 }
 
 /** debris = 잔해 (일꾼이 뒤지면 미네랄이 한 번에 들어옴) */
@@ -183,6 +185,7 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     provokedUntil: 0,
     sieged: false,
     shiftSeconds: 0,
+    landed: false,
   };
 }
 

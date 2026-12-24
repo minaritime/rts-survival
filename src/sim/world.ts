@@ -24,6 +24,7 @@ import { UPGRADE_KINDS, type UpgradeKind } from '../data/upgrades.ts';
 import { stepNight, type NightState } from './night.ts';
 import { stepFlood, type FloodState } from './flood.ts';
 import { stepCold, type ColdState } from './cold.ts';
+import { stepStorm, type StormState } from './storm.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepUnits } from './systems/units.ts';
 import { stepBunkers } from './systems/bunker.ts';
@@ -79,6 +80,8 @@ export interface EnemyState {
   guardSize: number;
   /** 공격대가 찾아갈 곳(지도에서 아는 곳) 차례 */
   scoutIndex: number;
+  /** 내 비행 유닛을 자기 시야에서 본 적이 있는지 (보면 발전기·대공포를 짓는다, enemyAi.planAntiAir) */
+  sawAir: boolean;
   /** 이 시각이 지나면 최소 병력만 돼도 간다 */
   patienceUntil: number;
   /** 공격 중이면 출발할 때 병력 수, 아니면 0 */
@@ -200,6 +203,8 @@ export interface World {
   flood: FloodState | null;
   /** 혹한 위협 (cold.ts). 없는 스테이지는 null */
   cold: ColdState | null;
+  /** 폭풍 위협 (storm.ts). 없는 스테이지는 null */
+  storm: StormState | null;
   /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
   readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
@@ -260,6 +265,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     night: null,
     flood: null,
     cold: null,
+    storm: null,
     fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
@@ -291,6 +297,7 @@ function createEnemyState(plan: EnemyPlan): EnemyState {
     waveSize: Infinity,
     guardSize: 0,
     scoutIndex: 0,
+    sawAir: false,
     patienceUntil: Infinity,
     attackSize: 0,
     attackers: [],
@@ -466,6 +473,7 @@ export function stepWorld(world: World): void {
   stepNight(world, now);
   stepFlood(world, now);
   stepCold(world, now, TICK_SECONDS);
+  stepStorm(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);

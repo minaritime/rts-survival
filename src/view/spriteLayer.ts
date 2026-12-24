@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
 import { CREATURES } from '../data/monsters.ts';
+import { isAirUnit } from '../data/units.ts';
 import { isFreezing } from '../sim/cold.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../sim/entities.ts';
 import { BUILDING_IMAGE } from './placement.ts';
@@ -31,9 +32,11 @@ function buildingTexture(b: Building): string {
   return textureFor(b.complete ? images.done : images.frame, b.owner === 'enemy');
 }
 
-/** 유닛 그림: 고정 모드 전차는 따로 */
+/** 유닛 그림: 고정 모드 전차, 폭풍에 내려앉은 비행 유닛은 따로 */
 function unitSheet(unit: Unit): SheetKey {
-  return unit.sieged ? 'tank_siege' : unit.kind;
+  if (unit.sieged) return 'tank_siege';
+  if (unit.landed && (unit.kind === 'fighter' || unit.kind === 'bomber')) return `${unit.kind}_landed`;
+  return unit.kind;
 }
 
 function nodeTexture(node: ResourceNode): ImageKey {
@@ -215,7 +218,9 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
       const dir = faceOf(unit);
       let step = moving && cols > 1 ? 1 + (Math.floor((timeMs / 1000) * WALK_FPS) % (cols - 1)) : 0;
       if (sheet.turret) step = ((foeDirection(unit) ?? dir) - dir + 8) % 8;
-      sprite.setPosition(x, y).setDepth(y).setFrame(dir * cols + step);
+      // 떠 있는 비행 유닛은 땅의 것 위에 그린다 (비행형 괴물과 같이)
+      const airborne = isAirUnit(unit.kind) && !unit.landed;
+      sprite.setPosition(x, y).setDepth(airborne ? y + FLYING_DEPTH : y).setFrame(dir * cols + step);
       sprite.setVisible(unit.owner === 'player' || isVisibleAt(world, unit.x, unit.y));
       // 혹한에 따뜻한 곳 밖이면 푸르게 언다 (다치는 중)
       const enemyTint = needsEnemyTint(unit.kind, unit.owner === 'enemy');

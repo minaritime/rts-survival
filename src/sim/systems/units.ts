@@ -1,23 +1,24 @@
 import { DEBRIS } from '../../data/resources.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
-import { UNITS } from '../../data/units.ts';
+import { isAirUnit, UNITS } from '../../data/units.ts';
 import { mineSeconds, pathToFreeSide, stepHarvest } from './harvest.ts';
 import { canGather, goIdle, isHarvesting, isRooted, isTouching, unitTile, type NodeKind, type Unit } from '../entities.ts';
 import { stepGasHarvest } from './gasHarvest.ts';
-import { gateBreaker, pathToward, walkableFrom } from '../navigation.ts';
+import { gateBreaker, routeFor, walkableFrom } from '../navigation.ts';
 import { findPath } from '../path.ts';
 import { isWalkable, ownGateAt, removeNode, stockOf, type World } from '../world.ts';
 import { stepBuild, stepRepair, stepRepairUnit } from './construction.ts';
 import { boardArrived, stepBoard } from './bunker.ts';
 import { stepSiege } from './siege.ts';
 import { startQueued } from '../orderQueue.ts';
+import { stormSpeed } from '../storm.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
-import { collideCrowd, trackBlocked } from './spacing.ts';
+import { collideCrowd, spreadAirborne, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 
-/** 유닛 하나의 이동 속도 (칸/초) */
-function speedOf(unit: Unit): number {
-  return UNITS[unit.kind].speed;
+/** 유닛 하나의 이동 속도 (칸/초). 폭풍 중에는 느려진다 */
+function speedOf(world: World, unit: Unit): number {
+  return UNITS[unit.kind].speed * stormSpeed(world);
 }
 
 /**
@@ -28,7 +29,7 @@ function speedOf(unit: Unit): number {
 function handleBlockedPath(world: World, unit: Unit): void {
   unit.path = [];
   if (unit.order.type !== 'move') return; // 공격하며 이동은 다음 틱에 전투 처리가 다시 찾음
-  const repath = pathToward(world, unitTile(unit), unit.order.target, gateBreaker(unit));
+  const repath = routeFor(world, unit, unit.order.target);
   if (repath === null || repath.length === 0) goIdle(unit);
   else unit.path = repath;
 }
@@ -43,8 +44,31 @@ function rejoinPath(world: World, unit: Unit): void {
   else handleBlockedPath(world, unit); // 목적지가 그사이 막혔다: 옛 길을 두면 틱마다 다시 찾게 된다
 }
 
+/** 비행 유닛: 길의 점들을 곧장 날아간다 (벽·절벽·건물을 넘음) */
+function fly(unit: Unit, distance: number): void {
+  let left = distance;
+  while (left > 0 && unit.path.length > 0) {
+    const next = unit.path[0]!;
+    const gap = Math.hypot(next.x - unit.x, next.y - unit.y);
+    if (gap <= left) {
+      unit.x = next.x;
+      unit.y = next.y;
+      unit.path.shift();
+      left -= gap;
+    } else {
+      unit.x += ((next.x - unit.x) / gap) * left;
+      unit.y += ((next.y - unit.y) / gap) * left;
+      left = 0;
+    }
+  }
+}
+
 /** 경로를 따라 distance 만큼 걷는다 */
 function walk(world: World, unit: Unit, distance: number): void {
+  if (isAirUnit(unit.kind)) {
+    fly(unit, distance);
+    return;
+  }
   let left = distance;
   if (unit.path.length > 0) {
     skipPassedWaypoints(world, unit);
@@ -127,9 +151,10 @@ export function stepUnits(world: World, dt: number): void {
     unit.prevX = unit.x;
     unit.prevY = unit.y;
     unit.cooldown = Math.max(0, unit.cooldown - dt);
-    if (unit.hp <= 0 || stepSiege(world, unit, dt)) continue;
+    // 폭풍에 내려앉은 비행 유닛은 아무것도 못 한다 (명령과 길은 두었다가 그치면 이어 감, storm.ts)
+    if (unit.hp <= 0 || unit.landed || stepSiege(world, unit, dt)) continue;
     if (unit.order.type === 'idle' && unit.orderQueue.length > 0) startQueued(world, unit);
-    walk(world, unit, speedOf(unit) * dt);
+    walk(world, unit, speedOf(world, unit) * dt);
 
     const order = unit.order;
     switch (order.type) {
@@ -171,6 +196,8 @@ export function stepUnits(world: World, dt: number): void {
   boardArrived(world);
   // 유닛끼리 충돌 (spacing.ts). 미네랄을 캐는 유닛은 스타처럼 빠진다 (일꾼끼리 막혀 채집이 느려지지 않게)
   // 위치 지키는 유닛과 고정 모드 전차는 밀리지 않고 다른 유닛을 막는다 (12/03 사용자 요청)
-  collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u)), dt, (u) => u.order.type === 'hold' || isRooted(u));
-  for (const u of world.units) trackBlocked(u, speedOf(u) * dt, dt);
+  collideCrowd(world, world.units.filter((u) => u.hp > 0 && !isHarvesting(u) && !isAirUnit(u.kind)), dt, (u) => u.order.type === 'hold' || isRooted(u));
+  // 나는 유닛은 땅과 부딪히지 않고 저희끼리만 살짝 벌어진다 (내려앉은 것은 그 자리에)
+  spreadAirborne(world.units.filter((u) => u.hp > 0 && isAirUnit(u.kind) && !u.landed), dt);
+  for (const u of world.units) trackBlocked(u, speedOf(world, u) * dt, dt);
 }

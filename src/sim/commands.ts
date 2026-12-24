@@ -1,5 +1,5 @@
 import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../data/buildings.ts';
-import { isVehicle, PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
+import { isMechanical, PRODUCTION_QUEUE_MAX, UNITS, type TrainableKind } from '../data/units.ts';
 import { canBuild, canGather, createBuilding, isHarvesting, isRooted, unitTile, type Building, type Owner, type Rally, type Unit } from './entities.ts';
 import { findTarget } from './systems/combat.ts';
 import { attackOf } from '../data/combat.ts';
@@ -8,7 +8,7 @@ import { canTrain } from './systems/production.ts';
 import { canBoard, commandBoard } from './systems/bunker.ts';
 import { clearSite } from './systems/construction.ts';
 import { inBounds, type Point } from './grid.ts';
-import { gateBreaker, pathToward, walkableFrom } from './navigation.ts';
+import { gateBreaker, routeFor, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
 import { addBuilding, buildingAt, isFord, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
@@ -71,7 +71,7 @@ function assignSpots(world: World, units: readonly Unit[], target: Point): [Unit
 /** 예약한 이동은 길을 시작할 때 찾는다 (orderQueue.startQueued) */
 function moveOne(world: World, unit: Unit, target: Point, queue: boolean): boolean {
   if (willQueue(unit, queue)) return enqueue(unit, { type: 'move', target });
-  const path = pathToward(world, unitTile(unit), target, gateBreaker(unit));
+  const path = routeFor(world, unit, target);
   if (path === null) return false;
   reorder(unit, { type: 'move', target });
   unit.path = path;
@@ -323,9 +323,9 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   const damaged = there && there.complete && there.hp < there.maxHp ? there : undefined;
   // 다 지은 성한 내 정제소: 일꾼은 가스를 뜬다 (다쳤으면 먼저 고치고, 다 고치면 가스로: construction.stepRepair)
   const refinery = !damaged && there && there.complete && there.owner === 'player' && BUILDINGS[there.kind].onGeyser ? there : undefined;
-  // 다친 내 차량: 일꾼이 고친다
+  // 다친 내 기계 유닛(차량·비행): 일꾼이 고친다
   const onTile = node || there ? undefined : unitAt(world, tile.x, tile.y, 'player');
-  const hurtVehicle = onTile && isVehicle(onTile.kind) && onTile.hp < onTile.maxHp ? onTile : undefined;
+  const hurtVehicle = onTile && isMechanical(onTile.kind) && onTile.hp < onTile.maxHp ? onTile : undefined;
   const doers = node
     ? units.filter((u) => canGather(u, node.kind))
     : refinery
@@ -390,7 +390,7 @@ export function commandAttackMove(world: World, unitIds: readonly number[], targ
   let any = false;
   // 이동처럼 도착 칸을 나눠 준다 (한 점에 몰리지 않게, 11/26 사용자 제보). 나눠 준 칸에 못 가면 찍은 곳으로
   for (const [u, spot] of assignSpots(world, units, target)) {
-    const reachable = spot !== undefined && pathToward(world, unitTile(u), spot, gateBreaker(u)) !== null;
+    const reachable = spot !== undefined && routeFor(world, u, spot) !== null;
     if (issue(u, { type: 'attackMove', target: reachable ? spot : target }, queue)) any = true;
   }
   return any;
@@ -402,7 +402,7 @@ export function commandRepair(world: World, unitIds: readonly number[], targetId
   const units = liveUnits(world, unitIds).filter(canBuild);
   const vehicle = findUnit(world, targetId);
   if (vehicle) {
-    if (!isVehicle(vehicle.kind) || vehicle.hp <= 0 || vehicle.hp >= vehicle.maxHp) return false;
+    if (!isMechanical(vehicle.kind) || vehicle.hp <= 0 || vehicle.hp >= vehicle.maxHp) return false;
     return issueAll(units, { type: 'repairUnit', unitId: targetId }, queue);
   }
   const b = world.buildings.find((x) => x.id === targetId);

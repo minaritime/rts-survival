@@ -1,7 +1,8 @@
 import { FLOOD } from '../data/environment.ts';
+import { isAirUnit } from '../data/units.ts';
 import { goIdle, unitTile } from './entities.ts';
 import { inBounds, tileIndex, type Point } from './grid.ts';
-import { gateBreaker, pathToward } from './navigation.ts';
+import { routeFor } from './navigation.ts';
 import { isActiveAt, nextChange, startWarning } from './periodic.ts';
 import { isWalkable, type World } from './world.ts';
 
@@ -72,6 +73,7 @@ function onFord(world: World, p: Point): boolean {
 /** 잠기는 순간: 여울 위 유닛·괴물을 뭍으로, 모두 길을 다시 찾게 한다 (여울을 지나는 길이 막혔으니) */
 function pushOffFords(world: World): void {
   for (const unit of world.units) {
+    if (isAirUnit(unit.kind)) continue; // 나는 유닛은 물 위에 떠 있어도 된다
     const here = unitTile(unit);
     if (onFord(world, here)) {
       const dry = nearestDry(world, here);
@@ -89,7 +91,7 @@ function pushOffFords(world: World): void {
       unit.path = [];
       continue;
     }
-    const path = pathToward(world, unitTile(unit), order.target, gateBreaker(unit));
+    const path = routeFor(world, unit, order.target);
     if (path) unit.path = path;
     else goIdle(unit);
   }

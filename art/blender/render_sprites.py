@@ -18,6 +18,7 @@ import common  # noqa: E402
 import models  # noqa: E402
 import vehicles  # noqa: E402
 import power  # noqa: E402
+import air  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -154,7 +155,7 @@ JOBS = {
                                      frames=1 + WALK_FRAMES, scale=NORMAL),
     'flamer': lambda out, n: directional(out, n, models.flamer, pose=models.pose_walk,
                                       frames=1 + WALK_FRAMES, scale=NORMAL),
-    # 차량 단계 (vehicles.py). 거울 적은 아직 안 써서 적 전용 그림은 없음
+    # 차량 단계 (vehicles.py). 6맵부터 거울 적도 공장·차량 연구소·전차를 쓴다
     'factory': lambda out, n: static(out, n, vehicles.factory, frame_tiles=4.0, frame_height=6.0, stretch=True),
     'vehicle_lab': lambda out, n: static(out, n, vehicles.vehicle_lab, frame_tiles=3.0, frame_height=4.0, stretch=True),
     'reinforced_wall': lambda out, n: static(out, n, vehicles.reinforced_wall, frame_tiles=2.0, frame_height=3.0,
@@ -171,6 +172,12 @@ JOBS = {
     'aa_gun': lambda out, n: static(out, n, power.aa_gun, frame_tiles=3.0, frame_height=4.0, stretch=True),
     'flyer': lambda out, n: directional(out, n, power.flyer, pose=power.pose_flap, frames=1 + WALK_FRAMES,
                                         frame_tiles=3.0, scale=NORMAL),
+    # 6맵 고원 (air.py): 비행장, 전투기·폭격기는 떠 있는 판과 폭풍에 내려앉은 판 (3x3칸 그림)
+    'airfield': lambda out, n: static(out, n, air.airfield, frame_tiles=4.0, frame_height=5.0, stretch=True),
+    'fighter': lambda out, n: directional(out, n, air.fighter, frame_tiles=3.0, scale=1.5),
+    'fighter_landed': lambda out, n: directional(out, n, air.fighter_landed, frame_tiles=3.0, scale=1.5),
+    'bomber': lambda out, n: directional(out, n, air.bomber, frame_tiles=3.0, scale=1.5),
+    'bomber_landed': lambda out, n: directional(out, n, air.bomber_landed, frame_tiles=3.0, scale=1.5),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy
@@ -178,6 +185,8 @@ ENEMY_NAMES = [
     'worker', 'rifleman', 'assault', 'medic', 'flamer',
     'command_center', 'command_center_frame', 'campfire', 'barricade', 'scrap_turret', 'supply_depot',
     'barracks', 'turret', 'infantry_lab', 'refinery', 'farm', 'storage', 'frame_1', 'frame_2', 'frame_3',
+    # 6맵부터 거울 적이 쓰는 차량·전력 (12/24)
+    'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun',
 ]
 
 

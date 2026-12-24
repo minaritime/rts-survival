@@ -13,6 +13,9 @@ export const UNIT_SIGHT: Readonly<Record<UnitKind, number>> = {
   flamer: 7,
   scout: 11,
   tank: 8,
+  /** 비행 (12/24 임시) */
+  fighter: 10,
+  bomber: 9,
 };
 
 export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
@@ -32,6 +35,7 @@ export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
   scoutTower: 12,
   generator: 6,
   aaGun: 9,
+  airfield: 7,
 };
 
 /** 스스로 빛을 내 밤에도 시야가 줄지 않는 건물 (기획.md 9장: 밤의 대응 = 감지탑) */

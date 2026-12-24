@@ -1,13 +1,15 @@
 import { BUILDINGS } from '../../data/buildings.ts';
 import { CREATURES } from '../../data/monsters.ts';
+import { isAirUnit } from '../../data/units.ts';
 import { isHarvesting, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, type EnterCost, type Walkable } from '../path.ts';
 import { buildingAt, findUnit, isWalkable, type World } from '../world.ts';
-import { distanceToBuilding, isArmedBuilding, strike, withinRange } from './combat.ts';
+import { canStrike, distanceToBuilding, isArmedBuilding, strike, withinRange } from './combat.ts';
 import { forgetProvoker, provoker } from './provoke.ts';
-import { collideCrowd, collideUnitsWithMonsters, trackBlocked } from './spacing.ts';
+import { collideCrowd, collideUnitsWithMonsters, spreadAirborne, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
+import { stormSpeed } from '../storm.ts';
 
 /**
  * 괴물의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
@@ -64,7 +66,7 @@ function nearestPlayerThing(world: World, c: Creature, within: number): Target |
   let bestD = within;
   for (const unit of world.units) {
     const d = Math.hypot(unit.x - c.x, unit.y - c.y);
-    if (unit.hp > 0 && unit.owner === 'player' && d <= bestD) {
+    if (unit.hp > 0 && unit.owner === 'player' && d <= bestD && canStrike(CREATURES[c.kind].attack!, unit)) {
       best = { unit };
       bestD = d;
     }
@@ -203,7 +205,7 @@ function stepRetreating(world: World, c: Creature, dt: number): boolean {
   if (!exit) return true;
   if (Math.hypot(exit.x - c.x, exit.y - c.y) < 0.6) return true;
   if (isFlyer(c)) {
-    flyToward(c, exit, CREATURES[c.kind].speed * 1.2 * dt);
+    flyToward(c, exit, CREATURES[c.kind].speed * stormSpeed(world) * 1.2 * dt);
     return false;
   }
   if (c.path.length === 0) {
@@ -211,8 +213,12 @@ function stepRetreating(world: World, c: Creature, dt: number): boolean {
     c.path = findPath((x, y) => isWalkable(world, x, y), tileOf(c), exit) ?? findPath(through, tileOf(c), exit) ?? [];
     if (c.path.length === 0) return true; // 갈 길이 없으면 그냥 사라진다
   }
-  walkCreature(world, c, CREATURES[c.kind].speed * 1.2 * dt);
+  walkCreature(world, c, CREATURES[c.kind].speed * stormSpeed(world) * 1.2 * dt);
   return false;
+}
+
+function canHit(c: Creature, t: Target): boolean {
+  return canStrike(CREATURES[c.kind].attack!, 'unit' in t ? t.unit : t.building);
 }
 
 /**
@@ -222,15 +228,18 @@ function stepRetreating(world: World, c: Creature, dt: number): boolean {
  * 3. 때리던 건물·벽을 계속
  * 4. 가까이 있는 것 → 가던 것 → 본진
  */
-function chooseTarget(world: World, c: Creature, current: Target | null): Target | null {
+function chooseTarget(world: World, c: Creature, given: Target | null): Target | null {
   const spec = CREATURES[c.kind];
+  // 떠 있는 비행 유닛은 대공 공격이 없는 괴물이 못 맞힌다 (가던 중 날아오르면 놓는다)
+  const current = given && canHit(c, given) ? given : null;
   const hitting = current !== null && withinRange(spec.attack!, distanceTo(c, current));
   if (hitting && fightsBack(current)) return current;
   // 침 뱉기: 사거리 안에 벽 말고 다른 것이 있으면 벽 너머로 쏜다
   const beyond = spec.overWalls ? nearestPlayerThing(world, c, spec.attack!.range) : null;
   if (beyond && fightsBack(beyond)) return beyond;
   const attacker = provoker(world, c);
-  if (attacker) return 'width' in attacker ? { building: attacker } : { unit: attacker };
+  const provoked: Target | null = attacker ? ('width' in attacker ? { building: attacker } : { unit: attacker }) : null;
+  if (provoked && canHit(c, provoked)) return provoked;
   if (beyond) return beyond;
   if (hitting) return current;
   return nearestPlayerThing(world, c, spec.aggroRange) ?? current ?? mainTarget(world, c);
@@ -267,8 +276,9 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
     }
     return;
   }
-  if (spec.flying) flyToward(c, nearestPointOf(c, target), spec.speed * dt);
-  else walkCreature(world, c, spec.speed * dt);
+  const speed = spec.speed * stormSpeed(world);
+  if (spec.flying) flyToward(c, nearestPointOf(c, target), speed * dt);
+  else walkCreature(world, c, speed * dt);
 }
 
 export function stepCreatures(world: World, dt: number, now: number): void {
@@ -289,43 +299,16 @@ export function stepCreatures(world: World, dt: number, now: number): void {
 /** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {
   const all = world.creatures.filter((c) => c.hp > 0);
-  spreadFlyers(all.filter(isFlyer), dt);
+  spreadAirborne(all.filter(isFlyer), dt);
   const monsters = all.filter((c) => !isFlyer(c));
   // 때리느라 서 있는 괴물은 밀리지 않고, 뒤에 온 괴물이 옆으로 돌아 에워싼다
   collideCrowd(world, monsters.filter((c) => !c.retreating), dt, (c) => c.path.length === 0);
   collideUnitsWithMonsters(
     world,
-    world.units.filter((u) => u.hp > 0 && !isHarvesting(u)),
+    world.units.filter((u) => u.hp > 0 && !isHarvesting(u) && !isAirUnit(u.kind)), // 나는 유닛은 괴물과 부딪히지 않음
     monsters.filter((c) => !c.retreating),
   );
   for (const c of monsters) trackBlocked(c, CREATURES[c.kind].speed * dt, dt);
-}
-
-/** 나는 괴물끼리 한 점에 뭉치지 않게 살짝 밀어낸다 (땅을 안 보므로 spacing.ts 대신) */
-const FLYER_GAP = 0.6;
-const FLYER_PUSH = 2;
-function spreadFlyers(flyers: readonly Creature[], dt: number): void {
-  for (let i = 0; i < flyers.length; i++) {
-    for (let j = i + 1; j < flyers.length; j++) {
-      const a = flyers[i]!;
-      const b = flyers[j]!;
-      let dx = b.x - a.x;
-      let dy = b.y - a.y;
-      let d = Math.hypot(dx, dy);
-      if (d >= FLYER_GAP) continue;
-      if (d === 0) {
-        // 딱 겹쳤으면 id 로 정한 쪽으로 (난수 없이 같은 판이 같게)
-        dx = ((a.id + b.id) % 2) * 2 - 1;
-        dy = 0;
-        d = 1;
-      }
-      const push = Math.min(FLYER_GAP - d, FLYER_PUSH * dt) / 2;
-      a.x -= (dx / d) * push;
-      a.y -= (dy / d) * push;
-      b.x += (dx / d) * push;
-      b.y += (dy / d) * push;
-    }
-  }
 }
 
 /** 칸 번호 (테스트·화면용) */

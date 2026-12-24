@@ -15,6 +15,19 @@ export const NIGHT = {
  * 식량 효과는 식량과 함께 없앴고, 따뜻한 곳은 모닥불·피난소 대신 다 지은 사령부·발전기 둘레 4칸과 벙커 안 (12/24 사용자 확정).
  * 첫 혹한 시각은 기획서에 없어 임시 (첫 공격 4:30 뒤)
  */
+/**
+ * 폭풍 (기획.md 9장, 6맵 고원): 7분마다 90초. 이동 -30%, 시야 절반, 비행 불가(내 비행 유닛이 내려앉아 못 움직이고 못 쏘며 땅 공격에 맞음).
+ * 나와 적 모두 받는다. 첫 폭풍 7:00 은 임시 (기획서에 주기만 있음)
+ */
+export const STORM = {
+  firstSeconds: 420,
+  intervalSeconds: 420,
+  durationSeconds: 90,
+  warnSeconds: 30,
+  speedScale: 0.7,
+  sightScale: 0.5,
+} as const;
+
 export const COLD = {
   firstSeconds: 330,
   intervalSeconds: 360,
