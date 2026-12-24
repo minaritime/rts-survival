@@ -3,7 +3,6 @@ import { START } from '../src/data/resources.ts';
 import { MAP1_ROWS } from '../src/maps/map1.ts';
 import { MAP2_ROWS } from '../src/maps/map2.ts';
 import { MAP3_ENEMY, MAP3_ROWS } from '../src/maps/map3.ts';
-import { commandGather } from '../src/sim/commands.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { rectDistance } from '../src/sim/path.ts';
 import { createWorld, supplyCap, supplyUsed } from '../src/sim/world.ts';
@@ -28,15 +27,16 @@ describe.each([
     expect(supplyCap(w)).toBe(10);
   });
 
-  test('사령부는 본진 미네랄 곁(6칸 안)이고, 일꾼 넷이 1분 캐면 미네랄이 늘어난다', () => {
+  test('사령부는 본진 미네랄 곁(6칸 안)이고, 일꾼 넷은 명령 없이 처음부터 서로 다른 미네랄을 캔다', () => {
     const w = make();
     const cc = w.buildings.find((b) => b.owner === 'player')!;
     const minerals = w.nodes.filter((n) => n.kind === 'mineral');
     const nearest = Math.min(...minerals.map((n) => rectDistance(cc, n.x, n.y)));
     expect(nearest).toBeLessThanOrEqual(6);
     const workers = w.units.filter((u) => u.owner === 'player');
-    const target = minerals.reduce((a, b) => (rectDistance(cc, a.x, a.y) <= rectDistance(cc, b.x, b.y) ? a : b));
-    commandGather(w, workers.map((u) => u.id), target.id);
+    const targets = workers.map((u) => (u.order.type === 'gather' ? u.order.nodeId : -1));
+    expect(targets.every((id) => minerals.some((n) => n.id === id))).toBe(true);
+    expect(new Set(targets).size).toBe(START.workers);
     run(w, 60);
     expect(w.stock.mineral).toBeGreaterThan(START.mineral + 100);
   });

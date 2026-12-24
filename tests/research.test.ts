@@ -37,6 +37,7 @@ describe('업그레이드 연구 (기획.md 5-1, 11/29)', () => {
 
   it('연구를 취소하면 값을 다 돌려받는다', () => {
     const w = createWorld(parseMap(MAP3_ROWS));
+    for (const u of w.units) u.order = { type: 'idle' }; // 시작 일꾼이 캐 온 미네랄이 값 계산에 끼지 않게
     const lab = placeDone(w, 'infantryLab', 12, 30);
     w.stock.mineral = 100;
     w.stock.gas = 100;

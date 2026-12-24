@@ -1,5 +1,5 @@
 import { START } from '../data/resources.ts';
-import { canPlace } from './commands.ts';
+import { canPlace, commandGather } from './commands.ts';
 import { createBuilding, createTrainedUnit } from './entities.ts';
 import type { Point } from './grid.ts';
 import { rectDistance } from './path.ts';
@@ -54,12 +54,29 @@ export function startBaseSpot(world: World): Point {
   return best;
 }
 
-/** 다 지은 사령부 + 일꾼 */
+/** 일꾼마다 사령부에서 가까운 미네랄을 하나씩 맡겨 바로 캐게 한다 (12/24 사용자 요청: 시작하자마자 넷 다 캐기) */
+function sendToMinerals(world: World, cc: { x: number; y: number; width: number; height: number }, workerIds: readonly number[]): void {
+  const minerals = world.nodes
+    .filter((n) => n.kind === 'mineral')
+    .sort((a, b) => rectDistance(cc, a.x, a.y) - rectDistance(cc, b.x, b.y));
+  workerIds.forEach((id, i) => {
+    const node = minerals[i % Math.max(1, minerals.length)];
+    if (node) commandGather(world, [id], node.id);
+  });
+}
+
+/** 다 지은 사령부 + 일꾼 (모두 미네랄을 캐는 중으로 시작) */
 export function setupPlayerBase(world: World): void {
   const cc = createBuilding(world.nextId++, 'commandCenter', startBaseSpot(world));
   cc.progress = 1;
   cc.complete = true;
   cc.hp = cc.maxHp;
   addBuilding(world, cc);
-  for (const at of freeTilesAround(world, cc, START.workers)) world.units.push(createTrainedUnit(world.nextId++, 'worker', at));
+  const ids: number[] = [];
+  for (const at of freeTilesAround(world, cc, START.workers)) {
+    const worker = createTrainedUnit(world.nextId++, 'worker', at);
+    world.units.push(worker);
+    ids.push(worker.id);
+  }
+  sendToMinerals(world, cc, ids);
 }

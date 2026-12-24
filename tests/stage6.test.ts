@@ -26,6 +26,7 @@ describe('6단계: 15분 생존', () => {
     let last = world.waves.number;
     while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE1_SURVIVE_SECONDS) {
       run(world, 1);
+      world.creatures.splice(0); // 쌓이면 느려지기만 한다 (공격 시각만 본다)
       if (world.waves.number !== last) {
         times.push(Math.round(elapsedSeconds(world)));
         last = world.waves.number;

@@ -16,6 +16,7 @@ import { commander, run, runUntil } from './helpers.ts';
 
 function world(): World {
   const w = createWorld(parseMap(MAP2_ROWS));
+  for (const u of w.units) u.order = { type: 'idle' }; // 시작 일꾼이 캐 온 미네랄이 값 계산에 끼지 않게
   w.stock.mineral = 2000;
   w.stock.gas = 2000;
   return w;
