@@ -67,3 +67,6 @@ export const WORKER = {
 
 /** 건물 한 곳의 생산 줄 최대 길이 (스타처럼 5) */
 export const PRODUCTION_QUEUE_MAX = 5;
+
+/** 유닛 하나가 Shift 로 예약해 둘 수 있는 명령 수 (사용자 요청 12/24) */
+export const ORDER_QUEUE_MAX = 10;

@@ -18,21 +18,6 @@ function complete(world: World, building: Building): void {
   notify(world, building, { kind: 'building', what: building.kind });
 }
 
-/** 줄 세운 다음 건물로. 없으면 선다 */
-function nextInQueue(world: World, unit: Unit): void {
-  while (unit.buildQueue.length > 0) {
-    const nextId = unit.buildQueue.shift()!;
-    const next = world.buildings.find((b) => b.id === nextId);
-    if (next && !next.complete) {
-      unit.order = { type: 'build', buildingId: next.id };
-      unit.path = [];
-      unit.workSeconds = 0;
-      return;
-    }
-  }
-  goIdle(unit);
-}
-
 /** 짓다 만 건물을 치운다. 간이벽 위에 올리던 강화벽이면 간이벽을 되돌려 놓는다 (취소했다고 벽에 구멍이 나지 않게) */
 export function clearSite(world: World, building: Building): void {
   removeBuilding(world, building);
@@ -63,7 +48,7 @@ function giveUp(world: World, building: Building): void {
 export function stepBuild(world: World, unit: Unit, buildingId: number, dt: number): void {
   const building = world.buildings.find((b) => b.id === buildingId);
   if (!building || building.complete) {
-    nextInQueue(world, unit);
+    goIdle(unit); // 예약이 있으면 다음 틱에 그것을 (orderQueue.startQueued)
     return;
   }
   if (unit.path.length > 0) return; // 아직 가는 중
@@ -76,14 +61,14 @@ export function stepBuild(world: World, unit: Unit, buildingId: number, dt: numb
       return;
     }
     giveUp(world, building);
-    nextInQueue(world, unit);
+    goIdle(unit); // 예약이 있으면 다음 틱에 그것을 (orderQueue.startQueued)
     return;
   }
 
   if (!advance(world, building, dt)) return;
-  nextInQueue(world, unit);
-  // 정제소를 다 지은 일꾼은 줄이 비었으면 바로 가스를 뜬다 (스타처럼)
-  if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker' && unit.order.type === 'idle') {
+  goIdle(unit); // 예약이 있으면 다음 틱에 그것을 (orderQueue.startQueued)
+  // 정제소를 다 지은 일꾼은 예약이 없으면 바로 가스를 뜬다 (스타처럼). 예약이 있으면 그것부터
+  if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker' && unit.orderQueue.length === 0) {
     unit.order = { type: 'gatherGas', buildingId: building.id };
   }
 }
@@ -135,8 +120,8 @@ export function stepRepair(world: World, unit: Unit, buildingId: number, dt: num
   if (building.hp >= building.maxHp - 1e-9) {
     building.hp = building.maxHp;
     goIdle(unit);
-    // 정제소를 다 고친 일꾼은 바로 가스를 뜬다 (우클릭 한 번으로 고치고 이어서 채집)
-    if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker') unit.order = { type: 'gatherGas', buildingId: building.id };
+    // 정제소를 다 고친 일꾼은 예약이 없으면 바로 가스를 뜬다 (우클릭 한 번으로 고치고 이어서 채집)
+    if (BUILDINGS[building.kind].onGeyser && unit.kind === 'worker' && unit.orderQueue.length === 0) unit.order = { type: 'gatherGas', buildingId: building.id };
   }
 }
 

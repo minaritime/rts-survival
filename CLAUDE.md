@@ -20,6 +20,14 @@
 - 2맵 밸런스 측정(`tests/defenseModel.ts`)은 지휘관 죽음 대신 **본진 사령부를 잃으면 뚫림**으로 봄. 12/23 잰 값: 본진만 = 시드 1·3·4 뚫림(17:51~18:00), 앞마당 = 4판 다 버팀 (전과 같음)
 - 화면 점검 `node scripts/screenshot.mjs`(새로 씀, 10장: 시작 기지·끌어 고르기·채집·F1·일꾼·병영·1스테이지 공격·승리)
 
+## Shift 예약 (2026-12-24 사용자 요청: 짓기뿐 아니라 어떤 명령이든, 10개까지)
+- `Unit.orderQueue: Order[]` (옛 `buildQueue` 대신), 최대 `ORDER_QUEUE_MAX`(10, `data/units.ts`). 넘치면 무시
+- `sim/orderQueue.ts`: `issue(unit, order, queue)` 가 예약 또는 바로 바꾸기(줄 비움). 끝이 없는 일(쉬기·채집·가스·지키기) 중이고 줄이 비었으면 Shift 여도 바로 바꾼다. 일이 끝나 goIdle 되면 다음 틱 `stepUnits` 가 `startQueued` (이동은 그때 길 찾기)
+- 명령 함수마다 끝에 `queue = false` 인자. 화면: 우클릭·A 클릭(Shift 를 누른 채면 조준이 이어짐)·미니맵·짓기 놓기·위치 지키기 버튼(`CommandContext.queue`, SHIFT 키 상태)
+- 줄 비우기: Shift 없는 명령·정지·벙커에 탐·전차 고정 전환. 정제소를 다 짓거나 고친 일꾼은 예약이 없을 때만 가스로
+- 고른 내 유닛은 예약한 자리를 선과 점으로 잇는다(`view/unitMarks.ts drawOrderQueue`, 초록 이동·빨강 공격·노랑 일). 든 미네랄은 푸른 결정 조각 셋, 가스는 초록 통(`drawCarry`)
+- 점검 `tests/orderQueue.test.ts`, `node scripts/shot-queue.mjs`(개발 서버 필요, 2장)
+
 ## 프로젝트 성격
 개인 게임 프로젝트(가칭 RTS 서바이벌). 이름·세계관은 **사용자가 나중에 정하기로 했으니 먼저 묻지 마십시오.**
 스타의 규칙과 감각은 가져오되 유닛·건물 이름과 생김새, 설정은 새로 짓습니다.

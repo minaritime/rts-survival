@@ -139,16 +139,18 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
     const world = deps.getWorld();
     const at = toWorld(screen);
     const foe = unitAt(visibleCreatures(world), at, deps.getAlpha()) ?? unitAt(enemyUnits(world), at, deps.getAlpha());
+    const queue = isShift(pointer);
 
     if (targeting) {
       targeting = false;
       if (!pointer.leftButtonDown()) return; // 오른쪽 클릭 = 취소
+      targeting = queue; // Shift 를 누른 채면 이어서 더 찍는다 (스타식)
       // 괴물·적이면 공격, 건물이면 공격(내 건물은 강제 공격), 땅이면 공격하며 이동
       const t = tileOf(at);
       const own = foe ? undefined : seenBuildingAt(world, t);
-      if (foe) commandAttack(world, myUnits(), foe.id);
-      else if (own) commandAttack(world, myUnits(), own.id);
-      else commandAttackMove(world, myUnits(), t);
+      if (foe) commandAttack(world, myUnits(), foe.id, queue);
+      else if (own) commandAttack(world, myUnits(), own.id, queue);
+      else commandAttackMove(world, myUnits(), t, queue);
       pingAt(foe ? unitScreenPos(foe, deps.getAlpha()) : at, 'attack');
       return;
     }
@@ -157,15 +159,15 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       const hasUnits = myUnits().length > 0;
       const hasProducer = world.buildings.some((b) => selected.has(b.id) && b.complete && b.owner === 'player');
       if (foe && hasUnits) {
-        commandAttack(world, myUnits(), foe.id);
+        commandAttack(world, myUnits(), foe.id, queue);
         pingAt(unitScreenPos(foe, deps.getAlpha()), 'attack');
         return;
       }
       // 안개 속 적 건물 자리는 그냥 땅 (안 본 건물을 공격하러 가면 위치가 새어 나감)
       const building = seenBuildingAt(world, t);
       const hidden = !building && buildingAt(world, t.x, t.y) !== undefined;
-      if (hidden && hasUnits) commandMove(world, myUnits(), t);
-      else commandSmart(world, [...selected], t);
+      if (hidden && hasUnits) commandMove(world, myUnits(), t, queue);
+      else commandSmart(world, [...selected], t, queue);
       if (!hasUnits && !hasProducer) return;
       // 적 건물이면 빨강, 자원·건물을 찍었으면 노랑(그 칸 한가운데), 땅이면 초록(누른 자리)
       const center = { x: (t.x + 0.5) * TILE_SIZE, y: (t.y + 0.5) * TILE_SIZE };
@@ -179,8 +181,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
       return;
     }
     if (!pointer.leftButtonDown()) return;
-    const shift = (pointer.event as MouseEvent | undefined)?.shiftKey ?? false;
-    drag = { startWorld: toWorld(screen), startScreen: screen, additive: shift };
+    drag = { startWorld: toWorld(screen), startScreen: screen, additive: queue };
   });
 
   /**
@@ -190,15 +191,17 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   function commandOnMinimap(pointer: Phaser.Input.Pointer, at: WorldPoint): void {
     const world = deps.getWorld();
     const tile = nearestWalkable(world, tileOf(at));
+    const queue = isShift(pointer);
     if (targeting) {
       targeting = false;
       if (!pointer.leftButtonDown() || !tile) return;
-      if (commandAttackMove(world, myUnits(), tile)) pingAt(at, 'attack');
+      targeting = queue;
+      if (commandAttackMove(world, myUnits(), tile, queue)) pingAt(at, 'attack');
       return;
     }
     if (!pointer.rightButtonDown() || !tile) return;
     const units = myUnits();
-    const ordered = units.length > 0 ? commandMove(world, units, tile) : commandSmart(world, [...selected], tile);
+    const ordered = units.length > 0 ? commandMove(world, units, tile, queue) : commandSmart(world, [...selected], tile, queue);
     if (ordered) pingAt(at, 'move');
   }
 
@@ -372,4 +375,9 @@ function seenBuildingAt(world: World, t: Point): ReturnType<typeof buildingAt> {
   const building = buildingAt(world, t.x, t.y);
   if (!building) return undefined;
   return building.owner === 'player' || isBuildingExplored(world, building) ? building : undefined;
+}
+
+/** 누를 때 Shift 를 같이 눌렀는지 (명령이면 예약, 고르기면 더하기) */
+function isShift(pointer: Phaser.Input.Pointer): boolean {
+  return (pointer.event as MouseEvent | undefined)?.shiftKey ?? false;
 }

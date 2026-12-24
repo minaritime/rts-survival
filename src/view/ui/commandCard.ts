@@ -105,7 +105,7 @@ export function createCommandCard(
   scene: Phaser.Scene,
   minimapCamera: Phaser.Cameras.Scene2D.Camera,
   isActive: () => boolean,
-  getState: () => Omit<CommandContext, 'setPage'>,
+  getState: () => Omit<CommandContext, 'setPage' | 'queue'>,
 ): CommandCard {
   /** 건물 버튼 쪽. 고른 것이 바뀌면 기본으로 */
   let page: BuildPage = 'basic';
@@ -113,7 +113,7 @@ export function createCommandCard(
   const setPage = (next: BuildPage): void => {
     page = next;
   };
-  const getContext = (): CommandContext => ({ ...getState(), setPage });
+  const getContext = (): CommandContext => ({ ...getState(), setPage, queue: shiftKey?.isDown ?? false });
   const fix = makeFixer(minimapCamera);
   const fixTop = makeFixer(minimapCamera, DEPTH.hud + 2);
   const bg = fix(scene.add.graphics());
@@ -175,6 +175,7 @@ export function createCommandCard(
 
   // 단축키: 버튼 자리의 글자. Ctrl·Alt·Meta 와 같이 누르면 무시 (브라우저 단축키와 겹치지 않게)
   const keyboard = scene.input.keyboard;
+  const shiftKey = keyboard?.addKey('SHIFT', false);
   COMMAND_HOTKEYS.forEach((row, r) =>
     row.forEach((letter, c) => {
       keyboard?.addKey(letter, false).on('down', (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {

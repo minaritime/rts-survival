@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BuildingKind } from '../src/data/buildings.ts';
 import { GAS } from '../src/data/resources.ts';
 import { MAP3_ROWS } from '../src/maps/map3.ts';
-import { canPlace, commandBuild, commandSmart } from '../src/sim/commands.ts';
+import { canPlace, commandBuild, commandMove, commandSmart } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Unit } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { addBuilding, createWorld, isWalkable, removeBuilding, type World } from '../src/sim/world.ts';
@@ -86,6 +86,18 @@ describe('가스 분출구·정제소 (11/29)', () => {
     expect(commandBuild(w, [u.id], 'refinery', GEYSER)).not.toBeNull();
     run(w, 40);
     expect(u.order.type).toBe('gatherGas');
+  });
+
+  it('정제소를 짓는 일꾼에게 Shift 로 예약해 두면 가스 대신 예약부터 한다 (12/24 리뷰)', () => {
+    const w = createWorld(parseMap(MAP3_ROWS));
+    placeDone(w, 'commandCenter', 5, 37);
+    const u = worker(w, 8, 35);
+    w.stock.mineral = 1000;
+    expect(commandBuild(w, [u.id], 'refinery', GEYSER)).not.toBeNull();
+    expect(commandMove(w, [u.id], { x: 12, y: 27 }, true)).toBe(true);
+    run(w, 40);
+    expect(u.order.type).not.toBe('gatherGas');
+    expect(u.orderQueue).toHaveLength(0);
   });
 });
 

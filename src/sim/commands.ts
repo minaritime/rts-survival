@@ -11,10 +11,11 @@ import { gateBreaker, pathToward, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
 import { addBuilding, buildingAt, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
+import { enqueue, issue, reorder, willQueue } from './orderQueue.ts';
 
 /**
  * 플레이어 명령. 화면은 마우스·키보드를 이 함수들로만 sim 에 전한다.
- * 명령은 다음 틱부터 반영된다.
+ * 명령은 다음 틱부터 반영된다. queue(Shift) 를 받는 명령은 지금 일 뒤에 예약한다 (orderQueue.ts, 10개까지).
  */
 
 /**
@@ -48,15 +49,15 @@ export function nearestWalkable(world: World, at: Point): Point | undefined {
 }
 
 /** 땅으로 이동. 막힌 칸을 찍으면 그 옆까지 간다. 여러 기면 목적지 둘레로 나눠 선다. 갈 수 없으면 false */
-export function commandMove(world: World, unitIds: readonly number[], target: Point): boolean {
+export function commandMove(world: World, unitIds: readonly number[], target: Point, queue = false): boolean {
   const units = movableUnits(world, unitIds);
   if (units.length > 1) {
     let any = false;
     // 나눠 준 칸이 벽 너머라 못 가면 찍은 곳으로
-    for (const [u, spot] of assignSpots(world, units, target)) if ((spot && moveOne(world, u, spot)) || moveOne(world, u, target)) any = true;
+    for (const [u, spot] of assignSpots(world, units, target)) if ((spot && moveOne(world, u, spot, queue)) || moveOne(world, u, target, queue)) any = true;
     return any;
   }
-  return units[0] ? moveOne(world, units[0], target) : false;
+  return units[0] ? moveOne(world, units[0], target, queue) : false;
 }
 
 /** 여러 기에게 목적지 둘레 칸을 하나씩 나눠 준다. 목적지에서 가까운 유닛부터 가까운 칸으로 (서로 길을 덜 가로지르게) */
@@ -66,79 +67,62 @@ function assignSpots(world: World, units: readonly Unit[], target: Point): [Unit
   return byDistance.map((u, i) => [u, spots[i]]);
 }
 
-function moveOne(world: World, unit: Unit, target: Point): boolean {
+/** 예약한 이동은 길을 시작할 때 찾는다 (orderQueue.startQueued) */
+function moveOne(world: World, unit: Unit, target: Point, queue: boolean): boolean {
+  if (willQueue(unit, queue)) return enqueue(unit, { type: 'move', target });
   const path = pathToward(world, unitTile(unit), target, gateBreaker(unit));
   if (path === null) return false;
-  unit.order = { type: 'move', target };
+  reorder(unit, { type: 'move', target });
   unit.path = path;
-  unit.buildQueue = [];
-  unit.workSeconds = 0;
   return true;
 }
 
 /** 자원 채집. 실제 다가가는 것은 다음 틱의 채집 처리가 한다 */
-export function commandGather(world: World, unitIds: readonly number[], nodeId: number): boolean {
+export function commandGather(world: World, unitIds: readonly number[], nodeId: number, queue = false): boolean {
   const node = world.nodes.find((n) => n.id === nodeId);
   if (!node) return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || !canGather(unit, node.kind)) continue;
-    unit.order = { type: 'gather', nodeId };
-    unit.path = [];
-    unit.buildQueue = [];
-    unit.workSeconds = 0;
-    any = true;
+    if (issue(unit, { type: 'gather', nodeId }, queue)) any = true;
   }
   return any;
 }
 
 /** 위치 지키기: 그 자리에 바로 서고, 그 뒤로는 명령 없이 움직이지 않는다 (공격은 사거리 안만) */
-export function commandHold(world: World, unitIds: readonly number[]): boolean {
+export function commandHold(world: World, unitIds: readonly number[], queue = false): boolean {
   if (world.outcome !== 'playing') return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || unit.owner !== 'player') continue;
-    unit.order = { type: 'hold' };
-    unit.path = [];
-    unit.buildQueue = [];
-    unit.workSeconds = 0;
-    unit.engageId = null;
-    any = true;
+    if (issue(unit, { type: 'hold' }, queue)) any = true;
   }
   return any;
 }
 
 /** 가스 채집: 다 지은 자기 편 정제소로 일꾼을 보낸다 (병사는 안 감) */
-export function commandGatherGas(world: World, unitIds: readonly number[], refineryId: number): boolean {
+export function commandGatherGas(world: World, unitIds: readonly number[], refineryId: number, queue = false): boolean {
   const refinery = world.buildings.find((b) => b.id === refineryId);
   if (!refinery || !refinery.complete || !BUILDINGS[refinery.kind].onGeyser) return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || unit.kind !== 'worker' || unit.owner !== refinery.owner) continue;
-    unit.order = { type: 'gatherGas', buildingId: refinery.id };
-    unit.path = [];
-    unit.buildQueue = [];
-    unit.workSeconds = 0;
-    any = true;
+    if (issue(unit, { type: 'gatherGas', buildingId: refinery.id }, queue)) any = true;
   }
   return any;
 }
 
-/** 정지: 하던 일을 멈추고 그 자리에 선다 */
+/** 정지: 하던 일과 예약을 모두 버리고 그 자리에 선다 */
 export function commandStop(world: World, unitIds: readonly number[]): boolean {
   if (world.outcome !== 'playing') return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.owner !== 'player') continue; // 살펴보려고 고른 적 유닛은 멈추지 않는다
-    unit.order = { type: 'idle' };
-    unit.path = [];
-    unit.buildQueue = [];
-    unit.workSeconds = 0;
-    unit.engageId = null;
+    reorder(unit, { type: 'idle' });
     any = true;
   }
   return any;
@@ -202,23 +186,14 @@ export function canPlace(world: World, kind: BuildingKind, at: Point, builderIds
 
 /**
  * 짓기 명령: 일꾼이 건물 곁으로 가서 짓는다.
- * queue(Shift) 면 지금 짓는 것을 마친 뒤 하도록 줄 뒤에 세운다.
+ * queue(Shift) 면 지금 하는 일을 마친 뒤 하도록 예약한다.
  */
 export function orderBuild(world: World, unitIds: readonly number[], building: Building, queue = false): boolean {
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || !canBuild(unit)) continue;
-    if (queue && unit.order.type === 'build') {
-      unit.buildQueue.push(building.id);
-      any = true;
-      continue;
-    }
-    unit.buildQueue = [];
-    unit.order = { type: 'build', buildingId: building.id };
-    unit.path = [];
-    unit.workSeconds = 0;
-    any = true;
+    if (issue(unit, { type: 'build', buildingId: building.id }, queue)) any = true;
   }
   return any;
 }
@@ -319,7 +294,7 @@ export function commandCancelTrain(world: World, buildingId: number, index?: num
 }
 
 /** 오른쪽 클릭: 자원이면 채집, 짓다 만 건물이면 이어서 짓기, 아니면 이동 (시제품.md 3장) */
-export function commandSmart(world: World, unitIds: readonly number[], tile: Point): boolean {
+export function commandSmart(world: World, unitIds: readonly number[], tile: Point, queue = false): boolean {
   if (world.outcome !== 'playing') return false;
   // 유닛을 뽑는 건물(사령부·병영)만 집결 지점을 정한다 (자원을 찍으면 일꾼이 나오자마자 캐러 감).
   // 보급고·포탑·연구소처럼 뽑지 않는 건물은 우클릭해도 아무 일 없음 (11/29 사용자 제보)
@@ -337,7 +312,7 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   if (units.length === 0) return buildings.length > 0;
   // 괴물·적 유닛·적 건물이면 모두 공격
   const foeId = creatureAt(world, tile.x, tile.y)?.id ?? unitAt(world, tile.x, tile.y, 'enemy')?.id ?? enemyBuildingAt(world, tile);
-  if (foeId !== undefined) return commandAttack(world, units.map((u) => u.id), foeId) || buildings.length > 0;
+  if (foeId !== undefined) return commandAttack(world, units.map((u) => u.id), foeId, queue) || buildings.length > 0;
   // 자원이면 캘 수 있는 유닛만 캐고, 짓다 만 건물이면 짓고, 다친 건물이면 고친다 (지을 수 있는 유닛만). 나머지는 그쪽으로 걸어감
   const node = nodeAt(world, tile.x, tile.y);
   const there = node ? undefined : buildingAt(world, tile.x, tile.y);
@@ -360,20 +335,20 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   // 내 벙커를 찍으면 쏠 수 있는 보병은 탄다 (자리가 없으면 곁으로 걸어감)
   if (there && !site && there.owner === 'player' && BUILDINGS[there.kind].holds) {
     const boarders = units.filter(canBoard).map((u) => u.id);
-    if (commandBoard(world, boarders, there.id)) {
+    if (commandBoard(world, boarders, there.id, queue)) {
       const rest = units.map((u) => u.id).filter((id) => !boarders.includes(id));
-      if (rest.length > 0) commandSmart(world, rest, tile);
+      if (rest.length > 0) commandSmart(world, rest, tile, queue);
       return true;
     }
   }
   const walkers = units.filter((u) => !doers.includes(u)).map((u) => u.id);
   const doerIds = doers.map((u) => u.id);
-  let any = walkers.length > 0 && commandMove(world, walkers, tile);
-  if (node && doerIds.length > 0) any = commandGather(world, doerIds, node.id) || any;
-  if (site && doerIds.length > 0) any = orderBuild(world, doerIds, site) || any;
-  if (refinery && doerIds.length > 0) any = commandGatherGas(world, doerIds, refinery.id) || any;
-  if (damaged && doerIds.length > 0) any = commandRepair(world, doerIds, damaged.id) || any;
-  if (hurtVehicle && doerIds.length > 0) any = commandRepair(world, doerIds, hurtVehicle.id) || any;
+  let any = walkers.length > 0 && commandMove(world, walkers, tile, queue);
+  if (node && doerIds.length > 0) any = commandGather(world, doerIds, node.id, queue) || any;
+  if (site && doerIds.length > 0) any = orderBuild(world, doerIds, site, queue) || any;
+  if (refinery && doerIds.length > 0) any = commandGatherGas(world, doerIds, refinery.id, queue) || any;
+  if (damaged && doerIds.length > 0) any = commandRepair(world, doerIds, damaged.id, queue) || any;
+  if (hurtVehicle && doerIds.length > 0) any = commandRepair(world, doerIds, hurtVehicle.id, queue) || any;
   return any || buildings.length > 0;
 }
 
@@ -392,51 +367,49 @@ function movableUnits(world: World, unitIds: readonly number[]): Unit[] {
   return liveUnits(world, unitIds).filter((u) => !isRooted(u));
 }
 
-/** 하던 일을 비우고 새 명령 */
-function reorder(unit: Unit, order: Unit['order']): void {
-  unit.order = order;
-  unit.path = [];
-  unit.buildQueue = [];
-  unit.workSeconds = 0;
-  unit.engageId = null;
-}
-
 /** 공격: 괴물·다른 편 유닛·건물 하나를 쫓아가 친다. 같은 편 건물이면 강제 공격 (A 다음 건물 클릭) */
-export function commandAttack(world: World, unitIds: readonly number[], targetId: number): boolean {
+export function commandAttack(world: World, unitIds: readonly number[], targetId: number, queue = false): boolean {
   if (world.outcome !== 'playing') return false;
   const target = findTarget(world, targetId);
   if (!target || target.hp <= 0) return false;
   const units = liveUnits(world, unitIds).filter((u) => u.id !== targetId);
   // 공격이 없는 치료병은 그쪽으로 공격하며 이동 (따라가며 아군을 고침)
   const at = 'width' in target ? { x: target.x, y: target.y } : { x: Math.round(target.x), y: Math.round(target.y) };
-  for (const u of units) reorder(u, attackOf(u.kind) ? { type: 'attack', targetId } : { type: 'attackMove', target: at });
-  return units.length > 0;
+  let any = false;
+  for (const u of units) if (issue(u, attackOf(u.kind) ? { type: 'attack', targetId } : { type: 'attackMove', target: at }, queue)) any = true;
+  return any;
 }
 
 /** 공격하며 이동: 가는 길에 만나는 괴물과 싸운다 */
-export function commandAttackMove(world: World, unitIds: readonly number[], target: Point): boolean {
+export function commandAttackMove(world: World, unitIds: readonly number[], target: Point, queue = false): boolean {
   if (world.outcome !== 'playing' || !inBounds(world.map.grid, target.x, target.y)) return false;
   const units = movableUnits(world, unitIds);
+  let any = false;
   // 이동처럼 도착 칸을 나눠 준다 (한 점에 몰리지 않게, 11/26 사용자 제보). 나눠 준 칸에 못 가면 찍은 곳으로
   for (const [u, spot] of assignSpots(world, units, target)) {
     const reachable = spot !== undefined && pathToward(world, unitTile(u), spot, gateBreaker(u)) !== null;
-    reorder(u, { type: 'attackMove', target: reachable ? spot : target });
+    if (issue(u, { type: 'attackMove', target: reachable ? spot : target }, queue)) any = true;
   }
-  return units.length > 0;
+  return any;
 }
 
 /** 수리: 다 지은 내 건물이나 다친 내 차량을 고친다 (일꾼만, 미네랄이 듦) */
-export function commandRepair(world: World, unitIds: readonly number[], targetId: number): boolean {
+export function commandRepair(world: World, unitIds: readonly number[], targetId: number, queue = false): boolean {
   if (world.outcome !== 'playing') return false;
   const units = liveUnits(world, unitIds).filter(canBuild);
   const vehicle = findUnit(world, targetId);
   if (vehicle) {
     if (!isVehicle(vehicle.kind) || vehicle.hp <= 0 || vehicle.hp >= vehicle.maxHp) return false;
-    for (const u of units) reorder(u, { type: 'repairUnit', unitId: targetId });
-    return units.length > 0;
+    return issueAll(units, { type: 'repairUnit', unitId: targetId }, queue);
   }
   const b = world.buildings.find((x) => x.id === targetId);
   if (!b || !b.complete || b.hp >= b.maxHp) return false;
-  for (const u of units) reorder(u, { type: 'repair', buildingId: targetId });
-  return units.length > 0;
+  return issueAll(units, { type: 'repair', buildingId: targetId }, queue);
+}
+
+/** 여러 유닛에 같은 명령 (예약 포함). 하나라도 받았으면 true */
+function issueAll(units: readonly Unit[], order: Unit['order'], queue: boolean): boolean {
+  let any = false;
+  for (const u of units) if (issue(u, order, queue)) any = true;
+  return any;
 }

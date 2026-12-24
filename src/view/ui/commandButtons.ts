@@ -39,6 +39,8 @@ export interface CommandContext {
   readonly cancelAttack: () => void;
   /** 건물 버튼 쪽 바꾸기 */
   readonly setPage: (page: BuildPage) => void;
+  /** Shift 를 누른 채면 지금 일 뒤에 예약 */
+  readonly queue: boolean;
 }
 
 /**
@@ -216,7 +218,7 @@ const HOLD: CommandButton = {
   enabled: true,
   hotkey: 'H',
   tooltip: { title: '위치 지키기 (H)', status: '그 자리에 서서 움직이지 않습니다\n사거리 안에 들어온 적만 공격합니다' },
-  run: (ctx) => commandHold(ctx.world, [...ctx.selected]),
+  run: (ctx) => commandHold(ctx.world, [...ctx.selected], ctx.queue),
 };
 
 /** 전차 고정·풀기 (E). 하나라도 안 박힌 전차가 있으면 고정, 모두 박혔으면 풀기 */

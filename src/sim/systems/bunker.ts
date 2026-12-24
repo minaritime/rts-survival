@@ -2,6 +2,7 @@ import { BUILDINGS, BUNKER_RANGE_BONUS } from '../../data/buildings.ts';
 import { attackOf } from '../../data/combat.ts';
 import { isSoldier } from '../../data/units.ts';
 import { goIdle, unitTile, type Building, type Unit } from '../entities.ts';
+import { issue } from '../orderQueue.ts';
 import type { Point } from '../grid.ts';
 import { walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
@@ -26,17 +27,14 @@ export function canBoard(unit: Unit): boolean {
 }
 
 /** 태우기: 고른 보병이 벙커로 가서 탄다. 자리가 차면 나머지는 곁에 선다 */
-export function commandBoard(world: World, unitIds: readonly number[], buildingId: number): boolean {
+export function commandBoard(world: World, unitIds: readonly number[], buildingId: number, queue = false): boolean {
   const bunker = openBunker(world, buildingId);
   if (world.outcome !== 'playing' || !bunker) return false;
   let any = false;
   for (const id of unitIds) {
     const unit = findUnit(world, id);
     if (!unit || unit.hp <= 0 || unit.owner !== bunker.owner || !canBoard(unit)) continue;
-    goIdle(unit);
-    unit.buildQueue = [];
-    unit.order = { type: 'board', buildingId };
-    any = true;
+    if (issue(unit, { type: 'board', buildingId }, queue)) any = true;
   }
   return any;
 }
@@ -86,6 +84,7 @@ export function boardArrived(world: World): void {
     const here = unitTile(unit);
     if (!bunker || rectDistance(bunker, here.x, here.y) > 1) continue;
     goIdle(unit);
+    unit.orderQueue = []; // 안에 탄 뒤의 예약은 버린다 (내릴 때 엉뚱하게 움직이지 않게)
     bunker.garrison.push(unit);
     world.units.splice(world.units.indexOf(unit), 1);
   }

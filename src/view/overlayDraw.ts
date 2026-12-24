@@ -11,6 +11,7 @@ import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
 import type { Point } from '../sim/grid.ts';
 import { tileToPx, unitScreenPos } from './coords.ts';
 import { PALETTE } from './palette.ts';
+import { drawCarry, drawOrderQueue } from './unitMarks.ts';
 
 /** 유닛 그림 위·아래에 얹는 표시: 발밑 선택 고리(그림보다 아래), 머리 위 작업 진행 막대(맨 위) */
 function drawSelection(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number = PALETTE.selection): void {
@@ -266,12 +267,8 @@ export function drawOverlays(
     if (picked) drawSelection(ground, x, y, enemy ? FOE_RING : PALETTE.selection);
     drawProgress(top, world, unit, x, y);
     if (picked || unit.hp < unit.maxHp) drawHpBar(top, x, y - 52, 32, unit.hp, unit.maxHp);
-    if (unit.carry > 0) {
-      top.fillStyle(0x4fc3f7, 1);
-      top.fillTriangle(x - 5, y - 30, x + 5, y - 30, x, y - 42);
-      top.lineStyle(1, 0x000000, 0.8);
-      top.strokeTriangle(x - 5, y - 30, x + 5, y - 30, x, y - 42);
-    }
+    drawCarry(top, unit, x, y);
+    if (picked && !enemy) drawOrderQueue(ground, world, unit, x, y);
   }
   for (const c of world.creatures) {
     if (c.hp <= 0 || !isVisibleAt(world, c.x, c.y)) continue;

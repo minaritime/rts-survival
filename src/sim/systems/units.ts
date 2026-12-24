@@ -10,6 +10,7 @@ import { isWalkable, ownGateAt, removeNode, stockOf, type World } from '../world
 import { stepBuild, stepRepair, stepRepairUnit } from './construction.ts';
 import { boardArrived, stepBoard } from './bunker.ts';
 import { stepSiege } from './siege.ts';
+import { startQueued } from '../orderQueue.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
 import { collideCrowd, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
@@ -127,6 +128,7 @@ export function stepUnits(world: World, dt: number): void {
     unit.prevY = unit.y;
     unit.cooldown = Math.max(0, unit.cooldown - dt);
     if (unit.hp <= 0 || stepSiege(world, unit, dt)) continue;
+    if (unit.order.type === 'idle' && unit.orderQueue.length > 0) startQueued(world, unit);
     walk(world, unit, speedOf(unit) * dt);
 
     const order = unit.order;

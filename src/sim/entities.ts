@@ -116,8 +116,8 @@ export interface Unit {
   path: Point[];
   /** 채집 같은 작업이 얼마나 진행됐는지 (초) */
   workSeconds: number;
-  /** Shift 로 줄 세운 짓기 (건물 id). 지금 짓는 것이 끝나면 차례로 */
-  buildQueue: number[];
+  /** Shift 로 예약한 명령 (최대 ORDER_QUEUE_MAX). 지금 일이 끝나면 차례로 (orderQueue.ts) */
+  orderQueue: Order[];
   /** 일꾼이 들고 있는 양 (사령부에 내려놓으면 0) */
   carry: number;
   /** 들고 있는 것: 미네랄 또는 가스 */
@@ -170,7 +170,7 @@ function createUnitWith(id: number, kind: UnitKind, at: Point, maxHp: number, ow
     order: { type: 'idle' },
     path: [],
     workSeconds: 0,
-    buildQueue: [],
+    orderQueue: [],
     carry: 0,
     carryKind: 'mineral',
     cooldown: 0,

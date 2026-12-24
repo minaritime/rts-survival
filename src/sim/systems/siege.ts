@@ -18,6 +18,7 @@ export function commandSiege(world: World, unitIds: readonly number[], on: boole
     if (!unit || unit.hp <= 0 || unit.owner !== 'player' || unit.kind !== 'tank') continue;
     if (unit.shiftSeconds > 0 || unit.sieged === on) continue;
     goIdle(unit);
+    unit.orderQueue = [];
     unit.shiftSeconds = SIEGE_SHIFT_SECONDS;
     any = true;
   }

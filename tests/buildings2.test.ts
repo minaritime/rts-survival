@@ -82,6 +82,6 @@ describe('Shift 로 여러 개 놓기 (짓기 줄)', () => {
     run(world, 5);
     expect(b.complete).toBe(false);
     expect(a.complete || a.progress >= 0).toBe(true);
-    expect(commander(world).buildQueue).toEqual([]);
+    expect(commander(world).orderQueue).toEqual([]);
   });
 });
