@@ -9,7 +9,7 @@
 ## ⚠️ 2026-12-23 지휘관·식량 없앰 (먼저 읽을 것)
 사용자: "식량 없애고 스타식으로". **지휘관 유닛과 식량(열매·배급처·사냥감·고기·농장·저장고·모닥불·배부름·굶주림·약탈)은 코드에서 모두 지웠다.**
 아래 옛 절에 나오는 지휘관·식량·첫 사령부 혼자 짓기·지휘관 카드 이야기는 기록일 뿐 지금 코드에는 없다.
-- 시작: `sim/startBase.ts` `setupPlayerBase` 가 시작 자리 곁(본진 미네랄 가운데에 가장 가까운 놓을 수 있는 자리)에 다 지은 사령부 + 일꾼 `START.workers`(4), 미네랄 `START.mineral`(50) (`data/resources.ts`). `createWorld(map, seed, plan, startBase = false)` 면 시작 기지 없이(테스트용, `tests/helpers.newWorld` 는 시작 자리에 일꾼 하나만 둠)
+- 시작: `sim/startBase.ts` `setupPlayerBase` 가 시작 자리 곁(본진 미네랄 가운데에 가장 가까운 놓을 수 있는 자리)에 다 지은 사령부 + 일꾼 `START.workers`(4), 미네랄 `START.mineral`(50) (`data/resources.ts`). 일꾼은 처음부터 사령부에서 가까운 미네랄을 하나씩 맡아 캔다(12/24 사용자 요청, `sendToMinerals`). `createWorld(map, seed, plan, startBase = false)` 면 시작 기지 없이(테스트용, `tests/helpers.newWorld` 는 시작 자리에 일꾼 하나만 둠)
 - 패배 = 내 건물이 모두 부서짐 (`combat.removeDead`). 승리 조건은 그대로
 - 채집은 일꾼만(`canGather`, `canBuild`). 잔해는 남음: 3초 뒤지면 미네랄 즉시(`units.stepGather`)
 - F1 = 노는 일꾼 차례로 고르기 + 화면 이동 (`unitInput.selectIdleWorker`). 아래 판은 미니맵 · 선택 정보 · 명령 버튼 세 칸
