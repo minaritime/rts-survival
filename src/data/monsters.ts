@@ -218,3 +218,26 @@ export const STAGE7_WAVES: WavePlan = {
   strengthPerWave: 0,
   surviveSeconds: null,
 };
+
+/**
+ * 8맵 산악 (12/26): 기획.md 8-1 줄 그대로 20분, 4:30 첫 공격, 60초마다, 14 x 1.15^(n-1). 밤이 있고 입구는 북·서·동 셋.
+ * 여러 방향·비행형 비율은 5맵과 같은 임시 값. 길목이 좁아 지키기 쉬워서 번째마다 +1% 강화 (갈림 스테이지는 조금 더 셈).
+ * 자동 수비(tests/defenseModel MAP8_LAYOUT, 밤 포함, 시드 1~6)로 잰 값: 본진 길목 셋만 지키면 5판 버팀(건물 7~21 잃음, 1판 19:43 뚫림),
+ * 앞마당까지 넓히면 지킬 길목이 다섯이 되어 6판 모두 18~19분대에 뚫림. 강화 없음 = 본진만 4판 다 넉넉히 버팀, +2% = 18~20분에 모두 뚫림
+ */
+export const STAGE8_WAVES: WavePlan = {
+  firstSeconds: 270,
+  intervalSeconds: 60,
+  firstValue: 14,
+  growth: 1.15,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  flyerFromWave: 4,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  twoWaysFromWave: 6,
+  threeWaysFromWave: 11,
+  strengthPerWave: 0.01,
+  surviveSeconds: 20 * 60,
+};
