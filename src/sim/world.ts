@@ -26,6 +26,7 @@ import { stepFlood, type FloodState } from './flood.ts';
 import { stepCold, type ColdState } from './cold.ts';
 import { stepStorm, type StormState } from './storm.ts';
 import { stepDrought, type DroughtState } from './drought.ts';
+import { stepCrystal } from './crystal.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepUnits } from './systems/units.ts';
 import { stepBunkers } from './systems/bunker.ts';
@@ -39,6 +40,8 @@ export interface Stock {
   mineral: number;
   /** 가스 (2맵부터, 정제소) */
   gas: number;
+  /** 결정 (9맵부터, 결정 채굴기) */
+  crystal: number;
 }
 
 /** 한 판 동안 쌓이는 기록. 튜토리얼 목표·추가 목표 판정에 쓴다 */
@@ -250,7 +253,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     creatures: [],
     nodes: [],
     buildings: [],
-    stock: { mineral: START.mineral, gas: 0 },
+    stock: { mineral: START.mineral, gas: 0, crystal: 0 },
     stats: {
       mineralMined: 0,
       debrisLooted: 0,
@@ -280,7 +283,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     shots: [],
     notices: [],
     noticeCount: 0,
-    occupied: new Set(geyserTiles(map).map((p) => tileIndex(map.grid, p.x, p.y))),
+    occupied: new Set(siteTiles(map).map((p) => tileIndex(map.grid, p.x, p.y))),
     upgrades: { player: noUpgrades(), enemy: noUpgrades() },
     nextId: 1,
   };
@@ -295,7 +298,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
 function createEnemyState(plan: EnemyPlan): EnemyState {
   return {
     plan,
-    stock: { mineral: ENEMY.startMineral, gas: 0 },
+    stock: { mineral: ENEMY.startMineral, gas: 0, crystal: 0 },
     nextThinkAt: 0,
     buildIndex: 0,
     stepWaitSince: null,
@@ -445,7 +448,7 @@ export function addBuilding(world: World, building: Building): void {
 export function removeBuilding(world: World, building: Building): void {
   const i = world.buildings.indexOf(building);
   if (i >= 0) world.buildings.splice(i, 1);
-  const geysers = new Set(geyserTiles(world.map).map((p) => tileIndex(world.map.grid, p.x, p.y)));
+  const geysers = new Set(siteTiles(world.map).map((p) => tileIndex(world.map.grid, p.x, p.y)));
   for (let y = building.y; y < building.y + building.height; y++) {
     for (let x = building.x; x < building.x + building.width; x++) {
       const tile = tileIndex(world.map.grid, x, y);
@@ -456,7 +459,26 @@ export function removeBuilding(world: World, building: Building): void {
 
 /** 가스 분출구가 차지한 칸 전부 (2x2 씩) */
 export function geyserTiles(map: MapDef): Point[] {
-  return map.features.geysers.flatMap((g) => [g, { x: g.x + 1, y: g.y }, { x: g.x, y: g.y + 1 }, { x: g.x + 1, y: g.y + 1 }]);
+  return map.features.geysers.flatMap(blockTiles);
+}
+
+/** 결정 광맥 칸 (늘 막힘, 채굴기가 부서져도) */
+export function crystalTiles(map: MapDef): Point[] {
+  return map.features.crystals.flatMap(blockTiles);
+}
+
+/** 늘 막힌 2x2 자원 자리 칸 (분출구 + 결정 광맥) */
+export function siteTiles(map: MapDef): Point[] {
+  return [...geyserTiles(map), ...crystalTiles(map)];
+}
+
+function blockTiles(g: Point): Point[] {
+  return [g, { x: g.x + 1, y: g.y }, { x: g.x, y: g.y + 1 }, { x: g.x + 1, y: g.y + 1 }];
+}
+
+/** 이 칸이 결정 광맥의 왼쪽 위인지 */
+export function crystalAt(world: World, at: Point): Point | undefined {
+  return world.map.features.crystals.find((g) => g.x === at.x && g.y === at.y);
 }
 
 /** 이 자리(왼쪽 위)의 가스 분출구 */
@@ -489,6 +511,7 @@ export function stepWorld(world: World): void {
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);
+  stepCrystal(world, TICK_SECONDS);
   stepUnits(world, TICK_SECONDS);
   stepTurrets(world, TICK_SECONDS);
   stepBunkers(world, TICK_SECONDS);

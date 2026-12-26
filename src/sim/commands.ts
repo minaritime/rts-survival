@@ -10,7 +10,7 @@ import { clearSite } from './systems/construction.ts';
 import { inBounds, type Point } from './grid.ts';
 import { gateBreaker, routeFor, walkableFrom } from './navigation.ts';
 import { findPathNextToRect, inRect, type TileRect } from './path.ts';
-import { addBuilding, buildingAt, isFord, removeBuilding, creatureAt, findUnit, geyserAt, geyserTiles, isWalkable, nodeAt, stockOf, unitAt, type World } from './world.ts';
+import { addBuilding, buildingAt, isFord, removeBuilding, creatureAt, findUnit, isWalkable, siteTiles, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
 import { enqueue, issue, reorder, willQueue } from './orderQueue.ts';
 
@@ -151,7 +151,7 @@ export function tooCloseToResource(world: World, kind: BuildingKind, x: number, 
   const min = BUILDINGS[kind].minResourceDistance;
   if (min === undefined) return false;
   const near = (p: Point): boolean => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < min;
-  return world.nodes.some((n) => n.kind === 'mineral' && near(n)) || geyserTiles(world.map).some(near);
+  return world.nodes.some((n) => n.kind === 'mineral' && near(n)) || siteTiles(world.map).some(near);
 }
 
 /** 이 칸이 비었거나, 그 건물을 바로 올릴 수 있는 다 지은 내 건물이 있는지 (강화벽 ← 간이벽) */
@@ -166,6 +166,14 @@ function replaceable(world: World, kind: BuildingKind, at: Point): Building | un
   return b && b.kind === under && b.complete && b.owner === 'player' ? b : undefined;
 }
 
+/** 자원 자리 위에만 짓는 건물이면 그 자리 목록 (정제소 = 분출구, 결정 채굴기 = 결정 광맥), 아니면 null */
+export function buildSites(world: World, kind: BuildingKind): readonly Point[] | null {
+  const spec = BUILDINGS[kind];
+  if (spec.onGeyser) return world.map.features.geysers;
+  if (spec.onCrystal) return world.map.features.crystals;
+  return null;
+}
+
 /**
  * 이 자리(왼쪽 위 칸)에 건물을 놓을 수 있는지.
  * 모든 칸이 밟을 수 있는 땅이어야 하고, builderIds 가 아닌 유닛이 그 안에 서 있으면 안 된다.
@@ -173,8 +181,9 @@ function replaceable(world: World, kind: BuildingKind, at: Point): Building | un
 export function canPlace(world: World, kind: BuildingKind, at: Point, builderIds: readonly number[] = []): boolean {
   const spec = BUILDINGS[kind];
   const rect = { x: at.x, y: at.y, width: spec.width, height: spec.height };
-  // 정제소는 빈 분출구 위에만 (분출구 칸은 늘 막혀 있어 아래 땅 검사를 건너뜀)
-  if (spec.onGeyser) return geyserAt(world, at) !== undefined && buildingAt(world, at.x, at.y) === undefined;
+  // 정제소·결정 채굴기는 빈 분출구·광맥 위에만 (그 칸은 늘 막혀 있어 아래 땅 검사를 건너뜀)
+  const sites = buildSites(world, kind);
+  if (sites) return sites.some((g) => g.x === at.x && g.y === at.y) && buildingAt(world, at.x, at.y) === undefined;
   for (let y = at.y; y < at.y + spec.height; y++) {
     for (let x = at.x; x < at.x + spec.width; x++) {
       if (!isBuildableTile(world, kind, x, y) || tooCloseToResource(world, kind, x, y)) return false;

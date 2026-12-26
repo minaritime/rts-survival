@@ -8,6 +8,8 @@ export type TileKind =
   | 'mineral'
   | 'debris'
   | 'geyser'
+  /** 결정 광맥 (2x2, 9맵부터). 결정 채굴기를 그 위에 짓는다 */
+  | 'crystal'
   | 'entranceNorth'
   | 'entranceEast'
   | 'entranceWest'
@@ -23,6 +25,7 @@ export const TILE_LEGEND: Readonly<Record<string, TileKind>> = {
   M: 'mineral',
   D: 'debris',
   G: 'geyser',
+  C: 'crystal',
   N: 'entranceNorth',
   E: 'entranceEast',
   W: 'entranceWest',
@@ -36,6 +39,8 @@ export interface MapFeatures {
   readonly debris: readonly Point[];
   /** 가스 분출구 (2x2, 왼쪽 위 칸). 정제소를 그 위에 짓는다 */
   readonly geysers: readonly Point[];
+  /** 결정 광맥 (2x2, 왼쪽 위 칸). 결정 채굴기를 그 위에 짓는다. 없는 지도는 빈 목록 */
+  readonly crystals: readonly Point[];
   /** 여울 칸 (물이 차면 막힘). 없는 지도는 빈 목록 */
   readonly fords: readonly Point[];
   /** 깊은 물 칸 (늘 막힘, 설명·미니맵용) */
@@ -79,15 +84,15 @@ function collect(kinds: readonly TileKind[][], wanted: TileKind): Point[] {
   return found;
 }
 
-/** G 글자는 2x2 덩어리로만: 덩어리마다 왼쪽 위 칸 */
-function collectGeysers(kinds: readonly TileKind[][]): Point[] {
-  const isGeyser = (x: number, y: number): boolean => kinds[y]?.[x] === 'geyser';
-  const corners = collect(kinds, 'geyser').filter((p) => !isGeyser(p.x - 1, p.y) && !isGeyser(p.x, p.y - 1));
+/** 분출구 G·결정 광맥 C 글자는 2x2 덩어리로만: 덩어리마다 왼쪽 위 칸 */
+function collectBlocks(kinds: readonly TileKind[][], wanted: 'geyser' | 'crystal', label: string): Point[] {
+  const isIt = (x: number, y: number): boolean => kinds[y]?.[x] === wanted;
+  const corners = collect(kinds, wanted).filter((p) => !isIt(p.x - 1, p.y) && !isIt(p.x, p.y - 1));
   for (const c of corners) {
-    const block = [isGeyser(c.x + 1, c.y), isGeyser(c.x, c.y + 1), isGeyser(c.x + 1, c.y + 1)];
-    if (block.includes(false)) throw new Error(`가스 분출구 (${c.x}, ${c.y})가 2x2 가 아님`);
+    const block = [isIt(c.x + 1, c.y), isIt(c.x, c.y + 1), isIt(c.x + 1, c.y + 1)];
+    if (block.includes(false)) throw new Error(`${label} (${c.x}, ${c.y})가 2x2 가 아님`);
   }
-  if (corners.length * 4 !== collect(kinds, 'geyser').length) throw new Error('가스 분출구 G 는 떨어진 2x2 덩어리여야 함');
+  if (corners.length * 4 !== collect(kinds, wanted).length) throw new Error(`${label}는 떨어진 2x2 덩어리여야 함`);
   return corners;
 }
 
@@ -104,7 +109,8 @@ export function parseMap(rows: readonly string[]): MapDef {
       start: starts[0]!,
       minerals: collect(kinds, 'mineral'),
       debris: collect(kinds, 'debris'),
-      geysers: collectGeysers(kinds),
+      geysers: collectBlocks(kinds, 'geyser', '가스 분출구'),
+      crystals: collectBlocks(kinds, 'crystal', '결정 광맥'),
       fords: collect(kinds, 'ford'),
       water: collect(kinds, 'water'),
       entrances: {

@@ -97,6 +97,10 @@ def mat(name):
         # 5맵: 발전기 전기 코일 (노란 흰빛), 비행형 날개 막 (검붉고 반쯤 비침)
         'volt': dict(color=(0.5, 0.45, 0.1), roughness=0.1, emission=(1.0, 0.92, 0.45), emission_strength=4.5),
         'membrane': dict(color=(0.07, 0.015, 0.025), roughness=0.75, emission=(0.5, 0.03, 0.04), emission_strength=0.12),
+        # 9맵: 결정 (미네랄의 파랑·가스의 초록과 다른 보라 빛), 빙하 얼음, 자폭형의 부푼 주머니 (주황 노랑)
+        'shard': dict(color=(0.3, 0.05, 0.55), roughness=0.08, emission=(0.6, 0.18, 1.0), emission_strength=1.2),
+        'ice': dict(color=(0.55, 0.7, 0.8), roughness=0.25, metallic=0.05),
+        'blast': dict(color=(0.6, 0.25, 0.02), roughness=0.3, emission=(1.0, 0.55, 0.1), emission_strength=2.2),
     }
     _MATS[name] = common.material(name, **specs[name])
     return _MATS[name]

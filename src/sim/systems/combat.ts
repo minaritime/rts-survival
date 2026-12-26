@@ -17,7 +17,7 @@ import {
 import { goIdle, unitTile, weaponOf, type Building, type Creature, type Owner, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { routeFor } from '../navigation.ts';
-import { countsAsBase, findCreature, findUnit, removeBuilding, stockOf, type World } from '../world.ts';
+import { countsAsBase, findCreature, findUnit, isPrey, removeBuilding, stockOf, type World } from '../world.ts';
 import { costOf, refund } from '../cost.ts';
 import { forgetProvoker, provoke, provoker } from './provoke.ts';
 import { refundResearch } from '../research.ts';
@@ -54,10 +54,13 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
   noteEnemyHit(world, from, target);
   if (!isBuilding && !('width' in target) && isFighter(from)) provoke(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
-  const flame = spec.splash !== undefined && spec.projectile === undefined;
+  // 화염병·고정 전차의 범위 공격만 불덩이로 (괴물의 범위 공격은 보통 타격)
+  const flame = spec.splash !== undefined && spec.projectile === undefined && isUnit(from);
   const kind = flame ? 'flame' : spec.projectile;
   world.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tick: world.tick, melee: spec.range <= 1 && !flame, ...(kind ? { kind } : {}) });
   if (spec.splash !== undefined && isUnit(from)) splash(world, from, to, target, spec);
+  // 괴물 범위 공격은 맞은 자리에서: 건물이면 때린 괴물 쪽 가장자리 (큰 건물 한가운데서 터지면 곁의 유닛이 안 다침)
+  else if (spec.splash !== undefined && isCreatureAttacker(from)) creatureSplash(world, from, 'width' in target ? nearestPointOfRect(target, from) : to, target, spec);
 }
 
 /** 내 쪽이 적 유닛·건물을 때렸으면 적 머리가 알게 적어 둔다 (enemyArmy.defend 가 반응) */
@@ -103,6 +106,28 @@ function splash(world: World, attacker: Unit, at: Point, main: Unit | Building |
     if (m === main || Math.hypot(m.x - at.x, m.y - at.y) > radius) continue;
     hit(world, attacker, m, spec, false);
   }
+}
+
+/**
+ * 괴물의 범위 공격 (자폭형·우두머리, 9맵): 맞은 곳 spec.splash 칸 안의 다른 먹잇감 유닛(땅만 맞히면 나는 것은 빼고)과 건물도 같은 피해.
+ * 건물은 자리 안 가장 가까운 점까지 거리로 잰다. 괴물끼리는 안 다침
+ */
+function creatureSplash(world: World, attacker: Creature, at: Point, main: Unit | Building | Creature, spec: AttackSpec): void {
+  const radius = spec.splash ?? 0;
+  for (const u of world.units) {
+    if (u === main || u.hp <= 0 || !isPrey(world, u.owner) || !canStrike(spec, u)) continue;
+    if (Math.hypot(u.x - at.x, u.y - at.y) <= radius) hit(world, attacker, u, spec, false);
+  }
+  for (const b of world.buildings) {
+    if (b === main || b.hp <= 0 || !isPrey(world, b.owner)) continue;
+    const p = nearestPointOfRect(b, at);
+    if (Math.hypot(p.x - at.x, p.y - at.y) <= radius) hit(world, attacker, b, spec, true);
+  }
+}
+
+/** 건물 자리(칸 가장자리까지) 안에서 그 점에 가장 가까운 점 */
+function nearestPointOfRect(b: Building, at: Point): Point {
+  return { x: Math.max(b.x - 0.5, Math.min(at.x, b.x + b.width - 0.5)), y: Math.max(b.y - 0.5, Math.min(at.y, b.y + b.height - 0.5)) };
 }
 
 /** 괴물 공격 배율: 뒤 공격일수록 강해진 만큼(power), 밤에는 +25% (기획.md 9장) */
@@ -491,6 +516,6 @@ export function removeDead(world: World): void {
     const c = world.creatures[i]!;
     if (c.hp > 0) continue;
     world.creatures.splice(i, 1);
-    world.stats.monstersKilled += 1;
+    if (!c.spent) world.stats.monstersKilled += 1;
   }
 }

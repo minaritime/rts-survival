@@ -62,6 +62,10 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
   for (const g of world.map.features.geysers) {
     scene.add.image((g.x + 1) * TILE_SIZE, (g.y + 1) * TILE_SIZE, 'geyser').setDepth((g.y + 2) * TILE_SIZE - 2);
   }
+  // 결정 광맥 (2x2): 채굴기가 서면 그 그림이 위를 덮는다
+  for (const g of world.map.features.crystals) {
+    scene.add.image((g.x + 1) * TILE_SIZE, (g.y + 1) * TILE_SIZE, 'crystal_vein').setDepth((g.y + 2) * TILE_SIZE - 2);
+  }
   const creatureSprites = new Map<number, Phaser.GameObjects.Sprite>();
   /** 물러나던 괴물 (사라져도 죽음 연출을 안 함) */
   const retreating = new Set<number>();

@@ -273,6 +273,11 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
     if (c.cooldown <= 0) {
       strike(world, c, 'unit' in target ? target.unit : target.building, attack, 'building' in target);
       c.cooldown = attack.cooldown;
+      // 자폭형: 한 번 터지면 끝
+      if (spec.explodes) {
+        c.hp = 0;
+        c.spent = true;
+      }
     }
     return;
   }

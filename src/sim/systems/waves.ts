@@ -32,14 +32,28 @@ function shareAt(n: number, from: number, [start, step, max]: WavePlan['chargerS
 /** n 번째 공격에 올 괴물 수 */
 export function waveComposition(n: number, plan: WavePlan = STAGE1_WAVES): Readonly<Record<MonsterKind, number>> {
   const value = waveValue(n, plan);
-  const countOf = (kind: 'charger' | 'spitter' | 'flyer', from: number | null, curve: WavePlan['chargerShare']): number =>
+  const countOf = (kind: 'charger' | 'spitter' | 'flyer' | 'exploder', from: number | null, curve: WavePlan['chargerShare']): number =>
     from === null || n < from ? 0 : Math.max(1, Math.round((value * shareAt(n, from, curve)) / CREATURES[kind].value));
   const charger = countOf('charger', plan.chargerFromWave, plan.chargerShare);
   const spitter = countOf('spitter', plan.spitterFromWave, plan.spitterShare);
   const flyer = countOf('flyer', plan.flyerFromWave, plan.flyerShare);
-  const others = charger * CREATURES.charger.value + spitter * CREATURES.spitter.value + flyer * CREATURES.flyer.value;
+  const exploder = countOf('exploder', plan.exploderFromWave ?? null, plan.exploderShare ?? [0, 0, 0]);
+  const boss = bossCount(n, plan);
+  const others =
+    charger * CREATURES.charger.value +
+    spitter * CREATURES.spitter.value +
+    flyer * CREATURES.flyer.value +
+    exploder * CREATURES.exploder.value +
+    boss * CREATURES.boss.value;
   const swarm = Math.max(1, Math.round(value - others));
-  return { swarm, charger, spitter, flyer };
+  return { swarm, charger, spitter, flyer, exploder, boss };
+}
+
+/** 우두머리: bossFromWave 번째에 1기, 그 뒤 bossEvery 번째마다 1기 */
+function bossCount(n: number, plan: WavePlan): number {
+  const from = plan.bossFromWave;
+  if (from === undefined || n < from) return 0;
+  return (n - from) % (plan.bossEvery ?? 1) === 0 ? 1 : 0;
 }
 
 /** n 번째 공격 괴물의 체력·공격 배율 */
@@ -72,7 +86,9 @@ export function spawnWave(world: World, n: number, directions: readonly Directio
   const { plan } = world.waves;
   const comp = waveComposition(n, plan);
   const kinds: MonsterKind[] = [
+    ...Array<MonsterKind>(comp.boss).fill('boss'),
     ...Array<MonsterKind>(comp.charger).fill('charger'),
+    ...Array<MonsterKind>(comp.exploder).fill('exploder'),
     ...Array<MonsterKind>(comp.spitter).fill('spitter'),
     ...Array<MonsterKind>(comp.flyer).fill('flyer'),
     ...Array<MonsterKind>(comp.swarm).fill('swarm'),

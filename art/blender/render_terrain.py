@@ -55,6 +55,8 @@ GROUND_COLORS = {
     'desert': ((0.085, 0.052, 0.014, 1), (0.25, 0.165, 0.05, 1), (0.31, 0.21, 0.07, 1)),
     # 산악: 잿빛 돌밭 + 이끼 낀 얼룩 (밤이 있는 판이라 너무 어둡지 않게)
     'mountain': ((0.025, 0.026, 0.028, 1), (0.085, 0.086, 0.088, 1), (0.075, 0.08, 0.06, 1)),
+    # 빙하: 설원보다 푸르고 매끈한 얼음 + 군데군데 쌓인 눈 얼룩, 얼음 금이 보이게 (밤이 있는 판이라 아주 밝게는 안 함)
+    'glacier': ((0.08, 0.13, 0.2, 1), (0.22, 0.3, 0.4, 1), (0.36, 0.4, 0.46, 1)),
 }
 
 # 테마마다 사암 절벽 색 (없으면 기본 바위)
@@ -116,7 +118,7 @@ def ground_material(theme='rock'):
     crack_ramp = nodes.new('ShaderNodeValToRGB')
     crack_ramp.color_ramp.elements[0].position = 0.0
     # 옅게 (진하면 큰 판처럼 보임). 눈밭은 더 옅게 (타일 바닥처럼 보이지 않게)
-    faint = 0.9 if theme == 'snow' else 0.62
+    faint = {'snow': 0.9, 'glacier': 0.75}.get(theme, 0.62)
     crack_ramp.color_ramp.elements[0].color = (faint, faint, faint, 1)
     crack_ramp.color_ramp.elements[1].position = 0.012
     crack_ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
@@ -430,10 +432,10 @@ def main():
     if theme in ('forest', 'lake'):
         build_forest(rows, root, rng)
     else:
-        build_cliffs(rows, root, rng, snow=theme == 'snow', sand=SAND_ROCK.get(theme))
+        build_cliffs(rows, root, rng, snow=theme in ('snow', 'glacier'), sand=SAND_ROCK.get(theme))
     if any(ch in '~,' for row in rows for ch in row):
         build_water(rows, root, rng)
-    build_pebbles(rows, root, rng, 0.1 if theme == 'snow' else 0.35)
+    build_pebbles(rows, root, rng, 0.1 if theme in ('snow', 'glacier') else 0.35)
     build_entrances(rows, root)
 
     common.add_camera(width / 2, -height / 2, width, height, stretch=True)

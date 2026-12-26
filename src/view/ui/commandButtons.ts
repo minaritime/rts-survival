@@ -96,6 +96,9 @@ const ADVANCED_BUTTONS: typeof BUILD_BUTTONS = [
   { row: 2, col: 1, kind: 'generator' },
   { row: 2, col: 2, kind: 'aaGun' },
   { row: 2, col: 3, kind: 'airfield' },
+  // 결정 단계 (9맵부터): 채굴기 B, 고등 연구소 F. 채굴기는 결정 광맥이 있는 맵에서만 보인다
+  { row: 2, col: 4, kind: 'crystalExtractor' },
+  { row: 1, col: 3, kind: 'advancedLab' },
 ];
 
 function pageButton(to: BuildPage): CommandButton {
@@ -122,6 +125,7 @@ const TRAIN_BUTTONS: Readonly<Record<TrainableKind, { readonly row: number; read
   tank: { row: 1, col: 1 },
   fighter: { row: 1, col: 0 },
   bomber: { row: 1, col: 1 },
+  walker: { row: 1, col: 2 },
 };
 
 const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
@@ -134,6 +138,7 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   tank: `공격 ${UNIT_ATTACK.tank.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.tank.range}\n땅에 고정하면 공격 ${SIEGE_ATTACK.damage} 범위, 사거리 ${SIEGE_ATTACK.range}`,
   fighter: `나는 것만 쏘는 비행 유닛. 공격 ${UNIT_ATTACK.fighter.damage}, 사거리 ${UNIT_ATTACK.fighter.range}\n폭풍에는 내려앉습니다`,
   bomber: `땅만 범위로 폭격하는 비행 유닛. 공격 ${UNIT_ATTACK.bomber.damage}, 사거리 ${UNIT_ATTACK.bomber.range}, ${UNIT_ATTACK.bomber.cooldown}초마다\n폭풍에는 내려앉습니다`,
+  walker: `중장 보행 병기. 공격 ${UNIT_ATTACK.walker.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.walker.range}, 땅과 공중 모두`,
 };
 
 const ATTACK: CommandButton = {
@@ -288,8 +293,9 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
   const units = world.units.filter((u) => selected.has(u.id) && u.hp > 0 && u.owner === 'player');
   if (units.some(canBuild)) {
     const hasGeysers = world.map.features.geysers.length > 0;
+    const hasCrystals = world.map.features.crystals.length > 0;
     const isOpen = (b: { readonly kind: BuildingKind }): boolean =>
-      (hasGeysers || !BUILDINGS[b.kind].onGeyser) && !world.lockedBuildings.has(b.kind);
+      (hasGeysers || !BUILDINGS[b.kind].onGeyser) && (hasCrystals || !BUILDINGS[b.kind].onCrystal) && !world.lockedBuildings.has(b.kind);
     const advanced = ADVANCED_BUTTONS.filter(isOpen);
     const onAdvanced = page === 'advanced' && advanced.length > 0;
     const shown = onAdvanced ? advanced : BUILD_BUTTONS.filter(isOpen);
@@ -306,7 +312,8 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
   if (!first) return [];
   const same = world.buildings.filter((b) => selected.has(b.id) && b.complete && b.kind === first.kind && b.owner === 'player');
   if (BUILDINGS[first.kind].holds) return [unloadButton(same)];
-  const trains = BUILDINGS[first.kind].trains ?? [];
+  // 조건 건물이 이 판에서 잠긴 유닛은 버튼도 안 보인다 (중장 보행기는 9맵부터)
+  const trains = (BUILDINGS[first.kind].trains ?? []).filter((k) => !(UNITS[k].requires ?? []).some((r) => world.lockedBuildings.has(r)));
   if (trains.length === 0) return researchButtons(world, first);
   return [...trains.map((k) => trainButton(k, same, world)), cancelButton(same)];
 }

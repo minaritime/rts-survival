@@ -4,7 +4,7 @@ import type { BuildingKind } from './buildings.ts';
  * 생산 유닛 수치 (기획.md 5장).
  * 미네랄은 한 번에 8 (2026-11-24 사용자 확정): 캐는 데 5.5초 + 사령부까지 오가는 시간.
  */
-export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank' | 'fighter' | 'bomber';
+export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank' | 'fighter' | 'bomber' | 'walker';
 export type UnitKind = TrainableKind;
 
 export interface UnitSpec {
@@ -12,6 +12,8 @@ export interface UnitSpec {
   readonly mineral: number;
   /** 가스 값 (2맵부터) */
   readonly gas?: number;
+  /** 결정 값 (9맵부터, 중장 보행기) */
+  readonly crystal?: number;
   /** 뽑는 데 걸리는 시간 (초) */
   readonly trainSeconds: number;
   readonly supply: number;
@@ -39,6 +41,8 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   /** 비행 (기획.md 5-1, 6맵부터 비행장, 2026-12-24). 빠르기는 기획서에 없어 임시 */
   fighter: { name: '전투기', mineral: 150, gas: 100, trainSeconds: 40, supply: 2, maxHp: 120, speed: 5, flying: true },
   bomber: { name: '폭격기', mineral: 200, gas: 150, trainSeconds: 50, supply: 3, maxHp: 180, speed: 3.2, flying: true },
+  /** 중장 보행기 (기획.md 5-1: 300+200+결정 25, 보급 4, 체력 400 중장, 25 대중장, 사거리 6, 60초, 대공도 가능). 공장에서, 고등 연구소 필요. 빠르기 2.2 는 임시 */
+  walker: { name: '중장 보행기', mineral: 300, gas: 200, crystal: 25, trainSeconds: 60, supply: 4, maxHp: 400, speed: 2.2, requires: ['advancedLab'] },
 };
 
 /** 포격 전차 고정 모드로 바꾸거나 푸는 시간 (초). 그동안 움직이지도 쏘지도 못한다 */
@@ -56,7 +60,7 @@ export function isSoldier(kind: UnitKind): boolean {
 
 /** 차량 = 공장에서 뽑는 유닛 (차량 업그레이드를 받고, 치료 대신 수리) */
 export function isVehicle(kind: UnitKind): boolean {
-  return kind === 'scout' || kind === 'tank';
+  return kind === 'scout' || kind === 'tank' || kind === 'walker';
 }
 
 /** 비행 유닛 (비행장에서 뽑음) */

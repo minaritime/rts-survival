@@ -17,7 +17,9 @@ export type BuildingKind =
   | 'scoutTower'
   | 'generator'
   | 'aaGun'
-  | 'airfield';
+  | 'airfield'
+  | 'crystalExtractor'
+  | 'advancedLab';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -40,6 +42,8 @@ export interface BuildingSpec {
   readonly requires?: readonly BuildingKind[];
   /** 가스 분출구 위에만 지을 수 있다 (정제소) */
   readonly onGeyser?: boolean;
+  /** 결정 광맥 위에만 (결정 채굴기, 9맵부터) */
+  readonly onCrystal?: boolean;
   /** 이 건물에서 뽑는 유닛 */
   readonly trains?: readonly TrainableKind[];
   /** 길을 막는 벽: 괴물은 돌아갈 수 있으면 돌아가고, 막혔을 때만 부순다 */
@@ -103,7 +107,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     buildSeconds: 60,
     maxHp: 1000,
     requires: ['barracks'],
-    trains: ['scout', 'tank'],
+    trains: ['scout', 'tank', 'walker'],
   },
   vehicleLab: { name: '차량 연구소', width: 2, height: 2, mineral: 150, gas: 50, buildSeconds: 40, maxHp: 600, requires: ['factory'] },
   reinforcedWall: {
@@ -140,6 +144,24 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     trains: ['fighter', 'bomber'],
     powerUse: 2,
   },
+  /**
+   * 결정 채굴기 (기획.md 4-1·6장, 9맵부터, 12/26): 결정 광맥 위에만, 일꾼 없이 30초마다 결정 5 (sim/crystal.ts). 150+100, 전력 3, 체력 400, 45초, 발전기 필요.
+   * 크기는 광맥(2x2)에 맞춤. 전력이 모자라면 절반 빠르기
+   */
+  crystalExtractor: {
+    name: '결정 채굴기',
+    width: 2,
+    height: 2,
+    mineral: 150,
+    gas: 100,
+    buildSeconds: 45,
+    maxHp: 400,
+    requires: ['generator'],
+    onCrystal: true,
+    powerUse: 3,
+  },
+  /** 고등 연구소 (기획.md 6장: 150+150, 전력 3, 체력 700, 60초, 비행장 필요): 중장 보행기 조건 (12/26 사용자 결정으로 9맵에서 바로 엶). 크기는 다른 연구소와 같은 2x2 */
+  advancedLab: { name: '고등 연구소', width: 2, height: 2, mineral: 150, gas: 150, buildSeconds: 60, maxHp: 700, requires: ['airfield'], powerUse: 3 },
 };
 
 /** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
@@ -156,6 +178,8 @@ export const POWER_UNLOCKS: readonly BuildingKind[] = ['generator', 'aaGun'];
 
 /** 6맵부터 여는 건물 (기획.md 7-2: 5맵을 깨면 비행장) */
 export const AIR_UNLOCKS: readonly BuildingKind[] = ['airfield'];
+/** 결정 단계: 9맵부터 (결정 채굴기, 고등 연구소) */
+export const CRYSTAL_UNLOCKS: readonly BuildingKind[] = ['crystalExtractor', 'advancedLab'];
 
 /** 보급 최대 (스타식) */
 export const SUPPLY_MAX = 200;

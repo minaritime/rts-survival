@@ -1,3 +1,4 @@
+import type { CreatureKind } from '../data/monsters.ts';
 import type Phaser from 'phaser';
 import { BUILDINGS } from '../data/buildings.ts';
 import { SIEGE_ATTACK } from '../data/combat.ts';
@@ -235,6 +236,13 @@ function drawRally(ground: Phaser.GameObjects.Graphics, top: Phaser.GameObjects.
   top.strokeTriangle(tx, ty - 30, tx + 18, ty - 24, tx, ty - 18);
 }
 
+/** 괴물 체력 막대: 그림 위로 띄우는 높이와 너비 (큰 괴물만 따로) */
+const SMALL_CREATURE_BAR = { lift: 40, width: 26 };
+const CREATURE_BAR: Partial<Record<CreatureKind, { lift: number; width: number }>> = {
+  charger: { lift: 54, width: 40 },
+  boss: { lift: 80, width: 64 },
+};
+
 export function drawOverlays(
   ground: Phaser.GameObjects.Graphics,
   top: Phaser.GameObjects.Graphics,
@@ -279,7 +287,10 @@ export function drawOverlays(
     const { x, y } = unitScreenPos(c, alpha);
     const picked = selectedIds.has(c.id);
     if (picked) drawSelection(ground, x, y, FOE_RING);
-    if (picked || c.hp < c.maxHp) drawHpBar(top, x, y - (c.kind === 'charger' ? 54 : 40), c.kind === 'charger' ? 40 : 26, c.hp, c.maxHp);
+    if (picked || c.hp < c.maxHp) {
+      const bar = CREATURE_BAR[c.kind] ?? SMALL_CREATURE_BAR;
+      drawHpBar(top, x, y - bar.lift, bar.width, c.hp, c.maxHp);
+    }
   }
   drawShots(top, world);
 }

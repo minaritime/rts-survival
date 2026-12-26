@@ -6,6 +6,7 @@ import { MAP2_ROWS } from '../src/maps/map2.ts';
 import { MAP4_ROWS } from '../src/maps/map4.ts';
 import { MAP5_ROWS } from '../src/maps/map5.ts';
 import { MAP8_ROWS } from '../src/maps/map8.ts';
+import { MAP9_ROWS } from '../src/maps/map9.ts';
 import { enableFlood } from '../src/sim/flood.ts';
 import { enableCold } from '../src/sim/cold.ts';
 import { enableNight } from '../src/sim/night.ts';
@@ -53,6 +54,8 @@ export interface DefenseLayout {
   readonly middle: number;
   /** 앞마당이 본진 북쪽 (8맵) */
   readonly northExpansion?: boolean;
+  /** 앞마당이 본진 남쪽 (9맵): 이보다 남쪽이 앞마당 */
+  readonly southExpansion?: boolean;
   /** 밤 (8맵) */
   readonly night?: boolean;
   /** 지키는 자리: 구멍 안쪽. 앞마당이 없으면 뒷문과 앞마당으로 이어진 입구, 있으면 기지의 구멍 전부 */
@@ -148,6 +151,33 @@ export const MAP8_LAYOUT: DefenseLayout = {
   expansionAa: [[26, 21], [36, 21]],
 };
 
+/**
+ * 9맵 빙하 (12/26): 본진으로 드는 길은 동쪽 얼음 절벽 틈(y24~26)·북쪽 틈(x8~10, 먼 확장 쪽)·남쪽 틈(x12~14, 앞마당 쪽).
+ * 앞마당은 본진 남쪽, 앞마당을 먹으면 남쪽 틈 대신 앞마당의 동쪽 틈(y42~44)을 지킨다. 혹한이라 지키는 자리마다 발전기, 밤도 있음
+ */
+export const MAP9_LAYOUT: DefenseLayout = {
+  rows: MAP9_ROWS,
+  mainCenter: { x: 4, y: 23 },
+  mainBuildings: [
+    ['barracks', 4, 27], ['barracks', 4, 31], ['supplyDepot', 16, 18], ['supplyDepot', 16, 20], ['infantryLab', 3, 17],
+    ['generator', 17, 24], ['generator', 12, 19], ['generator', 9, 31],
+  ],
+  mainTurrets: [[19, 21], [19, 28], [5, 16], [12, 16], [10, 33], [15, 33], [17, 21], [17, 28]],
+  expansionTurrets: [[19, 40], [19, 45], [17, 40], [17, 45]],
+  mainPost: { x: 12, y: 27 },
+  expansionPost: { x: 15, y: 42 },
+  expansionCenter: { x: 4, y: 41 },
+  middle: 35,
+  southExpansion: true,
+  mainGuard: [{ x: 19, y: 25 }, { x: 9, y: 17 }, { x: 13, y: 34 }],
+  fullGuard: [{ x: 19, y: 25 }, { x: 9, y: 17 }, { x: 19, y: 43 }],
+  cold: true,
+  night: true,
+  mainAa: [[14, 24], [8, 21], [14, 29], [6, 19]],
+  expansionAa: [[14, 38], [8, 38]],
+  expansionBuildings: [['generator', 15, 44]],
+};
+
 export interface DefenseResult {
   readonly survived: boolean;
   readonly seconds: number;
@@ -185,7 +215,8 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   if (layout.flood) enableFlood(w);
   if (layout.cold) enableCold(w);
   if (layout.night) enableNight(w);
-  const atExpansion = (b: Building): boolean => (layout.northExpansion ? b.y < layout.middle : b.x >= layout.middle);
+  const atExpansion = (b: Building): boolean =>
+    layout.northExpansion ? b.y < layout.middle : layout.southExpansion ? b.y > layout.middle : b.x >= layout.middle;
   const MAIN_TURRETS = layout.mainTurrets;
   const EXPANSION_TURRETS = layout.expansionTurrets;
     // 첫 공격 30초 전부터 본다 (그 앞은 아무 일도 없음)

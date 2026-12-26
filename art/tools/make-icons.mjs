@@ -18,7 +18,7 @@ const ALPHA_MIN = 110;
 
 const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery', 'farm', 'storage'];
 /** 차량·전력·비행 단계 건물 (공장·차량 연구소·발전기·대공포는 6맵부터 거울 적도 써서 적 아이콘도 만든다) */
-const PLAYER_BUILDINGS = ['factory', 'vehicle_lab', 'reinforced_wall', 'bunker', 'scout_tower', 'generator', 'aa_gun', 'airfield'];
+const PLAYER_BUILDINGS = ['factory', 'vehicle_lab', 'reinforced_wall', 'bunker', 'scout_tower', 'generator', 'aa_gun', 'airfield', 'crystal_extractor', 'advanced_lab'];
 /** 거울 적 전용 그림 (render_sprites.py ENEMY_NAMES): 건물 + 보병 → <이름>_enemy 아이콘도 만든다 */
 const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer', 'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun']);
 /** 이름과 (있으면) 그 적판 이름 */
@@ -43,6 +43,9 @@ const SHEETS = [
   ['fighter', 144, 1],
   ['bomber', 144, 1],
   ['grazer', 96, 1],
+  ['walker', 144, 5],
+  ['exploder', 96, 5],
+  ['boss', 144, 5],
 ];
 
 function crop(src, x0, y0, w, h) {

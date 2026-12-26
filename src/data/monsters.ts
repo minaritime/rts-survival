@@ -1,7 +1,7 @@
 import type { AttackSpec } from './combat.ts';
 
 /** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터, 비행형은 5맵부터 */
-export type MonsterKind = 'swarm' | 'charger' | 'spitter' | 'flyer';
+export type MonsterKind = 'swarm' | 'charger' | 'spitter' | 'flyer' | 'exploder' | 'boss';
 /** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23) */
 export type CreatureKind = MonsterKind;
 
@@ -19,6 +19,8 @@ export interface CreatureSpec {
   readonly overWalls?: boolean;
   /** 난다 (비행형): 벽·바위·물을 무시하고 곧장 날아오며, 대공 공격(AttackSpec.air)만 맞힌다 */
   readonly flying?: boolean;
+  /** 자폭 (자폭형): 한 번 치면 둘레(attack.splash)를 터뜨리고 죽는다. 잡은 괴물 수에는 안 센다 */
+  readonly explodes?: boolean;
   readonly role: string;
 }
 
@@ -63,6 +65,27 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     flying: true,
     role: '날개 달린 괴물입니다. 벽을 넘어 곧장 날아오며 대공포와 소총병만 맞힙니다',
   },
+  /** 기획.md 5-2 (가치 2, 체력 40, 공격 80 범위, 자폭, 사거리 1, 매우 빠름). 빠르기·범위·장갑은 표에 없어 임시 (12/26) */
+  exploder: {
+    name: '자폭형',
+    maxHp: 40,
+    speed: 4.6,
+    value: 2,
+    attack: { damage: 80, range: 1, cooldown: 1, splash: 1.5 },
+    aggroRange: 5,
+    explodes: true,
+    role: '아주 빠르게 달려와 몸을 터뜨립니다. 둘레를 크게 다치게 하고 죽습니다',
+  },
+  /** 기획.md 5-2 (가치 15, 체력 1500, 공격 40 범위, 사거리 3, 느림). 공격 간격·범위·빠르기·장갑은 표에 없어 임시 (12/26) */
+  boss: {
+    name: '우두머리',
+    maxHp: 1500,
+    speed: 1.8,
+    value: 15,
+    attack: { damage: 40, range: 3, cooldown: 2, splash: 1.5, buildingFactor: 1.5 },
+    aggroRange: 6,
+    role: '거대한 괴물입니다. 느리지만 아주 튼튼하고, 내려찍어 둘레를 함께 다치게 합니다',
+  },
 };
 
 /**
@@ -102,6 +125,12 @@ export interface WavePlan {
   readonly chargerShare: ShareCurve;
   readonly spitterShare: ShareCurve;
   readonly flyerShare: ShareCurve;
+  /** 이 번째 공격부터 자폭형 (기획.md 8-1: 6번째부터, 9맵부터). 없으면 안 나옴 */
+  readonly exploderFromWave?: number;
+  readonly exploderShare?: ShareCurve;
+  /** 이 번째 공격에 우두머리 1기, 그 뒤 bossEvery 번째마다 1기 (9맵부터). 없으면 안 나옴 */
+  readonly bossFromWave?: number;
+  readonly bossEvery?: number;
   /** 이 번째 공격부터 두 방향, 세 방향에서 한꺼번에 온다. null 이면 늘 한 방향 */
   readonly twoWaysFromWave: number | null;
   readonly threeWaysFromWave: number | null;
@@ -240,4 +269,32 @@ export const STAGE8_WAVES: WavePlan = {
   threeWaysFromWave: 11,
   strengthPerWave: 0.01,
   surviveSeconds: 20 * 60,
+};
+
+/**
+ * 9맵 빙하 (12/26): 22분, 4:00 첫 공격, 60초마다는 기획.md 8-1 줄 그대로. 혹한 + 밤, 입구는 북 하나·동 둘.
+ * 자폭형 6번째부터, 우두머리 10번째에 1기 그 뒤 5번째마다 1기 (사용자 결정). 비율·여러 방향은 8맵과 같은 임시 값.
+ * **가치는 기획서 18 x 1.15 대신 14 x 1.10**: 자동 수비(tests/defenseModel MAP9_LAYOUT, 혹한·밤, 보행기 없이)로 재니
+ * 기획서 값은 본진만 14분, 앞마당까지 15~18분에 모두 뚫림(성장 1.12·첫 가치 14 도 앞마당 19분대 뚫림).
+ * 14 x 1.10 = 앞마당을 먹으면 시드 1~4 모두 버팀(건물 7~15 잃음), 본진만이면 15분대에 뚫림 (본진으로 드는 틈이 셋이라 넓혀서 남쪽 틈을 안쪽으로 만들어야 함)
+ */
+export const STAGE9_WAVES: WavePlan = {
+  firstSeconds: 240,
+  intervalSeconds: 60,
+  firstValue: 14,
+  growth: 1.1,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  flyerFromWave: 4,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  exploderFromWave: 6,
+  exploderShare: [0.1, 0.01, 0.2],
+  bossFromWave: 10,
+  bossEvery: 5,
+  twoWaysFromWave: 6,
+  threeWaysFromWave: 11,
+  strengthPerWave: 0,
+  surviveSeconds: 22 * 60,
 };

@@ -86,6 +86,9 @@ export function createMinimap(
     // 가스 분출구 (정제소가 서면 건물 색이 덮음)
     dots.fillStyle(0x36cfc9, 1);
     for (const g of world.map.features.geysers) if (isExploredAt(world, g.x, g.y)) dots.fillRect(g.x * T, g.y * T, 2 * T, 2 * T);
+    // 결정 광맥 (보라)
+    dots.fillStyle(0xb37feb, 1);
+    for (const g of world.map.features.crystals) if (isExploredAt(world, g.x, g.y)) dots.fillRect(g.x * T, g.y * T, 2 * T, 2 * T);
     for (const b of world.buildings) {
       if (b.owner === 'enemy' && !isBuildingExplored(world, b)) continue;
       dots.fillStyle(b.owner === 'enemy' ? 0xcf1322 : 0x4096ff, 1);

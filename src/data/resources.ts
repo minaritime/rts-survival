@@ -22,6 +22,15 @@ export const START = {
  * 맞춘 방법: 2맵 본진(시작 사령부 ↔ 정제소) 왕복이 2.8초 = 뜨는 시간 1.4초 x 2 → 하나가 뜨는 동안 둘이 오가므로
  * 셋이면 딱 차고 넷째는 거의 놀게 된다. 정제소가 사령부에 더 가까우면 셋째가 조금 기다리고, 멀면 넷째가 조금 보탠다.
  */
+/**
+ * 결정 (기획.md 4-1, 9맵부터): 결정 광맥 위 결정 채굴기가 일꾼 없이 30초마다 5 (분당 10).
+ * 전력이 모자라면 절반 빠르기 (sim/crystal.ts)
+ */
+export const CRYSTAL = {
+  perHarvest: 5,
+  seconds: 30,
+} as const;
+
 export const GAS = {
   perTrip: 8,
   workSeconds: 1.4,

@@ -19,6 +19,7 @@ import models  # noqa: E402
 import vehicles  # noqa: E402
 import power  # noqa: E402
 import air  # noqa: E402
+import glacier  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -178,6 +179,17 @@ JOBS = {
     'fighter_landed': lambda out, n: directional(out, n, air.fighter_landed, frame_tiles=3.0, scale=1.5),
     'bomber': lambda out, n: directional(out, n, air.bomber, frame_tiles=3.0, scale=1.5),
     'bomber_landed': lambda out, n: directional(out, n, air.bomber_landed, frame_tiles=3.0, scale=1.5),
+    # 9맵 빙하 (glacier.py): 결정 광맥·채굴기·고등 연구소 (2x2), 중장 보행기·우두머리는 3x3칸 그림
+    'crystal_vein': lambda out, n: static(out, n, glacier.crystal_vein, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'crystal_extractor': lambda out, n: static(out, n, glacier.crystal_extractor, frame_tiles=3.0, frame_height=4.0,
+                                            stretch=True),
+    'advanced_lab': lambda out, n: static(out, n, glacier.advanced_lab, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'walker': lambda out, n: directional(out, n, glacier.walker, pose=glacier.pose_stride, frames=1 + WALK_FRAMES,
+                                         frame_tiles=3.0, scale=1.35),
+    'exploder': lambda out, n: directional(out, n, glacier.exploder, pose=models.pose_crawl,
+                                           frames=1 + WALK_FRAMES, scale=1.7),
+    'boss': lambda out, n: directional(out, n, glacier.boss, pose=models.pose_crawl, frames=1 + WALK_FRAMES,
+                                       frame_tiles=3.0, scale=1.2),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy

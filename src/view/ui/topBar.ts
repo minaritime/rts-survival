@@ -28,6 +28,10 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
   const gasIcon = fix(scene.add.image(0, 0, 'geyser').setDisplaySize(ICON * 1.3, ICON * 1.7).setVisible(false));
   const gas = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
   let hasGas = false;
+  // 결정: 결정 광맥이 있는 맵에서만 (기획.md 4-1, 9맵부터)
+  const crystalIcon = fix(scene.add.image(0, 0, 'crystal_vein').setDisplaySize(ICON * 1.3, ICON * 1.7).setVisible(false));
+  const crystal = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
+  let hasCrystal = false;
   const supply = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5));
   // 전력: 발전기가 열린 맵에서만 (기획.md 4-1, 5맵부터). 쓰는 양이 공급보다 많으면 경고색
   const power = fix(scene.add.text(0, 0, '', { ...textStyle(FONT.number), ...OUTLINED }).setOrigin(0, 0.5).setVisible(false));
@@ -61,6 +65,9 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     gasIcon.setPosition(x, mid).setVisible(hasGas);
     gas.setPosition(x + ICON / 2 + SPACE.xs, mid).setVisible(hasGas);
     if (hasGas) x += 110;
+    crystalIcon.setPosition(x, mid).setVisible(hasCrystal);
+    crystal.setPosition(x + ICON / 2 + SPACE.xs, mid).setVisible(hasCrystal);
+    if (hasCrystal) x += 90;
     supply.setPosition(x - ICON / 2, mid);
     power.setPosition(x - ICON / 2 + 170, mid).setVisible(hasPower);
   };
@@ -69,9 +76,11 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
     update(world, cursor) {
       const withGas = world.map.features.geysers.length > 0;
       const withPower = !world.lockedBuildings.has('generator');
-      if (withGas !== hasGas || withPower !== hasPower) {
+      const withCrystal = world.map.features.crystals.length > 0;
+      if (withGas !== hasGas || withPower !== hasPower || withCrystal !== hasCrystal) {
         hasGas = withGas;
         hasPower = withPower;
+        hasCrystal = withCrystal;
         place();
       }
       if (hasPower) {
@@ -81,6 +90,7 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
       }
       mineral.setText(String(Math.floor(world.stock.mineral)));
       gas.setText(String(Math.floor(world.stock.gas)));
+      crystal.setText(String(Math.floor(world.stock.crystal)));
       // 보급: 쓰는 양 / 상한. 꽉 차면 경고색
       const used = supplyUsed(world);
       const cap = supplyCap(world);

@@ -1,6 +1,6 @@
 import { BUILDINGS, BUNKER_RANGE_BONUS, type BuildingKind } from '../../data/buildings.ts';
 import { isSoldier, isVehicle, UNITS, WORKER, type UnitKind } from '../../data/units.ts';
-import { GAS } from '../../data/resources.ts';
+import { CRYSTAL, GAS } from '../../data/resources.ts';
 import { UPGRADES } from '../../data/upgrades.ts';
 import { researchRatio } from '../../sim/research.ts';
 import { CREATURES } from '../../data/monsters.ts';
@@ -100,6 +100,10 @@ export function buildingRole(kind: BuildingKind): string {
       return `나는 것만 쏘는 대공포. 공격 ${BUILDING_ATTACK.aaGun!.damage}, 사거리 ${BUILDING_ATTACK.aaGun!.range}, 전력 ${BUILDINGS.aaGun.powerUse}`;
     case 'airfield':
       return `비행 유닛(전투기·폭격기)을 뽑습니다. 전력 ${BUILDINGS.airfield.powerUse}, 모자라면 절반 빠르기`;
+    case 'crystalExtractor':
+      return `결정 광맥 위에 짓습니다. 일꾼 없이 ${CRYSTAL.seconds}초마다 결정 ${CRYSTAL.perHarvest}. 전력 ${BUILDINGS.crystalExtractor.powerUse}, 모자라면 절반 빠르기`;
+    case 'advancedLab':
+      return '다 지으면 공장에서 중장 보행기를 뽑을 수 있습니다';
   }
 }
 
@@ -122,6 +126,9 @@ export function describeTile(world: World, tile: Point): SelectionText | null {
   if (at(f.entrances.north) || at(f.entrances.east) || at(f.entrances.west)) return { title: '괴물 입구', status: '괴물이 이쪽으로 들어옵니다' };
   if (f.geysers.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
     return { title: '가스 분출구', status: '위에 정제소를 지으면 일꾼이 가스를 떠 올 수 있습니다' };
+  }
+  if (f.crystals.some((g) => tile.x >= g.x && tile.x <= g.x + 1 && tile.y >= g.y && tile.y <= g.y + 1)) {
+    return { title: '결정 광맥', status: `위에 결정 채굴기를 지으면 ${CRYSTAL.seconds}초마다 결정 ${CRYSTAL.perHarvest}이 쌓입니다` };
   }
   if (isFord(world, tile.x, tile.y)) {
     return world.flood?.active

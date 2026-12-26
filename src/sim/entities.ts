@@ -60,6 +60,8 @@ export interface Building {
   research: { readonly kind: UpgradeKind; readonly level: number; seconds: number } | null;
   /** 벙커에 탄 유닛 (world.units 에서는 빠져 있다. systems/bunker.ts) */
   readonly garrison: Unit[];
+  /** 결정 채굴기가 다음 결정을 내기까지 쌓은 초 (sim/crystal.ts) */
+  mineSeconds: number;
   /** 이 건물이 올라앉은 간이벽의 체력 (강화벽). 짓다 취소하면 되돌려 놓는다. 아니면 null */
   replacedHp: number | null;
 }
@@ -90,6 +92,7 @@ export function createBuilding(id: number, kind: BuildingKind, at: Point, owner:
     cooldown: 0,
     research: null,
     garrison: [],
+    mineSeconds: 0,
     replacedHp: null,
   };
 }
@@ -247,6 +250,8 @@ export interface Creature {
   /** 나를(또는 둘레의 무리를) 때린 내 유닛·포탑과 그것을 잊을 틱 (provoke.ts, 적 쪽만 씀) */
   provokedBy: number | null;
   provokedUntil: number;
+  /** 스스로 터져 죽었는지 (자폭형). 잡은 괴물 수에 안 센다 */
+  spent: boolean;
 }
 
 export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1): Creature {
@@ -270,6 +275,7 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
     ghostSeconds: 0,
     provokedBy: null,
     provokedUntil: 0,
+    spent: false,
   };
 }
 

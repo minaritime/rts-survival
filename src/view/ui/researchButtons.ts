@@ -9,7 +9,10 @@ import { UPGRADE_SYMBOLS } from './upgradeSymbol.ts';
 
 /** "미네랄 100, 가스 100" (가스가 없으면 미네랄만) */
 export function costLine(cost: Cost): string {
-  return cost.gas > 0 ? `미네랄 ${cost.mineral}, 가스 ${cost.gas}` : `미네랄 ${cost.mineral}`;
+  const parts = [`미네랄 ${cost.mineral}`];
+  if (cost.gas > 0) parts.push(`가스 ${cost.gas}`);
+  if ((cost.crystal ?? 0) > 0) parts.push(`결정 ${cost.crystal}`);
+  return parts.join(', ');
 }
 
 /** 모자란 것: "미네랄이 30 모자랍니다" / "가스가 20 모자랍니다". 넉넉하면 null */
@@ -19,6 +22,8 @@ export function shortLine(world: World, cost: Cost): string | null {
   const gas = Math.ceil(cost.gas - world.stock.gas);
   if (mineral > 0) lines.push(`미네랄이 ${mineral} 모자랍니다`);
   if (gas > 0) lines.push(`가스가 ${gas} 모자랍니다`);
+  const crystal = Math.ceil((cost.crystal ?? 0) - world.stock.crystal);
+  if (crystal > 0) lines.push(`결정이 ${crystal} 모자랍니다`);
   return lines.length > 0 ? lines.join('\n') : null;
 }
 
