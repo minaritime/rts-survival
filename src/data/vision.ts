@@ -18,6 +18,7 @@ export const UNIT_SIGHT: Readonly<Record<UnitKind, number>> = {
   bomber: 9,
   /** 중장 보행기 (12/26 임시) */
   walker: 9,
+  titan: 10,
 };
 
 export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {

@@ -41,6 +41,28 @@ export const DROUGHT = {
   gasScale: 0.5,
 } as const;
 
+/**
+ * 운석 (기획.md 9장, 11맵 화산): 4분마다 3발, 3x3칸에 200 피해, 떨어질 곳을 5초 전에 표시 (기획서 값).
+ * 첫 운석 5:00·한 발씩 1.5초 간격·떨어질 곳(건물 둘레 위주, 12/26 사용자 확정: 나와 적 건물 곁 3칸 안 무작위)은 임시.
+ * 운석 감지 연구(정찰탑)를 마치면 10초 전에 보이고 표시 지역 내 내 건물 피해 절반 (기획.md 6장 전용 연구)
+ */
+export const METEOR = {
+  firstSeconds: 300,
+  intervalSeconds: 240,
+  count: 3,
+  staggerSeconds: 1.5,
+  /** 한 변 칸 수 */
+  size: 3,
+  damage: 200,
+  warnSeconds: 5,
+  detectedWarnSeconds: 10,
+  detectedBuildingScale: 0.5,
+  /** 고른 건물 가운데에서 이만큼 안으로 흩어짐 */
+  spread: 3,
+  /** 위 줄 경고를 띄우는 시간 */
+  alertSeconds: 30,
+} as const;
+
 export const COLD = {
   firstSeconds: 330,
   intervalSeconds: 360,

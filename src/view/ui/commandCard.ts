@@ -43,7 +43,7 @@ function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell:
   const cx = cell.x + cell.width / 2;
   const cy = cell.y + cell.height / 2 + 4;
   const alpha = enabled ? 1 : 0.35;
-  if (symbol === 'weapon' || symbol === 'shield' || symbol === 'cannon' || symbol === 'plate' || symbol === 'crystal') {
+  if (symbol === 'weapon' || symbol === 'shield' || symbol === 'cannon' || symbol === 'plate' || symbol === 'crystal' || symbol === 'meteor') {
     drawUpgradeSymbol(g, symbol, cx, cy - 4, alpha);
     drawLevelPips(g, cx, cell.y + cell.height - 7, level, levels, alpha);
     return;

@@ -278,6 +278,29 @@ export const STAGE8_WAVES: WavePlan = {
  * 기획서 값은 본진만 14분, 앞마당까지 15~18분에 모두 뚫림(성장 1.12·첫 가치 14 도 앞마당 19분대 뚫림).
  * 14 x 1.10 = 앞마당을 먹으면 시드 1~4 모두 버팀(건물 7~15 잃음), 본진만이면 15분대에 뚫림 (본진으로 드는 틈이 셋이라 넓혀서 남쪽 틈을 안쪽으로 만들어야 함)
  */
+/**
+ * 11맵 화산 (혼합형, 12/26 사용자 확정: 7맵보다 세게 + 새 괴물 섞음): 끝없이, 6:00 첫 공격, 70초마다, 10 x 1.12^(n-1).
+ * 둥지는 지도 가운데 분화구라 나와 적의 가까운 쪽을 친다. 비행형 6번째·자폭형 8번째부터. 모두 임시 (내가 가만히 있으면 괴물은 모두 적 둘째 쪽으로 감, CLAUDE.md 11스테이지 절)
+ */
+export const STAGE11_WAVES: WavePlan = {
+  firstSeconds: 360,
+  intervalSeconds: 70,
+  firstValue: 10,
+  growth: 1.12,
+  chargerFromWave: 3,
+  spitterFromWave: 4,
+  flyerFromWave: 6,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  exploderFromWave: 8,
+  exploderShare: [0.1, 0.01, 0.2],
+  twoWaysFromWave: null,
+  threeWaysFromWave: null,
+  strengthPerWave: 0,
+  surviveSeconds: null,
+};
+
 export const STAGE9_WAVES: WavePlan = {
   firstSeconds: 240,
   intervalSeconds: 60,

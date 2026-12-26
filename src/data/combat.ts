@@ -49,6 +49,7 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   scout: 'light',
   tank: 'heavy',
   walker: 'heavy',
+  titan: 'heavy',
   fighter: 'light',
   bomber: 'heavy',
 };
@@ -80,6 +81,8 @@ export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   tank: { damage: 15, range: 7, cooldown: 1, type: 'antiHeavy' },
   /** 중장 보행기: 기획서에 공격 간격이 없어 1.5초는 임시. 땅과 공중 둘 다 */
   walker: { damage: 25, range: 6, cooldown: 1.5, type: 'antiHeavy', air: 'also' },
+  // 강철 거인: 50 범위, 사거리 9 (기획서). 공격 간격 2.5초·범위 1.5칸은 임시. 땅만
+  titan: { damage: 50, range: 9, cooldown: 2.5, splash: 1.5, projectile: 'shell' },
   /** 비행 (기획.md 5-1, 12/24): 전투기는 대공 전용(쏘는 간격 1초 임시), 폭격기는 땅만 범위 30, 3초마다 (범위 1.5칸 임시, 고정 전차와 같게) */
   fighter: { damage: 10, range: 6, cooldown: 1, air: 'only' },
   bomber: { damage: 30, range: 5, cooldown: 3, splash: 1.5, projectile: 'shell' },

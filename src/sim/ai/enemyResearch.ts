@@ -24,6 +24,11 @@ export function planResearch(world: World, enemy: EnemyState): number {
 /** 이 건물에서 할 수 있는 것 중 단계가 가장 낮은 것 */
 function pickUpgrade(world: World, building: string): UpgradeKind | undefined {
   return UPGRADE_KINDS.filter(
-    (k) => UPGRADES[k].building === building && nextLevel(world, 'enemy', k) !== null && !isResearching(world, 'enemy', k),
+    // 스테이지 전용 연구는 그 판이 연 것만 (world.lockedUpgrades 는 판이 정함)
+    (k) =>
+      UPGRADES[k].building === building &&
+      !world.lockedUpgrades.has(k) &&
+      nextLevel(world, 'enemy', k) !== null &&
+      !isResearching(world, 'enemy', k),
   ).sort((a, b) => world.upgrades.enemy[a] - world.upgrades.enemy[b])[0];
 }

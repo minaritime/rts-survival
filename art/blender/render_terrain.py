@@ -59,12 +59,16 @@ GROUND_COLORS = {
     'glacier': ((0.08, 0.13, 0.2, 1), (0.22, 0.3, 0.4, 1), (0.36, 0.4, 0.46, 1)),
     # 늪: 검푸른 진흙 + 이끼 얼룩 (물웅덩이가 많아 땅은 어둡게, 유닛이 묻히지 않게 너무 검게는 안 함)
     'swamp': ((0.018, 0.026, 0.014, 1), (0.06, 0.075, 0.035, 1), (0.05, 0.09, 0.03, 1)),
+    # 화산: 검은 화산재 + 붉게 그을린 얼룩 (용암이 밝으니 땅은 어둡게)
+    'volcano': ((0.014, 0.012, 0.011, 1), (0.05, 0.042, 0.038, 1), (0.09, 0.035, 0.018, 1)),
 }
 
 # 테마마다 사암 절벽 색 (없으면 기본 바위)
 SAND_ROCK = {
     'highland': (0.16, 0.085, 0.045),
     'desert': (0.26, 0.15, 0.06),
+    # 화산: 검은 현무암
+    'volcano': (0.035, 0.03, 0.03),
 }
 
 
@@ -340,6 +344,34 @@ def water_material(name, dark, light, roughness, ripple):
     return m
 
 
+def lava_material():
+    """용암: 검게 굳은 껍질 사이로 밝은 주황이 빛나는 얼룩 (스스로 빛남)"""
+    m = bpy.data.materials.new('lava')
+    try:
+        m.use_nodes = True
+    except AttributeError:
+        pass
+    nt = m.node_tree
+    nodes = nt.nodes
+    bsdf = nodes.get('Principled BSDF')
+    bsdf.inputs['Roughness'].default_value = 0.6
+    coord = nodes.new('ShaderNodeTexCoord')
+    noise = nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value = 0.9
+    noise.inputs['Detail'].default_value = 6.0
+    link(nt, coord.outputs['Object'], noise.inputs['Vector'])
+    ramp = nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.4
+    ramp.color_ramp.elements[0].color = (0.06, 0.012, 0.004, 1)
+    ramp.color_ramp.elements[1].position = 0.62
+    ramp.color_ramp.elements[1].color = (1.0, 0.32, 0.04, 1)
+    link(nt, noise.outputs['Fac'], ramp.inputs['Fac'])
+    link(nt, ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    link(nt, ramp.outputs['Color'], socket(bsdf.inputs, 'Emission Color', 'RGBA'))
+    socket(bsdf.inputs, 'Emission Strength', 'VALUE').default_value = 2.2
+    return m
+
+
 def build_water(rows, root, rng, theme='lake'):
     """
     ~ 칸 = 깊은 물 (검푸르고 매끈한 수면), , 칸 = 마른 여울 (젖은 모래 + 얕은 물웅덩이 + 징검돌).
@@ -355,7 +387,7 @@ def build_water(rows, root, rng, theme='lake'):
                 # 물가(옆이 뭍) 칸에는 빛나는 물풀을 조금
                 near_land = any(rows[r + dr][c + dc] not in '~,' for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))
                                 if 0 <= r + dr < len(rows) and 0 <= c + dc < len(row))
-                if near_land and rng.random() < 0.3:
+                if near_land and theme != 'volcano' and rng.random() < 0.3:
                     s = rng.uniform(0.03, 0.05)
                     rough_boulder(glow, Vector((cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), 0.02)), s, s * 0.4, rng, 0.01)
             elif ch == ',':
@@ -367,9 +399,14 @@ def build_water(rows, root, rng, theme='lake'):
                                   s, s * 0.5, rng)
     # 늪은 탁한 이끼 물 (맑은 호수처럼 파랗게 뜨지 않게)
     dark, light = ((0.006, 0.012, 0.006), (0.02, 0.035, 0.015)) if theme == 'swamp' else ((0.003, 0.012, 0.035), (0.01, 0.04, 0.08))
-    add_mesh_object('deep_water', deep, water_material('deep_water', dark, light, 0.08, 0.35), root)
+    deep_mat = lava_material() if theme == 'volcano' else water_material('deep_water', dark, light, 0.08, 0.35)
+    add_mesh_object('deep_water', deep, deep_mat, root)
     # 여울: 젖은 모래와 얕은 물이 섞인 빛 (깊은 물보다 훨씬 밝아 건널 수 있는 길로 읽히게)
-    ford_dark, ford_light = ((0.025, 0.024, 0.014), (0.04, 0.05, 0.028)) if theme == 'swamp' else ((0.05, 0.05, 0.04), (0.07, 0.11, 0.12))
+    # 늪 = 진흙, 화산 = 식어 굳은 용암 (검은 판), 그 밖 = 젖은 모래
+    ford_dark, ford_light = {
+        'swamp': ((0.025, 0.024, 0.014), (0.04, 0.05, 0.028)),
+        'volcano': ((0.02, 0.016, 0.014), (0.07, 0.035, 0.02)),
+    }.get(theme, ((0.05, 0.05, 0.04), (0.07, 0.11, 0.12)))
     add_mesh_object('ford', shallow, water_material('ford', ford_dark, ford_light, 0.3, 0.2), root)
     add_mesh_object('ford_stones', stones, rock_material(), root)
     add_mesh_object('water_glow', glow, common.material('water_glow', (0.0, 0.15, 0.2), roughness=0.4, emission=(0.1, 0.8, 1.0),

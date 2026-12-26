@@ -26,6 +26,7 @@ import { stepFlood, type FloodState } from './flood.ts';
 import { stepCold, type ColdState } from './cold.ts';
 import { stepStorm, type StormState } from './storm.ts';
 import { stepDrought, type DroughtState } from './drought.ts';
+import { stepMeteors, type MeteorState } from './meteor.ts';
 import { stepCrystal } from './crystal.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepUnits } from './systems/units.ts';
@@ -201,8 +202,10 @@ export interface World {
   tutorialRules: boolean;
   /** 이 판에서 아직 못 짓는 건물 (data/buildings STAGE_UNLOCKS 중 스테이지가 안 연 것). 화면 쪽이 정한다 */
   lockedBuildings: ReadonlySet<BuildingKind>;
-  /** 이 판에서 내가 못 하는 연구 (스테이지 전용 연구 중 이 판이 안 연 것). 화면 쪽이 정한다. 적은 상관없음 */
+  /** 이 판에서 못 하는 연구 (스테이지 전용 연구 중 이 판이 안 연 것). 화면 쪽이 정한다. 나와 거울 적 모두 */
   lockedUpgrades: ReadonlySet<UpgradeKind>;
+  /** 이 판에서 내가 못 뽑는 유닛 (최종 유닛 등, 화면 쪽이 정한다). 적은 상관없음 */
+  lockedUnits: ReadonlySet<TrainableKind>;
   /** 내 시야·안개 (vision.ts). 꺼져 있으면 null = 다 보임 (튜토리얼·테스트) */
   vision: Vision | null;
   /** 밤 위협 (night.ts). 없는 스테이지는 null */
@@ -215,6 +218,8 @@ export interface World {
   storm: StormState | null;
   /** 가뭄 위협 (drought.ts). 없는 스테이지는 null */
   drought: DroughtState | null;
+  /** 운석 위협 (meteor.ts). 없는 스테이지는 null */
+  meteor: MeteorState | null;
   /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
   readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
@@ -272,12 +277,14 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     tutorialRules: false,
     lockedBuildings: new Set(),
     lockedUpgrades: new Set(),
+    lockedUnits: new Set(),
     vision: null,
     night: null,
     flood: null,
     cold: null,
     storm: null,
     drought: null,
+    meteor: null,
     fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
@@ -511,6 +518,7 @@ export function stepWorld(world: World): void {
   stepCold(world, now, TICK_SECONDS);
   stepStorm(world, now);
   stepDrought(world, now);
+  stepMeteors(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);

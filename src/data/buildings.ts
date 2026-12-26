@@ -107,7 +107,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     buildSeconds: 60,
     maxHp: 1000,
     requires: ['barracks'],
-    trains: ['scout', 'tank', 'walker'],
+    trains: ['scout', 'tank', 'walker', 'titan'],
   },
   vehicleLab: { name: '차량 연구소', width: 2, height: 2, mineral: 150, gas: 50, buildSeconds: 40, maxHp: 600, requires: ['factory'] },
   reinforcedWall: {

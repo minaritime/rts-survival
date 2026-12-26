@@ -8,6 +8,7 @@ import {
   commandTrain,
   missingRequirement,
   missingUnitRequirement,
+  uniqueTaken,
 } from '../../sim/commands.ts';
 import { ARMOR_NAME, SIEGE_ATTACK, UNIT_ARMOR, UNIT_ATTACK } from '../../data/combat.ts';
 import { canBuild, type Building, type Unit } from '../../sim/entities.ts';
@@ -128,6 +129,7 @@ const TRAIN_BUTTONS: Readonly<Record<TrainableKind, { readonly row: number; read
   fighter: { row: 1, col: 0 },
   bomber: { row: 1, col: 1 },
   walker: { row: 1, col: 2 },
+  titan: { row: 1, col: 3 },
 };
 
 const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
@@ -141,6 +143,7 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   fighter: `나는 것만 쏘는 비행 유닛. 공격 ${UNIT_ATTACK.fighter.damage}, 사거리 ${UNIT_ATTACK.fighter.range}\n폭풍에는 내려앉습니다`,
   bomber: `땅만 범위로 폭격하는 비행 유닛. 공격 ${UNIT_ATTACK.bomber.damage}, 사거리 ${UNIT_ATTACK.bomber.range}, ${UNIT_ATTACK.bomber.cooldown}초마다\n폭풍에는 내려앉습니다`,
   walker: `중장 보행 병기. 공격 ${UNIT_ATTACK.walker.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.walker.range}, 땅과 공중 모두`,
+  titan: `최종 병기. 공격 ${UNIT_ATTACK.titan.damage} 범위, 사거리 ${UNIT_ATTACK.titan.range}, 땅만\n한 번에 한 기만 둘 수 있습니다`,
 };
 
 const ATTACK: CommandButton = {
@@ -193,16 +196,18 @@ function trainButton(kind: TrainableKind, buildings: readonly Building[], world:
   const short = shortLine(world, cost);
   const full = buildings.every((b) => b.trainQueue.length >= PRODUCTION_QUEUE_MAX);
   const missing = missingUnitRequirement(world, kind);
+  const taken = uniqueTaken(world, kind);
   const lines = [`${costLine(cost)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
 장갑 ${ARMOR_NAME[UNIT_ARMOR[kind]]}`];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 뽑을 수 있습니다`);
+  else if (taken) lines.push('이미 한 기가 있습니다');
   else if (full) lines.push(`예약은 ${PRODUCTION_QUEUE_MAX}개까지입니다`);
   else if (short) lines.push(short);
   return {
     row,
     col,
     icon: iconKey(kind),
-    enabled: missing === null && !full && short === null,
+    enabled: missing === null && !taken && !full && short === null,
     tooltip: { title: `${spec.name} (${hotkeyOf(row, col)})`, status: lines.join('\n') },
     // 여러 건물을 골랐으면 줄이 가장 짧은 곳에 (스타처럼 나눠 뽑기)
     run: (ctx) => {
@@ -315,7 +320,9 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
   const same = world.buildings.filter((b) => selected.has(b.id) && b.complete && b.kind === first.kind && b.owner === 'player');
   if (BUILDINGS[first.kind].holds) return [unloadButton(same)];
   // 조건 건물이 이 판에서 잠긴 유닛은 버튼도 안 보인다 (중장 보행기는 9맵부터)
-  const trains = (BUILDINGS[first.kind].trains ?? []).filter((k) => !(UNITS[k].requires ?? []).some((r) => world.lockedBuildings.has(r)));
+  const trains = (BUILDINGS[first.kind].trains ?? []).filter(
+    (k) => !world.lockedUnits.has(k) && !(UNITS[k].requires ?? []).some((r) => world.lockedBuildings.has(r)),
+  );
   if (trains.length === 0) return researchButtons(world, first);
   return [...trains.map((k) => trainButton(k, same, world)), cancelButton(same)];
 }

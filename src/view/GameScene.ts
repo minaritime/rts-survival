@@ -10,6 +10,8 @@ import { MAP8_ROWS } from '../maps/map8.ts';
 import { MAP9_ROWS } from '../maps/map9.ts';
 import { UPGRADE_KINDS, UPGRADES, type UpgradeKind } from '../data/upgrades.ts';
 import { MAP10_ENEMY, MAP10_ROWS } from '../maps/map10.ts';
+import { MAP11_ENEMY, MAP11_ROWS } from '../maps/map11.ts';
+import { enableMeteors } from '../sim/meteor.ts';
 import { enableFlood } from '../sim/flood.ts';
 import { enableCold } from '../sim/cold.ts';
 import { enableStorm } from '../sim/storm.ts';
@@ -39,7 +41,7 @@ import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
 import { createStormDraw, type StormDraw } from './stormDraw.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
 import { AIR_UNLOCKS, CRYSTAL_UNLOCKS, POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
-import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, type WavePlan } from '../data/monsters.ts';
+import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, STAGE11_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
 import { enableNight } from '../sim/night.ts';
 import { enableVision } from '../sim/vision.ts';
@@ -52,7 +54,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11';
 
 interface ModeSpec {
   readonly label: string;
@@ -78,6 +80,10 @@ interface ModeSpec {
   readonly drought?: boolean;
   /** 이 판에서 여는 스테이지 전용 연구 (기획.md 6장 갈림 전용). 나머지 전용 연구는 잠김 */
   readonly research?: readonly UpgradeKind[];
+  /** 운석 (11맵, sim/meteor.ts) */
+  readonly meteor?: boolean;
+  /** 최종 유닛(강철 거인)을 뽑을 수 있는 판 (11맵부터) */
+  readonly finalUnit?: boolean;
 }
 
 /** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS), 전력 단계(POWER_UNLOCKS, 5맵부터), 비행 단계(AIR_UNLOCKS, 6맵부터) */
@@ -97,6 +103,7 @@ const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   stage8: { label: '8 산악', title: '8스테이지 산악: 20분을 버티십시오', map: 'map8', rows: MAP8_ROWS, enemy: null, waves: STAGE8_WAVES, locked: CRYSTAL_UNLOCKS, fog: true, night: true },
   stage9: { label: '9 빙하', title: '9스테이지 빙하: 22분을 버티십시오', map: 'map9', rows: MAP9_ROWS, enemy: null, waves: STAGE9_WAVES, locked: [], fog: true, night: true, cold: true },
   stage10: { label: '10 늪', title: '10스테이지 늪: 적 기지 둘을 부수십시오', map: 'map10', rows: MAP10_ROWS, enemy: MAP10_ENEMY, waves: null, locked: [], fog: true, night: false, storm: true, research: ['crystalRefining'] },
+  stage11: { label: '11 화산', title: '11스테이지 화산: 괴물을 견디며 적 기지 둘을 부수십시오', map: 'map11', rows: MAP11_ROWS, enemy: MAP11_ENEMY, waves: STAGE11_WAVES, locked: [], fog: true, night: false, drought: true, meteor: true, finalUnit: true, research: ['meteorDetection'] },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -112,6 +119,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '8') return 'stage8';
   if (stage === '9') return 'stage9';
   if (stage === '10') return 'stage10';
+  if (stage === '11') return 'stage11';
   return undefined;
 }
 
@@ -182,11 +190,13 @@ export class GameScene extends Phaser.Scene {
     this.world.tutorialRules = this.mode === 'tutorial';
     this.world.lockedBuildings = new Set(spec.locked);
     this.world.lockedUpgrades = new Set(UPGRADE_KINDS.filter((k) => UPGRADES[k].stageOnly && !(spec.research ?? []).includes(k)));
+    this.world.lockedUnits = new Set(spec.finalUnit ? [] : ['titan']);
     if (spec.night) enableNight(this.world);
     if (spec.flood) enableFlood(this.world);
     if (spec.cold) enableCold(this.world);
     if (spec.storm) enableStorm(this.world);
     if (spec.drought) enableDrought(this.world);
+    if (spec.meteor) enableMeteors(this.world);
     // ?nofog: 화면 점검 스크립트가 적 기지 등을 찍을 때 안개를 끈다
     if (spec.fog && !new URLSearchParams(window.location.search).has('nofog')) enableVision(this.world);
     // 괴물 공격은 생존형·혼합형 스테이지만 (튜토리얼은 배우는 데만 집중). 생존형은 그 시간을 버티면 승리, 혼합형은 끝없이 온다

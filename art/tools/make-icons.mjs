@@ -46,6 +46,7 @@ const SHEETS = [
   ['walker', 144, 5],
   ['exploder', 96, 5],
   ['boss', 144, 5],
+  ['titan', 192, 5],
 ];
 
 function crop(src, x0, y0, w, h) {

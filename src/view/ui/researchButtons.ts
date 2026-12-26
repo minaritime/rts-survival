@@ -1,3 +1,4 @@
+import { METEOR } from '../../data/environment.ts';
 import { CRYSTAL_REFINING_BONUS, UPGRADES, type UpgradeKind } from '../../data/upgrades.ts';
 import type { Cost } from '../../sim/cost.ts';
 import type { Building } from '../../sim/entities.ts';
@@ -34,6 +35,7 @@ const RESEARCH_BUTTONS: Readonly<Record<UpgradeKind, { readonly row: number; rea
   vehicleAttack: { row: 0, col: 0 },
   vehicleArmor: { row: 0, col: 1 },
   crystalRefining: { row: 0, col: 0 },
+  meteorDetection: { row: 0, col: 0 },
 };
 
 const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
@@ -42,6 +44,8 @@ const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
   vehicleAttack: (n) => `정찰 차량·포격 전차 공격 +${n}`,
   vehicleArmor: (n) => `정찰 차량·포격 전차가 맞을 때 피해 -${n}`,
   crystalRefining: () => `결정 채굴기가 결정을 ${CRYSTAL_REFINING_BONUS}배 빠르게 냅니다`,
+  meteorDetection: () =>
+    `운석이 떨어질 곳이 ${METEOR.detectedWarnSeconds}초 전에 보이고, 맞은 내 건물 피해가 ${METEOR.detectedBuildingScale * 100}%로 줄어듭니다`,
 };
 
 function researchButton(world: World, lab: Building, kind: UpgradeKind): CommandButton {

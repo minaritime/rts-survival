@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { UpgradeKind } from '../../data/upgrades.ts';
 
 /** 연구 기호 (연구 단추, 완료 알림) */
-export type UpgradeSymbol = 'weapon' | 'shield' | 'cannon' | 'plate' | 'crystal';
+export type UpgradeSymbol = 'weapon' | 'shield' | 'cannon' | 'plate' | 'crystal' | 'meteor';
 
 export const UPGRADE_SYMBOLS: Readonly<Record<UpgradeKind, UpgradeSymbol>> = {
   infantryAttack: 'weapon',
@@ -10,6 +10,7 @@ export const UPGRADE_SYMBOLS: Readonly<Record<UpgradeKind, UpgradeSymbol>> = {
   vehicleAttack: 'cannon',
   vehicleArmor: 'plate',
   crystalRefining: 'crystal',
+  meteorDetection: 'meteor',
 };
 
 /** 보병 공격: 위로 선 총신 둘 / 보병 방어: 방패 / 차량 공격: 굵은 포신 하나 / 차량 방어: 볼트 박힌 장갑판 */
@@ -27,6 +28,17 @@ export function drawUpgradeSymbol(g: Phaser.GameObjects.Graphics, symbol: Upgrad
     g.fillRect(cx - 4, cy - 12, 8, 18);
     g.fillRect(cx - 7, cy - 16, 14, 6);
     g.fillRect(cx - 12, cy + 4, 24, 6);
+    return;
+  }
+  if (symbol === 'meteor') {
+    // 운석 감지: 불꼬리를 단 바위 + 아래 과녁
+    g.fillStyle(0xff7a45, alpha * 0.8);
+    g.fillTriangle(cx - 14, cy - 16, cx - 2, cy - 9, cx - 8, cy - 3);
+    g.fillStyle(0x8c6e5a, alpha);
+    g.fillCircle(cx - 2, cy - 6, 6);
+    g.lineStyle(2, 0xff4d4f, alpha);
+    g.strokeCircle(cx + 6, cy + 8, 7);
+    g.strokeCircle(cx + 6, cy + 8, 2);
     return;
   }
   if (symbol === 'crystal') {

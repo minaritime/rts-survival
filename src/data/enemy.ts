@@ -60,6 +60,7 @@ export const POWER: Readonly<Record<string, number>> = {
   tank: 3,
   /** 중장 보행기 (10맵부터 적도 씀, 12/26): 보급 4 몫 */
   walker: 4,
+  titan: 6,
 };
 
 /** 발전: 쓸 미네랄이 쌓이면 병영을 더 짓는다 (최대 maxBarracks) */

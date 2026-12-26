@@ -85,7 +85,7 @@ export function buildingRole(kind: BuildingKind): string {
     case 'turret':
       return `괴물을 쏘는 포탑. 공격 ${BUILDING_ATTACK.turret!.damage}, 사거리 ${BUILDING_ATTACK.turret!.range}`;
     case 'factory':
-      return '차량(정찰 차량·포격 전차)을 뽑습니다';
+      return '차량(정찰 차량·포격 전차·중장 보행기·강철 거인)을 뽑습니다';
     case 'vehicleLab':
       return '차량 공격·방어를 연구합니다. 다 지으면 공장에서 포격 전차를 뽑을 수 있습니다';
     case 'reinforcedWall':

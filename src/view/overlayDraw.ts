@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { BUILDINGS } from '../data/buildings.ts';
 import { SIEGE_ATTACK } from '../data/combat.ts';
 import { TILE_SIZE } from '../data/constants.ts';
-import { SIEGE_SHIFT_SECONDS } from '../data/units.ts';
+import { SIEGE_SHIFT_SECONDS, type UnitKind } from '../data/units.ts';
 import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
 import { GAS } from '../data/resources.ts';
@@ -15,6 +15,7 @@ import { PALETTE } from './palette.ts';
 import { drawCarry, drawOrderQueue } from './unitMarks.ts';
 import { drawFords } from './floodDraw.ts';
 import { drawCold } from './coldDraw.ts';
+import { drawMeteors } from './meteorDraw.ts';
 
 /** 유닛 그림 위·아래에 얹는 표시: 발밑 선택 고리(그림보다 아래), 머리 위 작업 진행 막대(맨 위) */
 function drawSelection(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number = PALETTE.selection): void {
@@ -237,6 +238,11 @@ function drawRally(ground: Phaser.GameObjects.Graphics, top: Phaser.GameObjects.
 }
 
 /** 괴물 체력 막대: 그림 위로 띄우는 높이와 너비 (큰 괴물만 따로) */
+const SMALL_UNIT_BAR = { lift: 52, width: 32 };
+/** 큰 유닛 체력 막대 (강철 거인은 4x4칸 그림) */
+const UNIT_BAR: Partial<Record<UnitKind, { lift: number; width: number }>> = {
+  titan: { lift: 92, width: 60 },
+};
 const SMALL_CREATURE_BAR = { lift: 40, width: 26 };
 const CREATURE_BAR: Partial<Record<CreatureKind, { lift: number; width: number }>> = {
   charger: { lift: 54, width: 40 },
@@ -255,6 +261,7 @@ export function drawOverlays(
   top.clear();
   drawFords(ground, world);
   drawCold(ground, top, world);
+  drawMeteors(ground, top, world);
   // 고른 자원: 발밑 고리 / 살펴보는 칸: 칸 테두리
   for (const n of world.nodes) if (selectedIds.has(n.id)) drawSelection(ground, tileToPx(n.x), tileToPx(n.y));
   if (inspected) {
@@ -278,7 +285,8 @@ export function drawOverlays(
     }
     if (picked) drawSelection(ground, x, y, enemy ? FOE_RING : PALETTE.selection);
     drawProgress(top, world, unit, x, y);
-    if (picked || unit.hp < unit.maxHp) drawHpBar(top, x, y - 52, 32, unit.hp, unit.maxHp);
+    const bar = UNIT_BAR[unit.kind] ?? SMALL_UNIT_BAR;
+    if (picked || unit.hp < unit.maxHp) drawHpBar(top, x, y - bar.lift, bar.width, unit.hp, unit.maxHp);
     drawCarry(top, unit, x, y);
     if (picked && !enemy) drawOrderQueue(ground, world, unit, x, y);
   }

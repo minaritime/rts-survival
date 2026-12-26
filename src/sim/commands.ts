@@ -139,6 +139,15 @@ export function missingUnitRequirement(world: World, kind: TrainableKind, owner:
   return firstMissing(world, UNITS[kind].requires ?? [], owner);
 }
 
+/** 한 번에 한 기만 두는 유닛(최종 유닛)이 그 편에 이미 있거나 생산 줄에 있는지 */
+export function uniqueTaken(world: World, kind: TrainableKind, owner: Owner = 'player'): boolean {
+  if (!UNITS[kind].unique) return false;
+  return (
+    world.units.some((u) => u.kind === kind && u.owner === owner && u.hp > 0) ||
+    world.buildings.some((b) => b.owner === owner && b.trainQueue.includes(kind))
+  );
+}
+
 function firstMissing(world: World, need: readonly BuildingKind[], owner: Owner): BuildingKind | null {
   return need.find((k) => !world.buildings.some((b) => b.kind === k && b.complete && b.owner === owner)) ?? null;
 }
@@ -283,6 +292,8 @@ export function commandTrain(world: World, buildingId: number, kind: TrainableKi
   const b = world.buildings.find((x) => x.id === buildingId);
   if (!b || !b.complete || !canTrain(b, kind) || b.trainQueue.length >= PRODUCTION_QUEUE_MAX) return false;
   if (missingUnitRequirement(world, kind, b.owner) !== null) return false;
+  if (b.owner === 'player' && world.lockedUnits.has(kind)) return false;
+  if (uniqueTaken(world, kind, b.owner)) return false;
   if (!pay(stockOf(world, b.owner), costOf(UNITS[kind]))) return false;
   b.trainQueue.push(kind);
   return true;

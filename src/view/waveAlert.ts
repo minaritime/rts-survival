@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
+import { METEOR } from '../data/environment.ts';
 import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
 import { nextNightChange, nightWarning } from '../sim/night.ts';
@@ -7,6 +8,7 @@ import { floodWarning, nextFloodChange } from '../sim/flood.ts';
 import { coldWarning, nextColdChange } from '../sim/cold.ts';
 import { nextStormChange, stormWarning } from '../sim/storm.ts';
 import { droughtWarning, nextDroughtChange } from '../sim/drought.ts';
+import { meteorWarning, nextMeteorAt } from '../sim/meteor.ts';
 import { isVisibleAt } from '../sim/vision.ts';
 import { elapsedSeconds, formatClock, isPrey, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
@@ -36,15 +38,18 @@ const ROW_Y = TOP_BAR_HEIGHT + 8;
 const ENEMY_HUD_RIGHT = 110;
 
 
-/** 입구 칸들에서 지도 안쪽을 향하는 방향 (한 칸 단위) */
-function inwardOf(world: World, gates: readonly Point[]): Point {
+/** 입구 칸들에서 괴물이 나오는 방향들 (한 칸 단위). 지도 안쪽 둥지(11맵 분화구)는 남북 두 쪽 */
+function inwardOf(world: World, gates: readonly Point[]): Point[] {
   const g = gates[0]!;
   const { width, height } = world.map.grid;
-  if (g.y === 0) return { x: 0, y: 1 };
-  if (g.y === height - 1) return { x: 0, y: -1 };
-  if (g.x === 0) return { x: 1, y: 0 };
-  if (g.x === width - 1) return { x: -1, y: 0 };
-  return { x: 0, y: 1 };
+  if (g.y === 0) return [{ x: 0, y: 1 }];
+  if (g.y === height - 1) return [{ x: 0, y: -1 }];
+  if (g.x === 0) return [{ x: 1, y: 0 }];
+  if (g.x === width - 1) return [{ x: -1, y: 0 }];
+  return [
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ];
 }
 
 export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Scene2D.Camera): WaveAlert {
@@ -75,11 +80,24 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const coldText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const stormText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const droughtText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const meteorText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText, stormText, droughtText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText, stormText, droughtText, meteorText]) o.setVisible(false);
+  };
+
+  /** 불꼬리를 단 운석 (운석 무리까지) */
+  const drawMeteor = (x: number, y: number, alpha: number): void => {
+    top.fillStyle(0x000000, 0.6 * alpha);
+    top.fillCircle(x + 14, y + 14, 8);
+    top.fillStyle(0xff7a45, alpha);
+    top.fillTriangle(x + 1, y + 1, x + 14, y + 9, x + 9, y + 15);
+    top.fillStyle(0x8c6e5a, alpha);
+    top.fillCircle(x + 14, y + 14, 6.5);
+    top.fillStyle(0xffc069, alpha);
+    top.fillCircle(x + 12, y + 12, 2);
   };
 
   /** 물결 세 줄 (물 차오름). full 이면 진하게 (잠긴 동안) */
@@ -194,22 +212,26 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     onMap.lineStyle(4, RED, pulse);
     onMap.strokeRect(x0 - T, y0 - T, x1 - x0 + 2 * T, y1 - y0 + 2 * T);
     // 안쪽을 가리키는 꺾쇠 셋 (괴물이 들어올 방향)
-    const inward = inwardOf(world, gates);
+    const ways = inwardOf(world, gates);
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
-    const side = { x: -inward.y, y: inward.x };
-    for (let i = 1; i <= 3; i++) {
-      const d = T * (1.2 + i * 0.9) + ((timeMs / 12) % (T * 0.9));
-      const px = cx + inward.x * d;
-      const py = cy + inward.y * d;
-      const w = T * 0.9;
-      onMap.lineStyle(5, RED, pulse * (1 - i * 0.2));
-      onMap.lineBetween(px - side.x * w - inward.x * 18, py - side.y * w - inward.y * 18, px, py);
-      onMap.lineBetween(px + side.x * w - inward.x * 18, py + side.y * w - inward.y * 18, px, py);
+    for (const inward of ways) {
+      const side = { x: -inward.y, y: inward.x };
+      for (let i = 1; i <= 3; i++) {
+        const d = T * (1.2 + i * 0.9) + ((timeMs / 12) % (T * 0.9));
+        const px = cx + inward.x * d;
+        const py = cy + inward.y * d;
+        const w = T * 0.9;
+        onMap.lineStyle(5, RED, pulse * (1 - i * 0.2));
+        onMap.lineBetween(px - side.x * w - inward.x * 18, py - side.y * w - inward.y * 18, px, py);
+        onMap.lineBetween(px + side.x * w - inward.x * 18, py + side.y * w - inward.y * 18, px, py);
+      }
     }
+    // 가장자리 입구는 안쪽에, 지도 안 둥지는 둥지 위에 남은 초
+    const away = ways.length === 1 ? ways[0]! : { x: 0, y: 0 };
     countdown
       .setText(String(Math.ceil(secondsLeft)))
-      .setPosition(cx + inward.x * T * 5.5, cy + inward.y * T * 5.5)
+      .setPosition(cx + away.x * T * 5.5, cy + away.y * T * 5.5)
       .setAlpha(pulse)
       .setScale(1 / main.zoom) // 멀리서 봐도 읽히게
       .setVisible(true);
@@ -259,6 +281,9 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const storm = world.storm ? { active: world.storm.active, left: nextStormChange(now).at - now } : null;
       const droughtSoon = droughtWarning(world, now);
       const drought = world.drought ? { active: world.drought.active, left: nextDroughtChange(now).at - now } : null;
+      const meteorSoon = meteorWarning(world, now);
+      const meteorAt = nextMeteorAt(world);
+      const meteor = meteorAt !== null ? { left: meteorAt - now, falling: (meteorSoon ?? Infinity) <= METEOR.warnSeconds } : null;
 
       const warning = wavesOn ? waveWarning(world, now) : null;
       warning?.directions.forEach((d, i) => {
@@ -282,6 +307,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       if (cold) blocks.push(26 + 58);
       if (storm) blocks.push(26 + 58);
       if (drought) blocks.push(26 + 58);
+      if (meteor) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
       // 섬멸형은 가운데에 적 기지 칸(enemyHud)이 있어 그 오른쪽에 둔다
@@ -347,6 +373,18 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         droughtText
           .setText(formatClock(Math.ceil(drought.left)))
           .setColor(drought.active ? '#d48806' : droughtSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
+      }
+      if (meteor) {
+        // 운석 + 다음 운석까지. 30초 안이면 깜박임, 떨어질 곳이 보일 때(5초 전부터)는 붉게
+        const pulse = meteorSoon !== null || meteor.falling ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        drawMeteor(x, ROW_Y, pulse);
+        meteorText
+          .setText(formatClock(Math.max(0, Math.ceil(meteor.left))))
+          .setColor(meteor.falling ? '#ff7a45' : meteorSoon !== null ? COLOR.warning : COLOR.text)
           .setAlpha(pulse)
           .setPosition(x + 26, ROW_Y)
           .setVisible(true);
