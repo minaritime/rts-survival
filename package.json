@@ -21,6 +21,7 @@
     "art:terrain7": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map7.ts public/assets/terrain/map7.jpg 24 desert",
     "art:terrain8": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map8.ts public/assets/terrain/map8.jpg 24 mountain",
     "art:terrain9": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map9.ts public/assets/terrain/map9.jpg 24 glacier",
+    "art:terrain10": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map10.ts public/assets/terrain/map10.jpg 24 swamp",
     "art": "npm run art:sprites && npm run art:terrain",
     "art:icons": "node art/tools/make-icons.mjs"
   },

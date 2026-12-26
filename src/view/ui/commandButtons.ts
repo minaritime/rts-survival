@@ -54,6 +54,8 @@ export interface CommandButton {
   readonly symbol?: CommandSymbol;
   /** 연구 버튼: 이미 마친 단계 (기호 아래 점으로) */
   readonly level?: number;
+  /** 연구 버튼: 모두 몇 단계인지 (점 수, 없으면 3) */
+  readonly levels?: number;
   /** false 면 흐리게 (미네랄이 모자라도 자리 고르기는 시작함: 스타처럼 놓을 때 막힘) */
   readonly enabled: boolean;
   /** 마우스를 올리면 버튼 위 말풍선 */

@@ -8,6 +8,8 @@ import { MAP6_ENEMY, MAP6_ROWS } from '../maps/map6.ts';
 import { MAP7_ENEMY, MAP7_ROWS } from '../maps/map7.ts';
 import { MAP8_ROWS } from '../maps/map8.ts';
 import { MAP9_ROWS } from '../maps/map9.ts';
+import { UPGRADE_KINDS, UPGRADES, type UpgradeKind } from '../data/upgrades.ts';
+import { MAP10_ENEMY, MAP10_ROWS } from '../maps/map10.ts';
 import { enableFlood } from '../sim/flood.ts';
 import { enableCold } from '../sim/cold.ts';
 import { enableStorm } from '../sim/storm.ts';
@@ -50,7 +52,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10';
 
 interface ModeSpec {
   readonly label: string;
@@ -74,6 +76,8 @@ interface ModeSpec {
   readonly storm?: boolean;
   /** 가뭄 (7맵, sim/drought.ts) */
   readonly drought?: boolean;
+  /** 이 판에서 여는 스테이지 전용 연구 (기획.md 6장 갈림 전용). 나머지 전용 연구는 잠김 */
+  readonly research?: readonly UpgradeKind[];
 }
 
 /** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS), 전력 단계(POWER_UNLOCKS, 5맵부터), 비행 단계(AIR_UNLOCKS, 6맵부터) */
@@ -92,6 +96,7 @@ const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   stage7: { label: '7 사막', title: '7스테이지 사막: 괴물을 견디며 적 기지를 부수십시오', map: 'map7', rows: MAP7_ROWS, enemy: MAP7_ENEMY, waves: STAGE7_WAVES, locked: CRYSTAL_UNLOCKS, fog: true, night: false, drought: true },
   stage8: { label: '8 산악', title: '8스테이지 산악: 20분을 버티십시오', map: 'map8', rows: MAP8_ROWS, enemy: null, waves: STAGE8_WAVES, locked: CRYSTAL_UNLOCKS, fog: true, night: true },
   stage9: { label: '9 빙하', title: '9스테이지 빙하: 22분을 버티십시오', map: 'map9', rows: MAP9_ROWS, enemy: null, waves: STAGE9_WAVES, locked: [], fog: true, night: true, cold: true },
+  stage10: { label: '10 늪', title: '10스테이지 늪: 적 기지 둘을 부수십시오', map: 'map10', rows: MAP10_ROWS, enemy: MAP10_ENEMY, waves: null, locked: [], fog: true, night: false, storm: true, research: ['crystalRefining'] },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -106,6 +111,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '7') return 'stage7';
   if (stage === '8') return 'stage8';
   if (stage === '9') return 'stage9';
+  if (stage === '10') return 'stage10';
   return undefined;
 }
 
@@ -175,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
     this.world.tutorialRules = this.mode === 'tutorial';
     this.world.lockedBuildings = new Set(spec.locked);
+    this.world.lockedUpgrades = new Set(UPGRADE_KINDS.filter((k) => UPGRADES[k].stageOnly && !(spec.research ?? []).includes(k)));
     if (spec.night) enableNight(this.world);
     if (spec.flood) enableFlood(this.world);
     if (spec.cold) enableCold(this.world);

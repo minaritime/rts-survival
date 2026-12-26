@@ -199,6 +199,8 @@ ENEMY_NAMES = [
     'barracks', 'turret', 'infantry_lab', 'refinery', 'farm', 'storage', 'frame_1', 'frame_2', 'frame_3',
     # 6맵부터 거울 적이 쓰는 차량·전력 (12/24)
     'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun',
+    # 10맵부터 거울 적이 쓰는 비행장·결정 (12/26)
+    'airfield', 'crystal_extractor', 'advanced_lab', 'walker',
 ]
 
 

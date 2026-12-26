@@ -1,6 +1,6 @@
 import { PROVOKE } from '../../data/combat.ts';
 import { TICKS_PER_SECOND } from '../../data/constants.ts';
-import { isSoldier } from '../../data/units.ts';
+import { isGroundArmy } from '../../data/units.ts';
 import { type Building, type Creature, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
 import { isPrey, type World } from '../world.ts';
@@ -52,5 +52,5 @@ export function provoke(world: World, attacker: Unit | Building, victim: Angry):
     return;
   }
   if (attacker.owner !== 'player' || victim.owner !== 'enemy') return;
-  for (const u of world.units) if (u.owner === 'enemy' && (isSoldier(u.kind) || u.kind === 'tank') && near(u)) remember(world, u, attacker);
+  for (const u of world.units) if (u.owner === 'enemy' && isGroundArmy(u.kind) && near(u)) remember(world, u, attacker);
 }

@@ -1,5 +1,5 @@
 import { ENEMY, ENEMY_ATTACK, ENEMY_SURPLUS, POWER, ENEMY_HIT_MEMORY } from '../../data/enemy.ts';
-import { isSoldier, UNITS, type TrainableKind } from '../../data/units.ts';
+import { isGroundArmy, UNITS, type TrainableKind } from '../../data/units.ts';
 import { commandAttack, commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
 import { goIdle, unitTile, type Unit } from '../entities.ts';
 import { pathToward } from '../navigation.ts';
@@ -77,11 +77,11 @@ export function trainSoldiers(world: World, enemy: EnemyState, spare: number): v
     if (power >= want) return;
     if (!b.complete || b.trainQueue.length > 0) continue;
     if (b.kind === 'factory') {
-      // 공장: 차량 연구소를 다 지었고 값이 되면 포격 전차 (6맵부터, 12/24 사용자 확정)
-      const cost = costOf(UNITS.tank);
-      if (spare >= cost.mineral && enemy.stock.gas >= cost.gas && missingUnitRequirement(world, 'tank', 'enemy') === null && commandTrain(world, b.id, 'tank')) {
-        spare -= cost.mineral;
-        power += powerOf('tank');
+      // 공장: 고등 연구소와 결정이 있으면 중장 보행기 (10맵부터, 12/26 사용자 확정), 아니면 차량 연구소를 다 지었고 값이 되면 포격 전차 (6맵부터)
+      const kind = (['walker', 'tank'] as const).find((k) => canAffordUnit(world, enemy, k, spare));
+      if (kind && commandTrain(world, b.id, kind)) {
+        spare -= UNITS[kind].mineral;
+        power += powerOf(kind);
       }
       continue;
     }
@@ -94,9 +94,15 @@ export function trainSoldiers(world: World, enemy: EnemyState, spare: number): v
   }
 }
 
-/** 적 병력으로 세는 유닛: 보병 + 포격 전차 */
+/** 그 차량의 조건 건물이 있고 값(미네랄은 spare 안에서)이 되는지 */
+function canAffordUnit(world: World, enemy: EnemyState, kind: TrainableKind, spare: number): boolean {
+  const cost = costOf(UNITS[kind]);
+  return spare >= cost.mineral && enemy.stock.gas >= cost.gas && enemy.stock.crystal >= (cost.crystal ?? 0) && missingUnitRequirement(world, kind, 'enemy') === null;
+}
+
+/** 적 병력으로 세는 유닛: 보병 + 포격 전차 + 중장 보행기 */
 function isArmyKind(kind: TrainableKind): boolean {
-  return isSoldier(kind) || kind === 'tank';
+  return isGroundArmy(kind);
 }
 
 /** 집에 모아 둘 힘: 다음 공격 규모 + 수비 병력 */

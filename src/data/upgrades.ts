@@ -5,7 +5,7 @@ import type { BuildingKind } from './buildings.ts';
  * 보병·차량이 따로, 공격 +1/+2/+3, 방어 +1/+2/+3. 단계마다 미네랄·가스 100/175/250, 60/90/120초.
  * 방어 n 단계 = 한 대 맞을 때 피해 n 감소 (최소 MIN_DAMAGE)
  */
-export type UpgradeKind = 'infantryAttack' | 'infantryArmor' | 'vehicleAttack' | 'vehicleArmor';
+export type UpgradeKind = 'infantryAttack' | 'infantryArmor' | 'vehicleAttack' | 'vehicleArmor' | 'crystalRefining';
 
 export interface UpgradeLevel {
   readonly mineral: number;
@@ -19,6 +19,8 @@ export interface UpgradeSpec {
   readonly building: BuildingKind;
   /** 1단계부터 차례로 */
   readonly levels: readonly UpgradeLevel[];
+  /** 스테이지 전용 연구 (기획.md 6장 갈림 전용): 그 판(GameScene ModeSpec.research)에서만 열린다 */
+  readonly stageOnly?: boolean;
 }
 
 const LEVELS: readonly UpgradeLevel[] = [
@@ -32,7 +34,12 @@ export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeSpec>> = {
   infantryArmor: { name: '보병 방어', building: 'infantryLab', levels: LEVELS },
   vehicleAttack: { name: '차량 공격', building: 'vehicleLab', levels: LEVELS },
   vehicleArmor: { name: '차량 방어', building: 'vehicleLab', levels: LEVELS },
+  /** 10맵 늪 전용 (기획.md 6장): 결정 채굴기 생산 +50%. 값·시간은 기획서에 없어 임시 (12/26) */
+  crystalRefining: { name: '결정 정제', building: 'advancedLab', levels: [{ mineral: 150, gas: 150, seconds: 80 }], stageOnly: true },
 };
+
+/** 결정 정제를 마치면 채굴기 생산 배율 */
+export const CRYSTAL_REFINING_BONUS = 1.5;
 
 export const UPGRADE_KINDS = Object.keys(UPGRADES) as UpgradeKind[];
 

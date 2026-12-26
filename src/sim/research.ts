@@ -42,6 +42,7 @@ export function commandResearch(world: World, buildingId: number, kind: UpgradeK
   if (world.outcome !== 'playing') return false;
   const b = world.buildings.find((x) => x.id === buildingId);
   if (!b || !b.complete || UPGRADES[kind].building !== b.kind) return false;
+  if (b.owner === 'player' && world.lockedUpgrades.has(kind)) return false;
   if (researchBlock(world, b, kind) !== null) return false;
   const level = nextLevel(world, b.owner, kind)!;
   if (!pay(stockOf(world, b.owner), levelSpec(kind, level))) return false;

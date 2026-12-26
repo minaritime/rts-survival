@@ -25,9 +25,9 @@ const ICON_SIZE = 44;
 const BUBBLE_WIDTH = 280;
 
 /** 연구 기호 아래 단계 점 (마친 단계는 채움) */
-function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, done: number, alpha: number): void {
-  for (let i = 0; i < 3; i++) {
-    const x = cx - 10 + i * 10;
+function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, done: number, total: number, alpha: number): void {
+  for (let i = 0; i < total; i++) {
+    const x = cx - (total - 1) * 5 + i * 10;
     if (i < done) {
       g.fillStyle(COLOR.quest, alpha);
       g.fillCircle(x, y, 3);
@@ -39,13 +39,13 @@ function drawLevelPips(g: Phaser.GameObjects.Graphics, cx: number, y: number, do
 }
 
 /** 기호: 정지(네모), 취소(X), 공격(조준경), 쪽 넘기기, 내리기, 연구(upgradeSymbol + 단계 점) */
-function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell: Rect, enabled: boolean, level = 0): void {
+function drawSymbol(g: Phaser.GameObjects.Graphics, symbol: CommandSymbol, cell: Rect, enabled: boolean, level = 0, levels = 3): void {
   const cx = cell.x + cell.width / 2;
   const cy = cell.y + cell.height / 2 + 4;
   const alpha = enabled ? 1 : 0.35;
-  if (symbol === 'weapon' || symbol === 'shield' || symbol === 'cannon' || symbol === 'plate') {
+  if (symbol === 'weapon' || symbol === 'shield' || symbol === 'cannon' || symbol === 'plate' || symbol === 'crystal') {
     drawUpgradeSymbol(g, symbol, cx, cy - 4, alpha);
-    drawLevelPips(g, cx, cell.y + cell.height - 7, level, alpha);
+    drawLevelPips(g, cx, cell.y + cell.height - 7, level, levels, alpha);
     return;
   }
   if (symbol === 'attack') {
@@ -230,7 +230,7 @@ export function createCommandCard(
               .setAlpha(button.enabled ? 1 : 0.35)
               .setVisible(true);
           } else icon.setVisible(false);
-          if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled, button.level);
+          if (button?.symbol) drawSymbol(bg, button.symbol, cell, button.enabled, button.level, button.levels);
           badges[r]![c]!
             .setText(button?.hotkey ?? hotkeyOf(r, c))
             .setVisible(button !== undefined)

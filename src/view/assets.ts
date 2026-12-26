@@ -81,6 +81,10 @@ const ICON_FILES: Readonly<Record<string, string>> = {
  * 바이저·불빛은 빨강, 사람의 어깨·팔다리와 건물의 장갑판은 검붉게. 없는 것은 붉은 색 곱하기로
  */
 const ENEMY_ART: ReadonlySet<string> = new Set([
+  'airfield',
+  'crystal_extractor',
+  'advanced_lab',
+  'walker',
   'worker',
   'rifleman',
   'assault',
@@ -179,7 +183,7 @@ export interface SheetSpec {
 }
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
-export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4', map5: 'terrain-map5', map6: 'terrain-map6', map7: 'terrain-map7', map8: 'terrain-map8', map9: 'terrain-map9' } as const;
+export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4', map5: 'terrain-map5', map6: 'terrain-map6', map7: 'terrain-map7', map8: 'terrain-map8', map9: 'terrain-map9', map10: 'terrain-map10' } as const;
 export type MapName = keyof typeof TERRAIN_KEYS;
 
 export function preloadAssets(scene: Phaser.Scene): void {

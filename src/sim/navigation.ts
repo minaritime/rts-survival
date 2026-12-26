@@ -1,4 +1,4 @@
-import { isAirUnit, isSoldier } from '../data/units.ts';
+import { isAirUnit, isGroundArmy } from '../data/units.ts';
 import { unitTile, type Owner, type Unit } from './entities.ts';
 import { inBounds, type Point } from './grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, inRect, type Walkable } from './path.ts';
@@ -6,7 +6,7 @@ import { buildingAt, isWalkable, isWalkableFor, type World } from './world.ts';
 
 /** 이 유닛이 부수고 지나갈 관문벽의 편. 적 병사·전차만 (일꾼은 못 나감: 진출은 병력이 한다, 12/03). 없으면 null */
 export function gateBreaker(unit: Pick<Unit, 'owner' | 'kind'>): Owner | null {
-  return unit.owner === 'enemy' && (isSoldier(unit.kind) || unit.kind === 'tank') ? 'enemy' : null;
+  return unit.owner === 'enemy' && isGroundArmy(unit.kind) ? 'enemy' : null;
 }
 
 /**

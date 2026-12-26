@@ -1,4 +1,4 @@
-import { UPGRADES, type UpgradeKind } from '../../data/upgrades.ts';
+import { CRYSTAL_REFINING_BONUS, UPGRADES, type UpgradeKind } from '../../data/upgrades.ts';
 import type { Cost } from '../../sim/cost.ts';
 import type { Building } from '../../sim/entities.ts';
 import { commandCancelResearch, commandResearch, levelSpec, nextLevel, researchBlock } from '../../sim/research.ts';
@@ -33,6 +33,7 @@ const RESEARCH_BUTTONS: Readonly<Record<UpgradeKind, { readonly row: number; rea
   infantryArmor: { row: 0, col: 1 },
   vehicleAttack: { row: 0, col: 0 },
   vehicleArmor: { row: 0, col: 1 },
+  crystalRefining: { row: 0, col: 0 },
 };
 
 const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
@@ -40,6 +41,7 @@ const EFFECT: Readonly<Record<UpgradeKind, (level: number) => string>> = {
   infantryArmor: (n) => `소총병·돌격병이 맞을 때 피해 -${n}`,
   vehicleAttack: (n) => `정찰 차량·포격 전차 공격 +${n}`,
   vehicleArmor: (n) => `정찰 차량·포격 전차가 맞을 때 피해 -${n}`,
+  crystalRefining: () => `결정 채굴기가 결정을 ${CRYSTAL_REFINING_BONUS}배 빠르게 냅니다`,
 };
 
 function researchButton(world: World, lab: Building, kind: UpgradeKind): CommandButton {
@@ -54,6 +56,7 @@ function researchButton(world: World, lab: Building, kind: UpgradeKind): Command
       col,
       symbol,
       level: spec.levels.length,
+      levels: spec.levels.length,
       enabled: false,
       tooltip: { title: `${spec.name} (${hotkey})`, status: `다 마쳤습니다. ${EFFECT[kind](spec.levels.length)}` },
       run: () => undefined,
@@ -70,6 +73,7 @@ function researchButton(world: World, lab: Building, kind: UpgradeKind): Command
     col,
     symbol,
     level: level - 1,
+    levels: spec.levels.length,
     enabled: block === null,
     tooltip: { title: `${spec.name} ${level}단계 (${hotkey})`, status: lines.join('\n') },
     run: (ctx) => commandResearch(ctx.world, lab.id, kind),
@@ -93,7 +97,7 @@ function cancelResearchButton(lab: Building): CommandButton {
 
 /** 연구 건물 하나의 버튼들. 연구할 것이 없는 건물이면 빈 배열 */
 export function researchButtons(world: World, lab: Building): CommandButton[] {
-  const kinds = (Object.keys(UPGRADES) as UpgradeKind[]).filter((k) => UPGRADES[k].building === lab.kind);
+  const kinds = (Object.keys(UPGRADES) as UpgradeKind[]).filter((k) => UPGRADES[k].building === lab.kind && !world.lockedUpgrades.has(k));
   if (kinds.length === 0) return [];
   const buttons = kinds.map((k) => researchButton(world, lab, k));
   return lab.research ? [...buttons, cancelResearchButton(lab)] : buttons;

@@ -58,6 +58,11 @@ export function isSoldier(kind: UnitKind): boolean {
   return (SOLDIER_KINDS as readonly UnitKind[]).includes(kind);
 }
 
+/** 땅에서 싸우는 병력 (보병 + 포격 전차 + 중장 보행기): 거울 적의 병력 셈·관문벽 부수기·도발에 쓴다 */
+export function isGroundArmy(kind: UnitKind): boolean {
+  return isSoldier(kind) || kind === 'tank' || kind === 'walker';
+}
+
 /** 차량 = 공장에서 뽑는 유닛 (차량 업그레이드를 받고, 치료 대신 수리) */
 export function isVehicle(kind: UnitKind): boolean {
   return kind === 'scout' || kind === 'tank' || kind === 'walker';

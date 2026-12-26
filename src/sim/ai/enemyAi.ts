@@ -3,7 +3,7 @@ import { ENEMY, ENEMY_ANTI_AIR, ENEMY_ATTACK, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SU
 import { CREATURES } from '../../data/monsters.ts';
 import { isAirUnit, UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
-import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
+import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, missingRequirement, orderBuild } from '../commands.ts';
 import { createBuilding, createTrainedUnit, isHarvesting, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
 import { pathToward } from '../navigation.ts';
 import type { Point } from '../grid.ts';
@@ -46,9 +46,10 @@ export function setupEnemy(world: World, plan: EnemyPlan): void {
   // 매판 다르게 (같은 시드면 같은 판)
   planFirstAttack(world, enemy);
   enemy.nextExpandAt = between(world, ENEMY_EXPAND.earliest);
-  // 처음 일꾼은 첫 사령부 둘레에 (다음 생각 때 manageWorkers 가 미네랄로 보냄)
-  const cc = enemyBuildings(world).find((b) => b.kind === 'commandCenter')!;
-  for (const at of freeTilesAround(world, cc, plan.workers)) world.units.push(createTrainedUnit(world.nextId++, 'worker', at, 'enemy'));
+  // 처음 일꾼은 처음 사령부마다 그 둘레에 (다음 생각 때 manageWorkers 가 미네랄로 보냄). 10맵은 사령부 둘로 시작
+  for (const cc of enemyBuildings(world).filter((b) => b.kind === 'commandCenter')) {
+    for (const at of freeTilesAround(world, cc, plan.workers)) world.units.push(createTrainedUnit(world.nextId++, 'worker', at, 'enemy'));
+  }
   const guards = freeTilesAround(world, { x: plan.rally.x, y: plan.rally.y, width: 1, height: 1 }, plan.riflemen);
   for (const at of guards) world.units.push(createTrainedUnit(world.nextId++, 'rifleman', at, 'enemy'));
 }
@@ -299,9 +300,24 @@ function attempt(world: World, enemy: EnemyState, kind: BuildingKind, at: Point)
   if (!builder) return 0;
   // 관문벽 밖 자리: 일꾼은 벽을 못 부수니 병사가 먼저 나가 길을 연다 (12/03). 병사가 없으면 못 지음
   if (pathToward(world, unitTile(builder), at) === null) return openWayTo(world, enemy, at) ? cost : 0;
-  if (enemy.stock.mineral < cost) return cost;
+  // 가스·조건 건물을 기다리는 동안은 미네랄을 남겨 두고 기다린다 (10맵부터). 가스 수입이나 조건 건물이 아예 없으면 기다리지 않고 포기 시간을 센다
+  const needsGas = enemy.stock.gas < (BUILDINGS[kind].gas ?? 0);
+  if (needsGas && !hasGasIncome(world)) return 0;
+  const needs = missingRequirement(world, kind, 'enemy');
+  if (needs !== null && !hasBuilding(world, needs, false)) return 0;
+  if (enemy.stock.mineral < cost || needsGas || needs !== null) return cost;
   clearFootprint(world, kind, at, builder.id);
   return tryBuild(world, enemy, kind, at, builder) ? BUILT : 0;
+}
+
+/** 가스를 뜨는 적 일꾼이 있는지 (다 지은 정제소가 있어도 뜨는 일꾼이 없으면 가스는 안 모임) */
+function hasGasIncome(world: World): boolean {
+  return enemyUnits(world, 'worker').some((u) => u.order.type === 'gatherGas');
+}
+
+/** 적에게 그 건물이 있는지 (complete 면 다 지은 것만) */
+function hasBuilding(world: World, kind: BuildingKind, complete: boolean): boolean {
+  return enemyBuildings(world).some((b) => b.kind === kind && (!complete || b.complete));
 }
 
 /** 지을 자리에 서 있는 적 유닛을 둘레로 비킨다 (집결지 곁 자리에 병력이 서 있어 영영 못 짓는 일이 없게) */

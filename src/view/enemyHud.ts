@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { isSoldier } from '../data/units.ts';
+import { isGroundArmy } from '../data/units.ts';
 import { countsAsBase, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
@@ -44,7 +44,7 @@ export function createEnemyHud(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       for (const p of parts) p.setVisible(on);
       if (!on) return;
       baseText.setText(String(world.buildings.filter((b) => b.owner === 'enemy' && countsAsBase(b)).length));
-      armyText.setText(String(world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && (isSoldier(u.kind) || u.kind === 'tank')).length));
+      armyText.setText(String(world.units.filter((u) => u.owner === 'enemy' && u.hp > 0 && isGroundArmy(u.kind)).length));
     },
     layout(width) {
       centerX = width / 2;

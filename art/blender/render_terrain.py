@@ -57,6 +57,8 @@ GROUND_COLORS = {
     'mountain': ((0.025, 0.026, 0.028, 1), (0.085, 0.086, 0.088, 1), (0.075, 0.08, 0.06, 1)),
     # 빙하: 설원보다 푸르고 매끈한 얼음 + 군데군데 쌓인 눈 얼룩, 얼음 금이 보이게 (밤이 있는 판이라 아주 밝게는 안 함)
     'glacier': ((0.08, 0.13, 0.2, 1), (0.22, 0.3, 0.4, 1), (0.36, 0.4, 0.46, 1)),
+    # 늪: 검푸른 진흙 + 이끼 얼룩 (물웅덩이가 많아 땅은 어둡게, 유닛이 묻히지 않게 너무 검게는 안 함)
+    'swamp': ((0.018, 0.026, 0.014, 1), (0.06, 0.075, 0.035, 1), (0.05, 0.09, 0.03, 1)),
 }
 
 # 테마마다 사암 절벽 색 (없으면 기본 바위)
@@ -338,7 +340,7 @@ def water_material(name, dark, light, roughness, ripple):
     return m
 
 
-def build_water(rows, root, rng):
+def build_water(rows, root, rng, theme='lake'):
     """
     ~ 칸 = 깊은 물 (검푸르고 매끈한 수면), , 칸 = 마른 여울 (젖은 모래 + 얕은 물웅덩이 + 징검돌).
     물이 차오른 모습은 게임 화면이 여울 위에 물빛을 덮어 그린다 (view/floodDraw.ts)
@@ -363,9 +365,12 @@ def build_water(rows, root, rng):
                     s = rng.uniform(0.06, 0.13)
                     rough_boulder(stones, Vector((cx + rng.uniform(-0.38, 0.38), cy + rng.uniform(-0.38, 0.38), s * 0.25)),
                                   s, s * 0.5, rng)
-    add_mesh_object('deep_water', deep, water_material('deep_water', (0.003, 0.012, 0.035), (0.01, 0.04, 0.08), 0.08, 0.35), root)
+    # 늪은 탁한 이끼 물 (맑은 호수처럼 파랗게 뜨지 않게)
+    dark, light = ((0.006, 0.012, 0.006), (0.02, 0.035, 0.015)) if theme == 'swamp' else ((0.003, 0.012, 0.035), (0.01, 0.04, 0.08))
+    add_mesh_object('deep_water', deep, water_material('deep_water', dark, light, 0.08, 0.35), root)
     # 여울: 젖은 모래와 얕은 물이 섞인 빛 (깊은 물보다 훨씬 밝아 건널 수 있는 길로 읽히게)
-    add_mesh_object('ford', shallow, water_material('ford', (0.05, 0.05, 0.04), (0.07, 0.11, 0.12), 0.3, 0.2), root)
+    ford_dark, ford_light = ((0.025, 0.024, 0.014), (0.04, 0.05, 0.028)) if theme == 'swamp' else ((0.05, 0.05, 0.04), (0.07, 0.11, 0.12))
+    add_mesh_object('ford', shallow, water_material('ford', ford_dark, ford_light, 0.3, 0.2), root)
     add_mesh_object('ford_stones', stones, rock_material(), root)
     add_mesh_object('water_glow', glow, common.material('water_glow', (0.0, 0.15, 0.2), roughness=0.4, emission=(0.1, 0.8, 1.0),
                                                         emission_strength=2.0), root)
@@ -429,12 +434,12 @@ def main():
     ground.parent = root
     ground.data.materials.append(ground_material(theme))
 
-    if theme in ('forest', 'lake'):
+    if theme in ('forest', 'lake', 'swamp'):
         build_forest(rows, root, rng)
     else:
         build_cliffs(rows, root, rng, snow=theme in ('snow', 'glacier'), sand=SAND_ROCK.get(theme))
     if any(ch in '~,' for row in rows for ch in row):
-        build_water(rows, root, rng)
+        build_water(rows, root, rng, theme)
     build_pebbles(rows, root, rng, 0.1 if theme in ('snow', 'glacier') else 0.35)
     build_entrances(rows, root)
 
