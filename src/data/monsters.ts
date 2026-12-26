@@ -107,8 +107,8 @@ export interface WavePlan {
   readonly threeWaysFromWave: number | null;
   /** 공격이 거듭될수록 괴물이 강해진다: 번째마다 체력·공격이 이 비율씩 (0 이면 그대로) */
   readonly strengthPerWave: number;
-  /** 이 시각(초)까지 버티면 승리 */
-  readonly surviveSeconds: number;
+  /** 이 시각(초)까지 버티면 승리. null 이면 끝없이 온다 (혼합형: 적 기지를 부숴야 끝남) */
+  readonly surviveSeconds: number | null;
 }
 
 type ShareCurve = readonly [start: number, step: number, max: number];
@@ -196,4 +196,25 @@ export const STAGE5_WAVES: WavePlan = {
   threeWaysFromWave: 11,
   strengthPerWave: 0,
   surviveSeconds: 20 * 60,
+};
+
+/**
+ * 7맵 사막, 혼합형 (12/26): 끝없이 온다(적 기지를 부숴야 끝남). 괴물은 북쪽 입구 하나로 와서 나와 거울 적 가운데 가까운 쪽을 친다.
+ * 기획서에 혼합형 줄이 없어 모두 임시: 6:00 첫 공격, 80초마다, 8 x 1.12^(n-1), 7번째부터 비행형
+ */
+export const STAGE7_WAVES: WavePlan = {
+  firstSeconds: 360,
+  intervalSeconds: 80,
+  firstValue: 8,
+  growth: 1.12,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  flyerFromWave: 7,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  twoWaysFromWave: null,
+  threeWaysFromWave: null,
+  strengthPerWave: 0,
+  surviveSeconds: null,
 };

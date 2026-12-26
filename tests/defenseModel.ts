@@ -178,7 +178,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   for (let i = 0; i < ARMY_AT_FIRST_WAVE; i++) add('rifleman', false);
 
   let trained = 0;
-  while (w.outcome === 'playing' && elapsedSeconds(w) < plan.surviveSeconds) {
+  while (w.outcome === 'playing' && elapsedSeconds(w) < (plan.surviveSeconds ?? Infinity)) {
     for (let t = 0; t < TICKS_PER_SECOND; t++) stepWorld(w);
     const now = elapsedSeconds(w);
     const mainAlive = w.buildings.some((b) => b.kind === 'commandCenter' && b.x < MAP_MIDDLE);

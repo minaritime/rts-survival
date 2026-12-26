@@ -18,6 +18,7 @@
     "art:terrain4": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map4.ts public/assets/terrain/map4.jpg 24 lake",
     "art:terrain5": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map5.ts public/assets/terrain/map5.jpg 24 snow",
     "art:terrain6": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map6.ts public/assets/terrain/map6.jpg 24 highland",
+    "art:terrain7": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map7.ts public/assets/terrain/map7.jpg 24 desert",
     "art": "npm run art:sprites && npm run art:terrain",
     "art:icons": "node art/tools/make-icons.mjs"
   },

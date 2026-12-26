@@ -112,3 +112,6 @@ export interface BuildStep {
   readonly at: { readonly x: number; readonly y: number };
   readonly afterSeconds: number;
 }
+
+/** 거울 적이 맞은 일을 이 초 동안 기억하고 그 자리로 간다 (enemyArmy.defend). 그동안 괴물에게 맞은 일이 내 공격 기록을 덮지 않는다 */
+export const ENEMY_HIT_MEMORY = 5;

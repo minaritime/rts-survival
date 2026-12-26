@@ -6,7 +6,9 @@ import { nextNightChange, nightWarning } from '../sim/night.ts';
 import { floodWarning, nextFloodChange } from '../sim/flood.ts';
 import { coldWarning, nextColdChange } from '../sim/cold.ts';
 import { nextStormChange, stormWarning } from '../sim/storm.ts';
-import { elapsedSeconds, formatClock, type World } from '../sim/world.ts';
+import { droughtWarning, nextDroughtChange } from '../sim/drought.ts';
+import { isVisibleAt } from '../sim/vision.ts';
+import { elapsedSeconds, formatClock, isPrey, type World } from '../sim/world.ts';
 import { iconKey } from './assets.ts';
 import { DEPTH } from './palette.ts';
 import { BOTTOM_PANEL_HEIGHT, TOP_BAR_HEIGHT } from './ui/layout.ts';
@@ -72,11 +74,12 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
   const floodText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const coldText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   const stormText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
+  const droughtText = fix(scene.add.text(0, ROW_Y, '', style).setOrigin(0, 0));
   let width = scene.scale.width;
   let height = scene.scale.height;
 
   const hideAll = (): void => {
-    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText, stormText]) o.setVisible(false);
+    for (const o of [...countdowns, surviveText, monsterIcon, waveText, nightText, floodText, coldText, stormText, droughtText]) o.setVisible(false);
   };
 
   /** 물결 세 줄 (물 차오름). full 이면 진하게 (잠긴 동안) */
@@ -125,6 +128,26 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     };
     gusts(5, 0x000000, 0.7 * alpha);
     gusts(2.5, active ? 0xd4b106 : 0xbfbfbf, alpha);
+  };
+
+  /** 가스 방울 (가뭄). 가뭄 중이면 마른 갈색에 금이 간다 */
+  const drawDrop = (x: number, y: number, dry: boolean, alpha: number): void => {
+    const cx = x + 11;
+    const drop = (color: number, a: number, grow: number): void => {
+      top.fillStyle(color, a);
+      top.fillTriangle(cx, y - grow, cx - 7 - grow, y + 12, cx + 7 + grow, y + 12);
+      top.fillCircle(cx, y + 14, 7 + grow);
+    };
+    drop(0x000000, 0.7 * alpha, 2);
+    drop(dry ? 0x8c5a2b : 0x52c41a, alpha, 0);
+    if (!dry) return;
+    top.lineStyle(2, 0x2b1a0c, alpha);
+    top.beginPath();
+    top.moveTo(cx, y + 4);
+    top.lineTo(cx - 3, y + 11);
+    top.lineTo(cx + 2, y + 15);
+    top.lineTo(cx - 1, y + 20);
+    top.strokePath();
   };
 
   /** 모래시계 (글 대신) */
@@ -234,6 +257,8 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const cold = world.cold ? { active: world.cold.active, left: nextColdChange(now).at - now } : null;
       const stormSoon = stormWarning(world, now);
       const storm = world.storm ? { active: world.storm.active, left: nextStormChange(now).at - now } : null;
+      const droughtSoon = droughtWarning(world, now);
+      const drought = world.drought ? { active: world.drought.active, left: nextDroughtChange(now).at - now } : null;
 
       const warning = wavesOn ? waveWarning(world, now) : null;
       warning?.directions.forEach((d, i) => {
@@ -242,7 +267,11 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       });
 
       // 위 가운데: [모래시계 남은 생존 시간]  [괴물 다음 공격까지 / 공격 중 괴물 수]
-      const alive = world.creatures.filter((c) => c.hp > 0 && !c.retreating).length;
+      // 혼합형은 괴물이 적 기지도 치므로 내가 볼 수 있는 괴물만 센다 (안개 속 싸움을 알려 주지 않게)
+      const mixed = isPrey(world, 'enemy');
+      const alive = world.creatures.filter(
+        (c) => c.hp > 0 && !c.retreating && (!mixed || isVisibleAt(world, Math.round(c.x), Math.round(c.y))),
+      ).length;
       const more = wavesOn && hasMoreWaves(world);
       const survive = wavesOn && w.surviveSeconds !== null ? formatClock(Math.ceil(w.surviveSeconds - now)) : null;
       const waveLabel = !wavesOn ? null : alive > 0 ? `${alive}` : more ? formatClock(Math.ceil(w.nextAt - now)) : null;
@@ -252,6 +281,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       if (flood) blocks.push(26 + 58);
       if (cold) blocks.push(26 + 58);
       if (storm) blocks.push(26 + 58);
+      if (drought) blocks.push(26 + 58);
       if (waveLabel !== null) blocks.push(32 + 58);
       const total = blocks.reduce((a, b) => a + b, 0) + (blocks.length - 1) * 24;
       // 섬멸형은 가운데에 적 기지 칸(enemyHud)이 있어 그 오른쪽에 둔다
@@ -305,6 +335,18 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
         stormText
           .setText(formatClock(Math.ceil(storm.left)))
           .setColor(storm.active ? '#d4b106' : stormSoon !== null ? COLOR.warning : COLOR.text)
+          .setAlpha(pulse)
+          .setPosition(x + 26, ROW_Y)
+          .setVisible(true);
+        x += 26 + 58 + 24;
+      }
+      if (drought) {
+        // 가스 방울 + 가뭄이 들거나 끝나기까지. 30초 안에 들면 깜박임
+        const pulse = droughtSoon !== null ? 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220)) : 1;
+        drawDrop(x, ROW_Y, drought.active, pulse);
+        droughtText
+          .setText(formatClock(Math.ceil(drought.left)))
+          .setColor(drought.active ? '#d48806' : droughtSoon !== null ? COLOR.warning : COLOR.text)
           .setAlpha(pulse)
           .setPosition(x + 26, ROW_Y)
           .setVisible(true);

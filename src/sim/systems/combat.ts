@@ -27,6 +27,7 @@ import { isVisibleAt } from '../vision.ts';
 import { TICK_SECONDS } from '../../data/constants.ts';
 import { NIGHT } from '../../data/environment.ts';
 import { CREATURES } from '../../data/monsters.ts';
+import { ENEMY_HIT_MEMORY } from '../../data/enemy.ts';
 import { isUnderpowered, LOW_POWER_SPEED } from '../power.ts';
 
 /**
@@ -51,7 +52,7 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
   hit(world, from, target, spec, isBuilding);
   noteEnemyHit(world, from, target);
-  if (!isBuilding && !('width' in target) && isPlayerFighter(from)) provoke(world, from, target);
+  if (!isBuilding && !('width' in target) && isFighter(from)) provoke(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
   const flame = spec.splash !== undefined && spec.projectile === undefined;
   const kind = flame ? 'flame' : spec.projectile;
@@ -62,14 +63,20 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
 /** 내 쪽이 적 유닛·건물을 때렸으면 적 머리가 알게 적어 둔다 (enemyArmy.defend 가 반응) */
 function noteEnemyHit(world: World, from: Point, target: Unit | Building | Creature): void {
   if (!world.enemy || !('owner' in target) || target.owner !== 'enemy') return;
-  if (!isUnit(from) || from.owner !== 'player') return;
+  // 내 유닛, 혼합형이면 괴물에게 맞은 것도 (집 병력이 괴물도 막으러 나옴)
+  const byMonster = 'retreating' in from;
+  if (!byMonster && (!isUnit(from) || from.owner !== 'player')) return;
+  const second = world.tick * TICK_SECONDS;
+  // 괴물에게 맞은 일은 아직 기억 중인 내 공격 기록을 덮지 않는다 (내가 관문벽을 치는 동안 다른 곳에서 괴물이 물어도 집 병력이 나에게 감)
+  const last = world.enemy.lastHit;
+  if (byMonster && last && !last.byMonster && second - last.second <= ENEMY_HIT_MEMORY) return;
   const at = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
-  world.enemy.lastHit = { x: at.x, y: at.y, attackerId: from.id, second: world.tick * TICK_SECONDS };
+  world.enemy.lastHit = { x: at.x, y: at.y, attackerId: (from as Unit | Creature).id, second, byMonster };
 }
 
-/** 때린 쪽이 내 유닛·포탑인지 (괴물·적·테스트용 빈 점은 아님) */
-function isPlayerFighter(from: Point | Unit | Building): from is Unit | Building {
-  return 'id' in from && 'owner' in from && from.owner === 'player';
+/** 때린 쪽이 유닛·포탑인지 (괴물·테스트용 빈 점은 아님). 누구를 화나게 하는지는 provoke 가 편을 보고 정한다 */
+function isFighter(from: Point | Unit | Building): from is Unit | Building {
+  return 'id' in from && 'owner' in from;
 }
 
 /** 길을 막은 자기 관문벽을 친다 (적이 고원 밖으로 나갈 때, 12/03). 공격이 없는 유닛(치료병)은 무너질 때까지 기다린다 */

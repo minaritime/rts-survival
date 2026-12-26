@@ -28,6 +28,19 @@ export const STORM = {
   sightScale: 0.5,
 } as const;
 
+/**
+ * 가뭄 (기획.md 9장, 7맵 사막): 8분마다 3분. 기획서 효과(농장·열매 절반)는 식량과 함께 빠져서
+ * 2026-12-26 사용자 결정으로 "가스가 마름": 분출구에서 한 번에 뜨는 가스가 절반. 나와 적 모두 받는다.
+ * 첫 가뭄 6:00 은 임시 (기획서에 주기만 있음)
+ */
+export const DROUGHT = {
+  firstSeconds: 360,
+  intervalSeconds: 480,
+  durationSeconds: 180,
+  warnSeconds: 30,
+  gasScale: 0.5,
+} as const;
+
 export const COLD = {
   firstSeconds: 330,
   intervalSeconds: 360,

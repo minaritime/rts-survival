@@ -39,7 +39,7 @@ describe('2스테이지 숲 (기획.md 10장 2번, 8-1)', () => {
     const times: number[] = [];
     const ways: number[] = [];
     let last = world.waves.number;
-    while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE2_WAVES.surviveSeconds) {
+    while (world.outcome === 'playing' && elapsedSeconds(world) < STAGE2_WAVES.surviveSeconds!) {
       const coming = world.waves.directions;
       run(world, 1);
       world.creatures.splice(0); // 쌓이면 느려지기만 한다

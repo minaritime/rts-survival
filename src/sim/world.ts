@@ -25,6 +25,7 @@ import { stepNight, type NightState } from './night.ts';
 import { stepFlood, type FloodState } from './flood.ts';
 import { stepCold, type ColdState } from './cold.ts';
 import { stepStorm, type StormState } from './storm.ts';
+import { stepDrought, type DroughtState } from './drought.ts';
 import { stepVision, type Vision } from './vision.ts';
 import { stepUnits } from './systems/units.ts';
 import { stepBunkers } from './systems/bunker.ts';
@@ -104,6 +105,8 @@ export interface EnemyHit {
   readonly y: number;
   readonly attackerId: number;
   readonly second: number;
+  /** 괴물에게 맞은 것인지 (혼합형) */
+  readonly byMonster: boolean;
 }
 
 /** 판의 목표: 생존형(시간 버티기) / 섬멸형(적 건물 전부 부수기) */
@@ -205,6 +208,8 @@ export interface World {
   cold: ColdState | null;
   /** 폭풍 위협 (storm.ts). 없는 스테이지는 null */
   storm: StormState | null;
+  /** 가뭄 위협 (drought.ts). 없는 스테이지는 null */
+  drought: DroughtState | null;
   /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
   readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
@@ -266,6 +271,7 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     flood: null,
     cold: null,
     storm: null,
+    drought: null,
     fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
     objective: enemyPlan ? 'annihilate' : 'survive',
@@ -465,6 +471,11 @@ export function removeNode(world: World, node: ResourceNode): void {
 }
 
 /** 한 틱 진행 */
+/** 괴물이 노리는 편: 나, 혼합형(거울 적 + 괴물 공격, 7맵)이면 거울 적도 (2026-12-26 사용자 결정) */
+export function isPrey(world: World, owner: Owner): boolean {
+  return owner === 'player' || (world.enemy !== null && world.waves.enabled);
+}
+
 export function stepWorld(world: World): void {
   if (world.outcome !== 'playing') return;
   world.tick += 1;
@@ -474,6 +485,7 @@ export function stepWorld(world: World): void {
   stepFlood(world, now);
   stepCold(world, now, TICK_SECONDS);
   stepStorm(world, now);
+  stepDrought(world, now);
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);

@@ -1,5 +1,6 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../../data/buildings.ts';
 import { ENEMY, ENEMY_ANTI_AIR, ENEMY_ATTACK, ENEMY_EXPAND, ENEMY_GROW, ENEMY_SURPLUS, ENEMY_TURRETS } from '../../data/enemy.ts';
+import { CREATURES } from '../../data/monsters.ts';
 import { isAirUnit, UNITS } from '../../data/units.ts';
 import type { EnemyPlan } from '../../maps/map3.ts';
 import { canPlace, commandBuild, commandGather, commandGatherGas, commandMove, commandTrain, orderBuild } from '../commands.ts';
@@ -10,7 +11,7 @@ import { rectDistance } from '../path.ts';
 import { distanceToBuilding } from '../systems/combat.ts';
 import { sightScale } from '../vision.ts';
 import { between } from '../random.ts';
-import { addBuilding, isWalkable, supplyCap, supplyUsed, type EnemyState, type World } from '../world.ts';
+import { addBuilding, isPrey, isWalkable, supplyCap, supplyUsed, type EnemyState, type World } from '../world.ts';
 import { controlArmy, openWayTo, planFirstAttack, trainSoldiers } from './enemyArmy.ts';
 import { allUnitIds, enemyBuildings, enemyUnits } from './enemyQuery.ts';
 import { planResearch } from './enemyResearch.ts';
@@ -236,7 +237,9 @@ function planBaseTurret(world: World, enemy: EnemyState, extra: boolean): number
 function noticeAir(world: World, enemy: EnemyState): void {
   if (enemy.sawAir) return;
   const r = ENEMY_ATTACK.sightRadius * sightScale(world, false);
-  const air = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && isAirUnit(u.kind));
+  // 내 비행 유닛, 그리고 혼합형이면 날아오는 비행형 괴물도 (괴물이 적도 노리므로)
+  const air: Point[] = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && isAirUnit(u.kind));
+  if (isPrey(world, 'enemy')) air.push(...world.creatures.filter((c) => c.hp > 0 && !c.retreating && CREATURES[c.kind].flying === true));
   enemy.sawAir = air.some(
     (p) =>
       world.units.some((e) => e.owner === 'enemy' && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= r) ||

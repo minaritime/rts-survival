@@ -1,4 +1,5 @@
 import { GAS } from '../../data/resources.ts';
+import { droughtGasScale } from '../drought.ts';
 import { goIdle, unitTile, type Building, type Unit } from '../entities.ts';
 import { walkableFrom } from '../navigation.ts';
 import { findPathNextToRect, rectDistance } from '../path.ts';
@@ -64,6 +65,6 @@ export function stepGasHarvest(world: World, unit: Unit, refineryId: number, dt:
   unit.workSeconds += dt;
   if (unit.workSeconds + 1e-9 < GAS.workSeconds) return;
   unit.workSeconds = 0;
-  unit.carry = GAS.perTrip;
+  unit.carry = GAS.perTrip * droughtGasScale(world); // 가뭄이면 절반 (drought.ts)
   unit.carryKind = 'gas';
 }

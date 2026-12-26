@@ -1,4 +1,4 @@
-import { ENEMY, ENEMY_ATTACK, ENEMY_SURPLUS, POWER } from '../../data/enemy.ts';
+import { ENEMY, ENEMY_ATTACK, ENEMY_SURPLUS, POWER, ENEMY_HIT_MEMORY } from '../../data/enemy.ts';
 import { isSoldier, UNITS, type TrainableKind } from '../../data/units.ts';
 import { commandAttack, commandAttackMove, commandMove, commandTrain, missingUnitRequirement } from '../commands.ts';
 import { goIdle, unitTile, type Unit } from '../entities.ts';
@@ -9,7 +9,7 @@ import { between, nextRandom } from '../random.ts';
 import { costOf } from '../cost.ts';
 import { distanceToBuilding } from '../systems/combat.ts';
 import { attackOf } from '../../data/combat.ts';
-import { countsAsBase, findUnit, isWalkable, type EnemyState, type World } from '../world.ts';
+import { countsAsBase, findUnit, isPrey, isWalkable, type EnemyState, type World } from '../world.ts';
 import { enemyBuildings } from './enemyQuery.ts';
 
 /**
@@ -24,8 +24,7 @@ import { enemyBuildings } from './enemyQuery.ts';
 
 /** 내 유닛이 적 건물에 이만큼 가까우면 수비하러 나온다 */
 const DEFEND_RADIUS = 12;
-/** 맞은 일을 이 초 동안 기억하고 그 자리로 간다 */
-const HIT_MEMORY = 5;
+const HIT_MEMORY = ENEMY_HIT_MEMORY;
 /** 병력이 없을 때 일꾼 수비: 때린 유닛 radius 칸 안 일꾼이 맞서고, 때린 것이 사령부에서 leash 칸 넘게 멀어지면 돌아간다 */
 const WORKER_DEFENSE = { radius: 8, leash: 10 } as const;
 /** 길 열러 가는 병력의 목적지가 지을 자리에서 이만큼 안이면 이미 가는 중으로 본다 (도착 칸을 나눠 줘서 조금 어긋남) */
@@ -275,12 +274,13 @@ function recentHit(enemy: EnemyState, now: number): Point | undefined {
   return { x: Math.round(hit.x), y: Math.round(hit.y) };
 }
 
-/** 집 안(관문벽을 안 부수고 닿는 곳)에서 적 건물 곁에 온 내 유닛. 관문벽 밖에 서 있는 것만으로는 나오지 않는다 */
+/** 집 안(관문벽을 안 부수고 닿는 곳)에서 적 건물 곁에 온 내 유닛(혼합형이면 괴물도). 관문벽 밖에 서 있는 것만으로는 나오지 않는다 */
 function intruderAtHome(world: World): Point | undefined {
   const buildings = enemyBuildings(world).filter(countsAsBase);
-  const near = world.units.filter(
-    (u) => u.owner === 'player' && u.hp > 0 && buildings.some((b) => distanceToBuilding(b, u.x, u.y) <= DEFEND_RADIUS),
-  );
+  const atBase = (p: Point): boolean => buildings.some((b) => distanceToBuilding(b, p.x, p.y) <= DEFEND_RADIUS);
+  const near: Point[] = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && atBase(u));
+  // 혼합형이면 들어온 괴물도 막는다
+  if (isPrey(world, 'enemy')) near.push(...world.creatures.filter((c) => c.hp > 0 && !c.retreating && atBase(c)));
   if (near.length === 0) return undefined;
   const home = homeTiles(world);
   const grid = world.map.grid;

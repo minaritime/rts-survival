@@ -4,6 +4,7 @@
 테마: rock(기본, 바위 절벽) / forest(2맵 숲: # 칸이 빽빽한 침엽수, 바닥은 이끼 낀 흙) / lake(4맵 호숫가: 숲 + ~ 깊은 물 + , 얕은 여울)
      / snow(5맵 설원: 푸르스름한 눈밭 + # 칸은 눈 덮인 얼음 바위)
      / highland(6맵 고원: 메마른 황토 들판 + # 칸은 붉은 사암 절벽)
+     / desert(7맵 사막: 누런 모래 + # 칸은 옅은 황갈색 바위)
 
 칸 (c, r) 은 Blender 늘리기 전 좌표로 x ∈ [c, c+1], y ∈ [-(r+1), -r] (r 이 클수록 남쪽).
 장면은 남북으로 늘려 찍으므로(common.STRETCH_Y) 바닥 칸이 그림에서 정확히 TILE_PX 정사각형이 된다.
@@ -49,6 +50,14 @@ GROUND_COLORS = {
     'snow': ((0.16, 0.18, 0.22, 1), (0.38, 0.41, 0.47, 1), (0.2, 0.25, 0.32, 1)),
     # 고원: 메마른 황토 + 바람에 쓸린 모래 얼룩 (유닛이 묻히지 않게 어둡게)
     'highland': ((0.04, 0.025, 0.012, 1), (0.13, 0.08, 0.038, 1), (0.15, 0.1, 0.05, 1)),
+    # 사막: 고원보다 누렇고 밝은 모래 + 바람 자국 (그래도 유닛이 묻히지 않게)
+    'desert': ((0.085, 0.052, 0.014, 1), (0.25, 0.165, 0.05, 1), (0.31, 0.21, 0.07, 1)),
+}
+
+# 테마마다 사암 절벽 색 (없으면 기본 바위)
+SAND_ROCK = {
+    'highland': (0.16, 0.085, 0.045),
+    'desert': (0.26, 0.15, 0.06),
 }
 
 
@@ -183,8 +192,8 @@ def rock_slab(bm, cx, cy, h, rng):
             v.co += Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), rng.uniform(-0.08, 0.1)))
 
 
-def build_cliffs(rows, root, rng, snow=False, sand=False):
-    """# 칸 바위 절벽. snow 면 푸른 얼음 바위 + 꼭대기마다 눈 더미, sand 면 붉은 사암"""
+def build_cliffs(rows, root, rng, snow=False, sand=None):
+    """# 칸 바위 절벽. snow 면 푸른 얼음 바위 + 꼭대기마다 눈 더미, sand(색)이면 그 색 사암"""
     bm = bmesh.new()
     caps = bmesh.new()
     for r, row in enumerate(rows):
@@ -213,7 +222,7 @@ def build_cliffs(rows, root, rng, snow=False, sand=False):
         add_mesh_object('snow_caps', caps, common.material('snow_cap', (0.62, 0.66, 0.74), roughness=0.8), root)
         return add_mesh_object('cliffs', bm, common.material('ice_rock', (0.06, 0.09, 0.14), metallic=0.1, roughness=0.35), root)
     if sand:
-        return add_mesh_object('cliffs', bm, common.material('sandstone', (0.16, 0.085, 0.045), roughness=0.85), root)
+        return add_mesh_object('cliffs', bm, common.material('sandstone', sand, roughness=0.85), root)
     return add_mesh_object('cliffs', bm, rock_material(), root)
 
 
@@ -418,7 +427,7 @@ def main():
     if theme in ('forest', 'lake'):
         build_forest(rows, root, rng)
     else:
-        build_cliffs(rows, root, rng, snow=theme == 'snow', sand=theme == 'highland')
+        build_cliffs(rows, root, rng, snow=theme == 'snow', sand=SAND_ROCK.get(theme))
     if any(ch in '~,' for row in rows for ch in row):
         build_water(rows, root, rng)
     build_pebbles(rows, root, rng, 0.1 if theme == 'snow' else 0.35)

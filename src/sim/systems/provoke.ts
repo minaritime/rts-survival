@@ -3,7 +3,7 @@ import { TICKS_PER_SECOND } from '../../data/constants.ts';
 import { isSoldier } from '../../data/units.ts';
 import { type Building, type Creature, type Unit } from '../entities.ts';
 import type { Point } from '../grid.ts';
-import type { World } from '../world.ts';
+import { isPrey, type World } from '../world.ts';
 
 /**
  * 맞으면 때린 것에게 간다 (2026-12-21 사용자 요청: "포탑에 맞고 있는데 앞에 있는 방어벽을 때리다 보니 멍청하다고 느껴져").
@@ -44,12 +44,13 @@ function remember(world: World, who: Angry, attacker: Unit | Building): void {
 
 /** 내 유닛·포탑(attacker)이 적(victim)을 때렸다: 맞은 적과 둘레 PROVOKE.shareRadius 칸의 같은 무리가 기억한다 */
 export function provoke(world: World, attacker: Unit | Building, victim: Angry): void {
-  if (attacker.owner !== 'player') return;
   const near = (o: Angry): boolean => o.hp > 0 && Math.hypot(o.x - victim.x, o.y - victim.y) <= PROVOKE.shareRadius;
   if ('retreating' in victim) {
+    // 괴물은 자기가 노리는 편에게 맞았을 때만 (혼합형이면 거울 적에게도, isPrey)
+    if (!isPrey(world, attacker.owner)) return;
     for (const c of world.creatures) if (!c.retreating && near(c)) remember(world, c, attacker);
     return;
   }
-  if (victim.owner !== 'enemy') return;
+  if (attacker.owner !== 'player' || victim.owner !== 'enemy') return;
   for (const u of world.units) if (u.owner === 'enemy' && (isSoldier(u.kind) || u.kind === 'tank') && near(u)) remember(world, u, attacker);
 }

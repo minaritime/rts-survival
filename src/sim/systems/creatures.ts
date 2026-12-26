@@ -4,7 +4,7 @@ import { isAirUnit } from '../../data/units.ts';
 import { isHarvesting, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, type EnterCost, type Walkable } from '../path.ts';
-import { buildingAt, findUnit, isWalkable, type World } from '../world.ts';
+import { buildingAt, findUnit, isPrey, isWalkable, type World } from '../world.ts';
 import { canStrike, distanceToBuilding, isArmedBuilding, strike, withinRange } from './combat.ts';
 import { forgetProvoker, provoker } from './provoke.ts';
 import { collideCrowd, collideUnitsWithMonsters, spreadAirborne, trackBlocked } from './spacing.ts';
@@ -12,9 +12,9 @@ import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 import { stormSpeed } from '../storm.ts';
 
 /**
- * 괴물의 움직임 (기획.md 8-1). 괴물은 내 것만 노린다 (거울 적과는 아직 싸우지 않음, 혼합형에서 정할 것).
- * 단 거울 적 유닛·포탑은 가까이 온 괴물을 친다 (combat.ts).
- * 괴물: 맞으면 때린 유닛·포탑에게 간다 (provoke.ts). 아니면 가까이(aggroRange) 있는 내 유닛·건물, 없으면 가장 가까운 내 건물(없으면 유닛)로.
+ * 괴물의 움직임 (기획.md 8-1). 생존형에서는 내 것만 노린다.
+ * 혼합형(거울 적 + 괴물 공격, 7맵)에서는 나와 적 가운데 가까운 쪽을 친다 (2026-12-26 사용자 결정, isPrey). 거울 적 유닛·포탑도 괴물을 친다 (combat.ts).
+ * 괴물: 맞으면 때린 유닛·포탑에게 간다 (provoke.ts). 아니면 가까이(aggroRange) 있는 노릴 유닛·건물, 없으면 가장 가까운 노릴 건물(없으면 유닛)로.
  *       벽은 노리지 않고, 길이 막혔을 때만 부수며 간다. 괴물끼리·유닛과는 겹쳐 지나간다.
  * 비행형(spec.flying): 길을 찾지 않고 목표로 곧장 난다. 벽·바위·물 위로 지나가고 유닛과 부딪히지 않는다.
  */
@@ -66,13 +66,13 @@ function nearestPlayerThing(world: World, c: Creature, within: number): Target |
   let bestD = within;
   for (const unit of world.units) {
     const d = Math.hypot(unit.x - c.x, unit.y - c.y);
-    if (unit.hp > 0 && unit.owner === 'player' && d <= bestD && canStrike(CREATURES[c.kind].attack!, unit)) {
+    if (unit.hp > 0 && isPrey(world, unit.owner) && d <= bestD && canStrike(CREATURES[c.kind].attack!, unit)) {
       best = { unit };
       bestD = d;
     }
   }
   for (const building of world.buildings) {
-    if (building.owner !== 'player' || !isArmedBuilding(building)) continue;
+    if (!isPrey(world, building.owner) || !isArmedBuilding(building)) continue;
     const d = distanceToBuilding(building, c.x, c.y);
     if (d <= bestD) {
       best = { building };
@@ -87,7 +87,7 @@ function nearestBuilding(world: World, c: Creature, within: number, walls = fals
   let best: Target | null = null;
   let bestD = within;
   for (const building of world.buildings) {
-    if (building.owner !== 'player' || isWall(building) !== walls) continue;
+    if (!isPrey(world, building.owner) || isWall(building) !== walls) continue;
     const d = distanceToBuilding(building, c.x, c.y);
     if (d <= bestD) {
       best = { building };
