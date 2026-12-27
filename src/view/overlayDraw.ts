@@ -1,11 +1,11 @@
 import type { CreatureKind } from '../data/monsters.ts';
 import type Phaser from 'phaser';
-import { BUILDINGS } from '../data/buildings.ts';
 import { SIEGE_ATTACK } from '../data/combat.ts';
 import { TILE_SIZE } from '../data/constants.ts';
 import { SIEGE_SHIFT_SECONDS, type UnitKind } from '../data/units.ts';
 import type { Building, Unit } from '../sim/entities.ts';
 import { workSecondsFor } from '../sim/systems/units.ts';
+import { bunkerSeats } from '../sim/systems/bunker.ts';
 import { GAS } from '../data/resources.ts';
 import { shotTicks, type Shot, type World } from '../sim/world.ts';
 import { isBuildingExplored, isVisibleAt } from '../sim/vision.ts';
@@ -157,8 +157,8 @@ function drawProgress(g: Phaser.GameObjects.Graphics, world: World, unit: Unit, 
 }
 
 /** 벙커: 탄 자리는 채운 네모, 빈 자리는 테두리만 (지붕 위) */
-function drawGarrison(top: Phaser.GameObjects.Graphics, b: Building): void {
-  const seats = BUILDINGS[b.kind].holds ?? 0;
+function drawGarrison(top: Phaser.GameObjects.Graphics, world: World, b: Building): void {
+  const seats = bunkerSeats(world, b);
   const x0 = (b.x + b.width / 2) * TILE_SIZE - (seats * 11 - 3) / 2;
   const y = b.y * TILE_SIZE - 22;
   for (let i = 0; i < seats; i++) {
@@ -170,7 +170,7 @@ function drawGarrison(top: Phaser.GameObjects.Graphics, b: Building): void {
 }
 
 /** 건물: 고르면 자리 둘레에 초록 테두리, 짓는 중이면 위에 진행 막대 */
-function drawBuilding(top: Phaser.GameObjects.Graphics, b: Building, selected: boolean): void {
+function drawBuilding(top: Phaser.GameObjects.Graphics, world: World, b: Building, selected: boolean): void {
   const T = TILE_SIZE;
   // 건물 그림이 자리를 꽉 덮으므로 테두리는 그림 위(top)에 그린다
   if (selected) {
@@ -179,7 +179,7 @@ function drawBuilding(top: Phaser.GameObjects.Graphics, b: Building, selected: b
   }
   if (b.complete) {
     if (selected || b.hp < b.maxHp) drawHpBar(top, (b.x + b.width / 2) * T, b.y * T - 10, b.width * T * 0.7, b.hp, b.maxHp);
-    if (b.owner === 'player') drawGarrison(top, b);
+    if (b.owner === 'player') drawGarrison(top, world, b);
     return;
   }
   const w = b.width * T * 0.8;
@@ -270,7 +270,7 @@ export function drawOverlays(
   }
   for (const b of world.buildings) {
     if (b.owner === 'enemy' && !isBuildingExplored(world, b)) continue;
-    drawBuilding(top, b, selectedIds.has(b.id));
+    drawBuilding(top, world, b, selectedIds.has(b.id));
     if (selectedIds.has(b.id) && b.owner === 'player') drawRally(ground, top, world, b);
   }
   for (const unit of world.units) {

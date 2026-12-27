@@ -172,7 +172,7 @@ function buildButton(row: number, col: number, kind: BuildingKind, world: World)
   const missing = missingRequirement(world, kind);
   const cost = costOf(spec);
   const short = shortLine(world, cost);
-  const lines = [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(kind)];
+  const lines = [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(world, kind)];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 지을 수 있습니다`);
   else if (short) lines.push(short);
   return {

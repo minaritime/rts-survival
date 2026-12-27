@@ -1,7 +1,8 @@
 import { BUILDINGS, BUNKER_RANGE_BONUS } from '../../data/buildings.ts';
 import { attackOf } from '../../data/combat.ts';
+import { BUNKER_EXPANSION_SEATS } from '../../data/upgrades.ts';
 import { isSoldier } from '../../data/units.ts';
-import { goIdle, unitTile, type Building, type Unit } from '../entities.ts';
+import { goIdle, unitTile, type Building, type Owner, type Unit } from '../entities.ts';
 import { issue } from '../orderQueue.ts';
 import type { Point } from '../grid.ts';
 import { walkableFrom } from '../navigation.ts';
@@ -15,10 +16,21 @@ import { spawnTile } from './production.ts';
  * 탄 유닛은 world.units 에서 빠져 building.garrison 에 들어간다: 고르기·밀어내기·괴물의 목표에서 저절로 빠진다
  */
 
+/** 그 편 벙커 하나의 자리 수: 기본 holds, 벙커 확장(12맵 전용 연구)을 마쳤으면 더 많다 */
+export function bunkerHolds(world: World, owner: Owner): number {
+  const base = BUILDINGS.bunker.holds ?? 0;
+  return world.upgrades[owner].bunkerExpansion > 0 ? base + BUNKER_EXPANSION_SEATS : base;
+}
+
+/** 이 건물의 자리 수 (벙커가 아니면 0) */
+export function bunkerSeats(world: World, b: Building): number {
+  return BUILDINGS[b.kind].holds === undefined ? 0 : bunkerHolds(world, b.owner);
+}
+
 /** 지금 더 탈 수 있는 벙커인지 (아니면 undefined) */
 function openBunker(world: World, buildingId: number): Building | undefined {
   const b = world.buildings.find((x) => x.id === buildingId);
-  return b && b.complete && b.hp > 0 && b.garrison.length < (BUILDINGS[b.kind].holds ?? 0) ? b : undefined;
+  return b && b.complete && b.hp > 0 && b.garrison.length < bunkerSeats(world, b) ? b : undefined;
 }
 
 /** 벙커에 탈 수 있는 유닛: 쏠 수 있는 보병 (치료병은 안에서 할 일이 없어 자리만 차지한다) */

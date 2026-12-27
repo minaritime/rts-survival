@@ -35,6 +35,16 @@ export interface StageChoice {
 const BUTTON_COLOR = '#1677ff';
 const BUTTON_HOVER = '#4096ff';
 
+/** 너비 목록을 한 줄 maxWidth 안에 들도록 고르게 줄로 나눈다 */
+export function stageRows(widths: readonly number[], gap: number, maxWidth: number): number[][] {
+  const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1);
+  const count = Math.max(1, Math.ceil(total / Math.max(1, maxWidth)));
+  const perRow = Math.ceil(widths.length / count);
+  const rows: number[][] = [];
+  for (let i = 0; i < widths.length; i += perRow) rows.push(widths.slice(i, i + perRow));
+  return rows;
+}
+
 export function createPauseMenu(
   scene: Phaser.Scene,
   cursor: Cursor,
@@ -164,14 +174,22 @@ export function createPauseMenu(
       title.setPosition(width / 2, y + 48);
       button.setPosition(width / 2, y + 120);
       note.setPosition(width / 2, y + 190);
+      // 판 고르기 버튼: 창 너비를 넘으면 여러 줄로 (판이 늘어 한 줄이 1000px 를 넘음)
       const gap = 8;
-      const total = stageButtons.reduce((sum, t) => sum + t.width, 0) + gap * Math.max(0, stageButtons.length - 1);
-      let left = width / 2 - total / 2;
-      for (const t of stageButtons) {
-        t.setPosition(left + t.width / 2, y + 256);
-        left += t.width + gap;
-      }
-      hubButton.setPosition(width / 2, y + 306);
+      const rows = stageRows(stageButtons.map((t) => t.width), gap, width - 40);
+      const rowHeight = 36;
+      const top = y + 256 - ((rows.length - 1) * rowHeight) / 2;
+      let index = 0;
+      rows.forEach((rowWidths, r) => {
+        const total = rowWidths.reduce((sum, w) => sum + w, 0) + gap * (rowWidths.length - 1);
+        let left = width / 2 - total / 2;
+        for (const w of rowWidths) {
+          stageButtons[index]!.setPosition(left + w / 2, top + r * rowHeight);
+          left += w + gap;
+          index += 1;
+        }
+      });
+      hubButton.setPosition(width / 2, top + (rows.length - 1) * rowHeight + 50);
     },
   };
   menu.layout(scene.scale.width, scene.scale.height);

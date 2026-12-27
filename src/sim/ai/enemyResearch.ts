@@ -21,6 +21,9 @@ export function planResearch(world: World, enemy: EnemyState): number {
   return 0;
 }
 
+/** 거울 적이 하지 않는 연구: 벙커를 안 지으니 벙커 확장은 쓸모가 없다 */
+const ENEMY_SKIPS: ReadonlySet<UpgradeKind> = new Set(['bunkerExpansion']);
+
 /** 이 건물에서 할 수 있는 것 중 단계가 가장 낮은 것 */
 function pickUpgrade(world: World, building: string): UpgradeKind | undefined {
   return UPGRADE_KINDS.filter(
@@ -28,6 +31,7 @@ function pickUpgrade(world: World, building: string): UpgradeKind | undefined {
     (k) =>
       UPGRADES[k].building === building &&
       !world.lockedUpgrades.has(k) &&
+      !ENEMY_SKIPS.has(k) &&
       nextLevel(world, 'enemy', k) !== null &&
       !isResearching(world, 'enemy', k),
   ).sort((a, b) => world.upgrades.enemy[a] - world.upgrades.enemy[b])[0];

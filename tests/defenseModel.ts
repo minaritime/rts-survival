@@ -7,9 +7,11 @@ import { MAP4_ROWS } from '../src/maps/map4.ts';
 import { MAP5_ROWS } from '../src/maps/map5.ts';
 import { MAP8_ROWS } from '../src/maps/map8.ts';
 import { MAP9_ROWS } from '../src/maps/map9.ts';
+import { MAP12_ROWS } from '../src/maps/map12.ts';
 import { enableFlood } from '../src/sim/flood.ts';
 import { enableCold } from '../src/sim/cold.ts';
 import { enableNight } from '../src/sim/night.ts';
+import { enableMeteors } from '../src/sim/meteor.ts';
 import { commandAttackMove } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Building } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
@@ -70,6 +72,8 @@ export interface DefenseLayout {
   readonly expansionAa?: readonly Spot[];
   /** 앞마당을 먹을 때 같이 짓는 건물 (5맵 앞마당 북문 발전기) */
   readonly expansionBuildings?: readonly (readonly [BuildingKind, number, number])[];
+  /** 운석 (12맵) */
+  readonly meteor?: boolean;
 }
 
 /** 2026-12-22 새 2맵: 본진 뒷문 안쪽·앞마당으로 이어진 입구, 앞마당 북쪽·동쪽 구멍 안쪽 */
@@ -178,6 +182,33 @@ export const MAP9_LAYOUT: DefenseLayout = {
   expansionBuildings: [['generator', 15, 44]],
 };
 
+/**
+ * 12맵 폐광 (12/27): 본진은 가운데 굴, 서·동 곁방에서 3칸 굴 입구(x19 / x44, y17~19)로 들어온다.
+ * 앞마당은 본진 남쪽 4칸 굴 아래. 앞마당을 먹으면 남쪽 굴 대신 앞마당 서·동 입구(y43~45)를 지킨다. 밤 + 운석
+ */
+export const MAP12_LAYOUT: DefenseLayout = {
+  rows: MAP12_ROWS,
+  mainCenter: { x: 30, y: 17 },
+  mainBuildings: [
+    ['barracks', 28, 24], ['barracks', 33, 24], ['supplyDepot', 23, 24], ['supplyDepot', 39, 24], ['infantryLab', 24, 26],
+    ['generator', 37, 26],
+  ],
+  mainTurrets: [[22, 20], [40, 20], [22, 22], [40, 22], [28, 28], [35, 28], [24, 18], [38, 18]],
+  expansionTurrets: [[22, 42], [40, 42], [24, 44], [38, 44]],
+  mainPost: { x: 31, y: 22 },
+  expansionPost: { x: 27, y: 43 },
+  expansionCenter: { x: 30, y: 40 },
+  middle: 33,
+  southExpansion: true,
+  mainGuard: [{ x: 21, y: 18 }, { x: 42, y: 18 }, { x: 31, y: 28 }],
+  fullGuard: [{ x: 21, y: 18 }, { x: 42, y: 18 }, { x: 23, y: 44 }, { x: 40, y: 44 }],
+  night: true,
+  meteor: true,
+  mainAa: [[27, 18], [35, 18], [29, 21], [34, 21]],
+  expansionAa: [[26, 42], [36, 42]],
+  expansionBuildings: [['generator', 34, 44]],
+};
+
 export interface DefenseResult {
   readonly survived: boolean;
   readonly seconds: number;
@@ -215,6 +246,7 @@ export function simulateDefense(economy: Economy, seed: number, plan: WavePlan =
   if (layout.flood) enableFlood(w);
   if (layout.cold) enableCold(w);
   if (layout.night) enableNight(w);
+  if (layout.meteor) enableMeteors(w);
   const atExpansion = (b: Building): boolean =>
     layout.northExpansion ? b.y < layout.middle : layout.southExpansion ? b.y > layout.middle : b.x >= layout.middle;
   const MAIN_TURRETS = layout.mainTurrets;

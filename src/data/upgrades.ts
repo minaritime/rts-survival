@@ -5,7 +5,7 @@ import type { BuildingKind } from './buildings.ts';
  * 보병·차량이 따로, 공격 +1/+2/+3, 방어 +1/+2/+3. 단계마다 미네랄·가스 100/175/250, 60/90/120초.
  * 방어 n 단계 = 한 대 맞을 때 피해 n 감소 (최소 MIN_DAMAGE)
  */
-export type UpgradeKind = 'infantryAttack' | 'infantryArmor' | 'vehicleAttack' | 'vehicleArmor' | 'crystalRefining' | 'meteorDetection';
+export type UpgradeKind = 'infantryAttack' | 'infantryArmor' | 'vehicleAttack' | 'vehicleArmor' | 'crystalRefining' | 'meteorDetection' | 'bunkerExpansion';
 
 export interface UpgradeLevel {
   readonly mineral: number;
@@ -38,7 +38,12 @@ export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeSpec>> = {
   crystalRefining: { name: '결정 정제', building: 'advancedLab', levels: [{ mineral: 150, gas: 150, seconds: 80 }], stageOnly: true },
   // 11맵 화산 전용 (기획.md 6장). 정찰탑에서, 값은 임시
   meteorDetection: { name: '운석 감지', building: 'scoutTower', levels: [{ mineral: 100, gas: 100, seconds: 60 }], stageOnly: true },
+  // 12맵 폐광 전용 (기획.md 6장): 벙커 탑승 4 → 6. 보병 연구소에서 (12/27 사용자 선택), 값은 임시
+  bunkerExpansion: { name: '벙커 확장', building: 'infantryLab', levels: [{ mineral: 100, gas: 100, seconds: 60 }], stageOnly: true },
 };
+
+/** 벙커 확장을 마치면 벙커마다 더 탈 수 있는 수 */
+export const BUNKER_EXPANSION_SEATS = 2;
 
 /** 결정 정제를 마치면 채굴기 생산 배율 */
 export const CRYSTAL_REFINING_BONUS = 1.5;

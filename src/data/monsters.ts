@@ -301,6 +301,32 @@ export const STAGE11_WAVES: WavePlan = {
   surviveSeconds: null,
 };
 
+/**
+ * 12맵 폐광 (기획.md 8-1 줄: 22분, 4:00, 60초마다, 20 x 1.15). 9맵과 같은 괴물 구성.
+ * 가치는 자동 수비(tests/defenseModel MAP12_LAYOUT, 밤 + 운석, 벙커 없이)로 재서 16 x 1.09 (사용자 선택 12/27):
+ * 기획서 값은 앞마당까지 지켜도 13~14분에 모두 뚫림. 16 x 1.09 = 앞마당까지 지키면 시드 1~4 모두 버팀(빠듯), 본진만이면 15:33~19:45 에 뚫림
+ */
+export const STAGE12_WAVES: WavePlan = {
+  firstSeconds: 240,
+  intervalSeconds: 60,
+  firstValue: 16,
+  growth: 1.09,
+  chargerFromWave: 3,
+  spitterFromWave: 5,
+  flyerFromWave: 4,
+  chargerShare: [0.2, 0.02, 0.35],
+  spitterShare: [0.15, 0.02, 0.25],
+  flyerShare: [0.15, 0.02, 0.3],
+  exploderFromWave: 6,
+  exploderShare: [0.1, 0.01, 0.2],
+  bossFromWave: 10,
+  bossEvery: 5,
+  twoWaysFromWave: 6,
+  threeWaysFromWave: 11,
+  strengthPerWave: 0,
+  surviveSeconds: 22 * 60,
+};
+
 export const STAGE9_WAVES: WavePlan = {
   firstSeconds: 240,
   intervalSeconds: 60,

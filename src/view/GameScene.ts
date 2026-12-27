@@ -11,6 +11,7 @@ import { MAP9_ROWS } from '../maps/map9.ts';
 import { UPGRADE_KINDS, UPGRADES, type UpgradeKind } from '../data/upgrades.ts';
 import { MAP10_ENEMY, MAP10_ROWS } from '../maps/map10.ts';
 import { MAP11_ENEMY, MAP11_ROWS } from '../maps/map11.ts';
+import { MAP12_ROWS } from '../maps/map12.ts';
 import { enableMeteors } from '../sim/meteor.ts';
 import { enableFlood } from '../sim/flood.ts';
 import { enableCold } from '../sim/cold.ts';
@@ -41,7 +42,7 @@ import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
 import { createStormDraw, type StormDraw } from './stormDraw.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
 import { AIR_UNLOCKS, CRYSTAL_UNLOCKS, POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
-import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, STAGE11_WAVES, type WavePlan } from '../data/monsters.ts';
+import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, STAGE11_WAVES, STAGE12_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
 import { enableNight } from '../sim/night.ts';
 import { enableVision } from '../sim/vision.ts';
@@ -54,7 +55,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11' | 'stage12';
 
 interface ModeSpec {
   readonly label: string;
@@ -104,6 +105,7 @@ const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   stage9: { label: '9 빙하', title: '9스테이지 빙하: 22분을 버티십시오', map: 'map9', rows: MAP9_ROWS, enemy: null, waves: STAGE9_WAVES, locked: [], fog: true, night: true, cold: true },
   stage10: { label: '10 늪', title: '10스테이지 늪: 적 기지 둘을 부수십시오', map: 'map10', rows: MAP10_ROWS, enemy: MAP10_ENEMY, waves: null, locked: [], fog: true, night: false, storm: true, research: ['crystalRefining'] },
   stage11: { label: '11 화산', title: '11스테이지 화산: 괴물을 견디며 적 기지 둘을 부수십시오', map: 'map11', rows: MAP11_ROWS, enemy: MAP11_ENEMY, waves: STAGE11_WAVES, locked: [], fog: true, night: false, drought: true, meteor: true, finalUnit: true, research: ['meteorDetection'] },
+  stage12: { label: '12 폐광', title: '12스테이지 폐광: 22분을 버티십시오', map: 'map12', rows: MAP12_ROWS, enemy: null, waves: STAGE12_WAVES, locked: [], fog: true, night: true, meteor: true, research: ['bunkerExpansion'] },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -120,6 +122,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '9') return 'stage9';
   if (stage === '10') return 'stage10';
   if (stage === '11') return 'stage11';
+  if (stage === '12') return 'stage12';
   return undefined;
 }
 

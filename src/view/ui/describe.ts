@@ -7,6 +7,7 @@ import { CREATURES } from '../../data/monsters.ts';
 import { BUILDING_ATTACK } from '../../data/combat.ts';
 import type { Building, Creature, ResourceNode, Unit } from '../../sim/entities.ts';
 import { isSupplyBlocked } from '../../sim/systems/production.ts';
+import { bunkerHolds } from '../../sim/systems/bunker.ts';
 import { isPassable, type Point } from '../../sim/grid.ts';
 import { isFord, type World } from '../../sim/world.ts';
 import { BUILDING_SIGHT } from '../../data/vision.ts';
@@ -66,7 +67,7 @@ export interface SelectionText {
 }
 
 /** 건물이 하는 일 (선택 정보·버튼 설명). 4·5단계 기능은 그때 고칠 것 */
-export function buildingRole(kind: BuildingKind): string {
+export function buildingRole(world: World, kind: BuildingKind): string {
   switch (kind) {
     case 'barricade':
       return '길을 막습니다';
@@ -91,7 +92,7 @@ export function buildingRole(kind: BuildingKind): string {
     case 'reinforcedWall':
       return '튼튼한 벽. 간이벽 위에 바로 올릴 수 있습니다';
     case 'bunker':
-      return `보병 ${BUILDINGS.bunker.holds}명이 들어가 안에서 쏩니다. 사거리 +${BUNKER_RANGE_BONUS}`;
+      return `보병 ${bunkerHolds(world, 'player')}명이 들어가 안에서 쏩니다. 사거리 +${BUNKER_RANGE_BONUS}`;
     case 'scoutTower':
       return `둘레 ${BUILDING_SIGHT.scoutTower}칸을 봅니다. 밤에도 시야가 줄지 않습니다`;
     case 'generator':
@@ -185,7 +186,7 @@ export function describeSelection(world: World, selected: ReadonlySet<number>): 
   const b = buildings[0]!;
   const name = b.owner === 'enemy' ? `적 ${BUILDINGS[b.kind].name}` : BUILDINGS[b.kind].name;
   const state = b.complete
-    ? (describeResearch(b) ?? describeProduction(world, b) ?? buildingRole(b.kind))
+    ? (describeResearch(b) ?? describeProduction(world, b) ?? buildingRole(world, b.kind))
     : `짓는 중 ${Math.floor(b.progress * 100)}%`;
   return { title: name, status: state };
 }

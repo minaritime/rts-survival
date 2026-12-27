@@ -5,7 +5,8 @@ import { isSupplyBlocked } from '../../sim/systems/production.ts';
 import type { World } from '../../sim/world.ts';
 import { BUILDINGS } from '../../data/buildings.ts';
 import { PRODUCTION_QUEUE_MAX, type UnitKind } from '../../data/units.ts';
-import { commandUnload } from '../../sim/systems/bunker.ts';
+import { bunkerSeats, commandUnload } from '../../sim/systems/bunker.ts';
+import { BUNKER_EXPANSION_SEATS } from '../../data/upgrades.ts';
 import { iconKey } from '../assets.ts';
 import type { ScreenPoint } from '../coords.ts';
 import { contains, type HudLayout, type Rect } from './layout.ts';
@@ -48,14 +49,17 @@ function kindsIn(b: Building): readonly UnitKind[] {
   return isBunker(b) ? b.garrison.map((u) => u.kind) : b.trainQueue;
 }
 
-function seatsOf(b: Building): number {
-  return BUILDINGS[b.kind].holds ?? PRODUCTION_QUEUE_MAX;
+function seatsOf(world: World, b: Building): number {
+  return isBunker(b) ? bunkerSeats(world, b) : PRODUCTION_QUEUE_MAX;
 }
+
+/** 칸 수: 생산 줄과 벙커 확장 뒤 벙커 자리 중 큰 쪽 */
+const SLOT_COUNT = Math.max(PRODUCTION_QUEUE_MAX, (BUILDINGS.bunker.holds ?? 0) + BUNKER_EXPANSION_SEATS);
 
 export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.Scene2D.Camera): QueueRow {
   const fix = makeFixer(minimapCamera);
   const g = fix(scene.add.graphics());
-  const icons = Array.from({ length: PRODUCTION_QUEUE_MAX }, () =>
+  const icons = Array.from({ length: SLOT_COUNT }, () =>
     fix(scene.add.image(0, 0, iconKey('worker')).setOrigin(0.5).setDisplaySize(ICON, ICON).setVisible(false)),
   );
   const marks = fix(scene.add.graphics());
@@ -70,7 +74,7 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
       const b = shown ? queuedBuilding(world, selected) : undefined;
       const hover = b && active ? slotAt(cursor) : -1;
       const blocked = b ? isSupplyBlocked(world, b) : false;
-      const key = b ? `${b.id}|${kindsIn(b).join(',')}|${b.garrison.map((u) => Math.ceil(u.hp)).join(',')}|${b.trainProgress.toFixed(2)}|${hover}|${blocked}` : '';
+      const key = b ? `${b.id}|${kindsIn(b).join(',')}|${b.garrison.map((u) => Math.ceil(u.hp)).join(',')}|${b.trainProgress.toFixed(2)}|${hover}|${blocked}|${seatsOf(world, b)}` : '';
       if (key === drawn) return;
       drawn = key;
       g.clear();
@@ -80,7 +84,7 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
 
       const kinds = kindsIn(b);
       const bunker = isBunker(b);
-      slots.slice(0, seatsOf(b)).forEach((r, i) => {
+      slots.slice(0, seatsOf(world, b)).forEach((r, i) => {
         const kind = kinds[i];
         const hovered = i === hover && kind !== undefined;
         const first = i === 0 && !bunker;
@@ -131,7 +135,7 @@ export function createQueueRow(scene: Phaser.Scene, minimapCamera: Phaser.Camera
     layout(layout) {
       const sel = layout.selection;
       shown = sel.width > 0;
-      slots = Array.from({ length: PRODUCTION_QUEUE_MAX }, (_, i) => ({
+      slots = Array.from({ length: SLOT_COUNT }, (_, i) => ({
         x: sel.x + SPACE.lg + i * (SLOT + SLOT_GAP),
         y: sel.y + ROW_TOP,
         width: SLOT,

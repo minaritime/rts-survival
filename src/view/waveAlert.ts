@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../data/constants.ts';
 import { METEOR } from '../data/environment.ts';
+import { gateClusters } from './gateClusters.ts';
 import type { Point } from '../sim/grid.ts';
 import { hasMoreWaves, waveProgress, waveWarning } from '../sim/systems/waves.ts';
 import { nextNightChange, nightWarning } from '../sim/night.ts';
@@ -197,8 +198,13 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     top.fillCircle(cx + 5, cy - 3, 8.5);
   };
 
-  /** 입구 표시 + 화면 밖이면 가장자리 화살표 */
+  /** 한 방향의 입구 표시: 떨어진 입구(12맵 북쪽 수직갱 둘)는 따로 그리고 남은 초는 첫 입구에만 */
   const drawGateAlert = (world: World, gates: readonly Point[], countdown: Phaser.GameObjects.Text, secondsLeft: number, timeMs: number): void => {
+    gateClusters(gates).forEach((cluster, i) => drawGateCluster(world, cluster, i === 0 ? countdown : null, secondsLeft, timeMs));
+  };
+
+  /** 붙은 입구 칸 한 덩이 표시 + 화면 밖이면 가장자리 화살표 */
+  const drawGateCluster = (world: World, gates: readonly Point[], countdown: Phaser.GameObjects.Text | null, secondsLeft: number, timeMs: number): void => {
     const pulse = 0.45 + 0.55 * Math.abs(Math.sin(timeMs / 220));
     const T = TILE_SIZE;
     const xs = gates.map((g) => g.x);
@@ -230,7 +236,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
     // 가장자리 입구는 안쪽에, 지도 안 둥지는 둥지 위에 남은 초
     const away = ways.length === 1 ? ways[0]! : { x: 0, y: 0 };
     countdown
-      .setText(String(Math.ceil(secondsLeft)))
+      ?.setText(String(Math.ceil(secondsLeft)))
       .setPosition(cx + away.x * T * 5.5, cy + away.y * T * 5.5)
       .setAlpha(pulse)
       .setScale(1 / main.zoom) // 멀리서 봐도 읽히게
