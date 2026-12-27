@@ -8,8 +8,22 @@ import { tileToPx } from './coords.ts';
 /** 일꾼 머리 위에 든 것: 미네랄은 푸른 결정 조각 셋, 가스는 초록 통 (12/24 사용자 요청: 세모가 미네랄 같지 않음) */
 export function drawCarry(g: Phaser.GameObjects.Graphics, unit: Unit, x: number, y: number): void {
   if (unit.carry <= 0) return;
-  if (unit.carryKind === 'gas') drawGasCan(g, x, y - 36);
+  if (unit.kind === 'hunter') drawMeat(g, x, y - 30);
+  else if (unit.carryKind === 'gas') drawGasCan(g, x, y - 36);
   else drawCrystals(g, x, y - 38);
+}
+
+/** 사냥꾼이 문 고기: 붉은 덩어리 + 뼈 (침략 모드) */
+function drawMeat(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  g.fillStyle(0xe8dcc0, 1);
+  g.fillRect(x + 3, y - 2, 9, 3);
+  g.fillCircle(x + 12, y - 2, 2.5);
+  g.fillStyle(0x8b1a1a, 1);
+  g.fillEllipse(x - 1, y, 14, 10);
+  g.fillStyle(0xc0392b, 1);
+  g.fillEllipse(x - 3, y - 2, 7, 4);
+  g.lineStyle(1, 0x2b0505, 0.9);
+  g.strokeEllipse(x - 1, y, 14, 10);
 }
 
 /** 바닥 (x, y) 에서 위로 솟은 뾰족한 결정 하나 (밝은 왼쪽 면 + 어두운 오른쪽 면) */

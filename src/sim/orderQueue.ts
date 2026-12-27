@@ -10,7 +10,7 @@ import type { World } from './world.ts';
 
 /** 끝이 없는 일 (쉬기·채집·지키기): 이 일 중에는 예약해도 기다리지 않고 바로 바꾼다 */
 function isEndless(order: Order): boolean {
-  return order.type === 'idle' || order.type === 'gather' || order.type === 'gatherGas' || order.type === 'hold';
+  return order.type === 'idle' || order.type === 'gather' || order.type === 'gatherGas' || order.type === 'hold' || order.type === 'hunt';
 }
 
 /** 이 명령을 줄 뒤에 세울지 (Shift 이고, 끝나는 일을 하는 중이거나 이미 줄이 있을 때) */

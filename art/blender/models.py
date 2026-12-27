@@ -105,6 +105,9 @@ def mat(name):
         'temple_stone': dict(color=(0.2, 0.19, 0.17), roughness=0.85),
         'temple_stone_dark': dict(color=(0.08, 0.08, 0.075), roughness=0.9),
         'rune': dict(color=(0.5, 0.35, 0.05), roughness=0.2, emission=(1.0, 0.7, 0.15), emission_strength=4.0),
+        # 침략 모드 정화 장치·중계탑: 푸른 흰빛 (미네랄 파랑보다 밝고 흰)
+        'creep': dict(color=(0.09, 0.015, 0.02), roughness=0.55, emission=(0.35, 0.02, 0.03), emission_strength=0.15),
+        'purge': dict(color=(0.5, 0.85, 0.95), roughness=0.1, emission=(0.6, 0.95, 1.0), emission_strength=5.0),
     }
     _MATS[name] = common.material(name, **specs[name])
     return _MATS[name]
@@ -118,6 +121,7 @@ def part(kind, material, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), parent=N
         'cone': bpy.ops.mesh.primitive_cone_add,
         'ico': bpy.ops.mesh.primitive_ico_sphere_add,
         'uv': bpy.ops.mesh.primitive_uv_sphere_add,
+        'torus': bpy.ops.mesh.primitive_torus_add,
     }
     ops[kind](location=loc, rotation=rot, **kw)
     obj = bpy.context.active_object

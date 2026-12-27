@@ -35,6 +35,10 @@ export function finaleSources(world: World, source: FinaleSource): Point[] {
         return [...f.water];
       case 'crystals':
         return f.crystals.flatMap((c) => [c, { x: c.x + 1, y: c.y }, { x: c.x, y: c.y + 1 }, { x: c.x + 1, y: c.y + 1 }]);
+      case 'purifier':
+        return world.buildings
+          .filter((b) => b.kind === 'purifier' && b.hp > 0)
+          .flatMap((b) => Array.from({ length: b.width * b.height }, (_, i) => ({ x: b.x + (i % b.width), y: b.y + Math.floor(i / b.width) })));
     }
   })();
   if (found.length > 0) return found;
@@ -74,15 +78,20 @@ export function finaleDistance(world: World, f: FinaleState, x: number, y: numbe
   return f.field[ty * width + tx]!;
 }
 
-/** 물결이 닿은 괴물은 쓰러진다 (잡은 괴물 수에는 안 셈). 지도를 다 덮고 조금 뒤 승리 */
+/**
+ * 물결이 닿은 괴물은 쓰러진다 (잡은 괴물 수에는 안 셈). 지도를 다 덮고 조금 뒤 승리.
+ * 침략 모드 정화(defeat)는 거꾸로 내 유닛이 쓰러지고 다 덮으면 패배
+ */
 export function stepFinale(world: World, now: number): void {
   const f = world.finale;
   if (!f) return;
   const r = finaleRadius(f, now);
-  for (const c of world.creatures) {
+  const defeat = FINALES[f.kind].defeat === true;
+  const victims = defeat ? world.units.filter((u) => u.owner === 'player') : world.creatures;
+  for (const c of victims) {
     if (c.hp <= 0 || finaleDistance(world, f, c.x, c.y) > r) continue;
     c.hp = 0;
-    c.spent = true;
+    if ('spent' in c) c.spent = true;
   }
-  if (r >= f.reach + FINALE.afterSeconds * FINALE.speed) world.outcome = 'victory';
+  if (r >= f.reach + FINALE.afterSeconds * FINALE.speed) world.outcome = defeat ? 'defeat' : 'victory';
 }

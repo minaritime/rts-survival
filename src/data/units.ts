@@ -4,7 +4,9 @@ import type { BuildingKind } from './buildings.ts';
  * 생산 유닛 수치 (기획.md 5장).
  * 미네랄은 한 번에 8 (2026-11-24 사용자 확정): 캐는 데 5.5초 + 사령부까지 오가는 시간.
  */
-export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank' | 'fighter' | 'bomber' | 'walker' | 'titan';
+export type TrainableKind = 'worker' | 'rifleman' | 'assault' | 'medic' | 'flamer' | 'scout' | 'tank' | 'fighter' | 'bomber' | 'walker' | 'titan' | MonsterUnitKind;
+/** 침략 모드에서 내가 부리는 괴물 (2026-12-27 사용자 결정: 괴물을 하나하나 골라 부림). 값(mineral 칸)은 식량 */
+export type MonsterUnitKind = 'hunter' | 'brood' | 'ram' | 'spewer' | 'glider' | 'burster';
 export type UnitKind = TrainableKind;
 
 export interface UnitSpec {
@@ -26,6 +28,8 @@ export interface UnitSpec {
   readonly flying?: boolean;
   /** 한 번에 한 기만 (살아 있거나 생산 줄에 있으면 더 못 뽑음, 최종 유닛) */
   readonly unique?: boolean;
+  /** 한 번 치면 둘레를 터뜨리고 죽는다 (침략 모드 자폭형) */
+  readonly explodes?: boolean;
 }
 
 export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
@@ -47,7 +51,20 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   walker: { name: '중장 보행기', mineral: 300, gas: 200, crystal: 25, trainSeconds: 60, supply: 4, maxHp: 400, speed: 2.2, requires: ['advancedLab'] },
   // 최종 유닛 (기획.md 5-1, 11맵부터, 12/26 사용자 확정: 나만 씀). 빠르기는 기획서에 없어 임시
   titan: { name: '강철 거인', mineral: 400, gas: 300, crystal: 75, trainSeconds: 90, supply: 6, maxHp: 800, speed: 1.6, requires: ['advancedLab'], unique: true },
+  // 침략 모드 괴물 (12/27, 값은 식량, 모두 임시). 둥지에서 낳는다. 싸움 수치는 생존형 괴물(data/monsters.ts)을 따름
+  /** 사냥꾼: 일꾼 자리. 들짐승을 잡아 고기를 둥지로 나르고, 괴물 건물을 짓는다 */
+  hunter: { name: '사냥꾼', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 45, speed: 3.2 },
+  brood: { name: '떼거리', mineral: 25, trainSeconds: 10, supply: 1, maxHp: 35, speed: 3.6 },
+  ram: { name: '돌진형', mineral: 100, trainSeconds: 22, supply: 2, maxHp: 140, speed: 2.8, requires: ['den'] },
+  spewer: { name: '침 뱉기', mineral: 75, trainSeconds: 18, supply: 1, maxHp: 55, speed: 2.8, requires: ['den'] },
+  burster: { name: '자폭형', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 40, speed: 4.6, requires: ['den'], explodes: true },
+  glider: { name: '비행형', mineral: 125, trainSeconds: 25, supply: 2, maxHp: 80, speed: 3.6, requires: ['roost'], flying: true },
 };
+
+/** 침략 모드 괴물인지 */
+export function isMonsterUnit(kind: UnitKind): kind is MonsterUnitKind {
+  return kind === 'hunter' || kind === 'brood' || kind === 'ram' || kind === 'spewer' || kind === 'glider' || kind === 'burster';
+}
 
 /** 포격 전차 고정 모드로 바꾸거나 푸는 시간 (초). 그동안 움직이지도 쏘지도 못한다 */
 export const SIEGE_SHIFT_SECONDS = 3;

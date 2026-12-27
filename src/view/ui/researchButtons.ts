@@ -10,8 +10,13 @@ import { COMMAND_HOTKEYS } from './layout.ts';
 import { UPGRADE_SYMBOLS } from './upgradeSymbol.ts';
 
 /** "미네랄 100, 가스 100" (가스가 없으면 미네랄만) */
-export function costLine(cost: Cost): string {
-  const parts = [`미네랄 ${cost.mineral}`];
+/** 첫째 자원의 이름: 침략 모드에서는 식량 (world.stock.mineral 이 식량을 담음) */
+export function mainResourceName(world: World | null): string {
+  return world?.invader ? '식량' : '미네랄';
+}
+
+export function costLine(cost: Cost, world: World | null = null): string {
+  const parts = [`${mainResourceName(world)} ${cost.mineral}`];
   if (cost.gas > 0) parts.push(`가스 ${cost.gas}`);
   if ((cost.crystal ?? 0) > 0) parts.push(`결정 ${cost.crystal}`);
   return parts.join(', ');
@@ -22,7 +27,7 @@ export function shortLine(world: World, cost: Cost): string | null {
   const lines: string[] = [];
   const mineral = Math.ceil(cost.mineral - world.stock.mineral);
   const gas = Math.ceil(cost.gas - world.stock.gas);
-  if (mineral > 0) lines.push(`미네랄이 ${mineral} 모자랍니다`);
+  if (mineral > 0) lines.push(world.invader ? `식량이 ${mineral} 모자랍니다` : `미네랄이 ${mineral} 모자랍니다`);
   if (gas > 0) lines.push(`가스가 ${gas} 모자랍니다`);
   const crystal = Math.ceil((cost.crystal ?? 0) - world.stock.crystal);
   if (crystal > 0) lines.push(`결정이 ${crystal} 모자랍니다`);

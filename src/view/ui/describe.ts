@@ -48,6 +48,11 @@ export function describeOrder(world: World, unit: Unit): string {
     const name = BUILDINGS[b.kind].name;
     return going ? `${name} 지으러 가는 중` : `${name} 짓는 중 ${Math.floor(b.progress * 100)}%`;
   }
+  if (order.type === 'hunt') {
+    if (unit.carry > 0) return '고기를 둥지로 나르는 중';
+    if (unit.engageId !== null) return '들짐승 사냥 중';
+    return going ? '사냥감 찾는 중' : '고기 뜯는 중';
+  }
   if (unit.carry > 0) return CARRY_TEXT[unit.carryKind];
   if (order.type === 'gatherGas') return going ? '가스 뜨러 가는 중' : '가스 뜨는 중';
   const node = world.nodes.find((n) => n.id === order.nodeId);
@@ -56,6 +61,8 @@ export function describeOrder(world: World, unit: Unit): string {
       return going ? '미네랄 캐러 가는 중' : '미네랄 캐는 중';
     case 'debris':
       return going ? '잔해 뒤지러 가는 중' : '잔해 뒤지는 중';
+    case 'carcass':
+      return going ? '고기 뜯으러 가는 중' : '고기 뜯는 중';
     default:
       return '대기 중';
   }
@@ -105,6 +112,18 @@ export function buildingRole(world: World, kind: BuildingKind): string {
       return `결정 광맥 위에 짓습니다. 일꾼 없이 ${CRYSTAL.seconds}초마다 결정 ${CRYSTAL.perHarvest}. 전력 ${BUILDINGS.crystalExtractor.powerUse}, 모자라면 절반 빠르기`;
     case 'advancedLab':
       return '다 지으면 공장에서 중장 보행기를 뽑을 수 있습니다';
+    case 'nest':
+      return `괴물을 낳습니다. 보급 +${BUILDINGS.nest.supply}. 사냥꾼이 나른 고기를 받습니다`;
+    case 'den':
+      return '다 지으면 둥지에서 돌진형·침 뱉기·자폭형을 낳을 수 있습니다';
+    case 'roost':
+      return '다 지으면 둥지에서 비행형을 낳을 수 있습니다';
+    case 'sac':
+      return `보급 +${BUILDINGS.sac.supply}`;
+    case 'purifier':
+      return '다 되면 둘레를 모두 쓸어버리는 장치. 부수면 이깁니다';
+    case 'relay':
+      return '정화 장치에 힘을 보탭니다. 부수면 정화가 늦어집니다';
   }
 }
 
@@ -115,6 +134,8 @@ export function describeNode(_world: World, node: ResourceNode): SelectionText {
       return { title: '미네랄', status: `고갈되지 않습니다\n일꾼이 한 번에 ${WORKER.mineralPerTrip}씩 캡니다` };
     case 'debris':
       return { title: '잔해', status: `일꾼이 뒤지면 미네랄 ${node.amount}이 나옵니다` };
+    case 'carcass':
+      return { title: '고기', status: `사냥꾼이 뜯어 둥지로 나릅니다. 남은 식량 ${Math.ceil(node.amount)}` };
   }
 }
 

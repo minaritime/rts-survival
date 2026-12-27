@@ -13,6 +13,9 @@ import { MAP10_ENEMY, MAP10_ROWS } from '../maps/map10.ts';
 import { MAP11_ENEMY, MAP11_ROWS } from '../maps/map11.ts';
 import { MAP12_ROWS } from '../maps/map12.ts';
 import { MAP13_ENEMY, MAP13_GUARDIAN, MAP13_ROWS } from '../maps/map13.ts';
+import { MAP14_ENEMY, MAP14_INVADER, MAP14_ROWS } from '../maps/map14.ts';
+import type { InvaderPlan } from '../data/invader.ts';
+import { createInvaderHud, type InvaderHud } from './invaderHud.ts';
 import { spawnGuardian } from '../sim/systems/creatures.ts';
 import { enableMeteors } from '../sim/meteor.ts';
 import { enableFlood } from '../sim/flood.ts';
@@ -44,7 +47,16 @@ import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
 import { createStormDraw, type StormDraw } from './stormDraw.ts';
 import { createFinaleDraw, type FinaleDraw } from './finaleDraw.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
-import { AIR_UNLOCKS, CRYSTAL_UNLOCKS, POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
+import {
+  AIR_UNLOCKS,
+  BUILDINGS,
+  CRYSTAL_UNLOCKS,
+  ENEMY_ONLY_BUILDINGS,
+  INVADER_BUILDINGS,
+  POWER_UNLOCKS,
+  STAGE_UNLOCKS,
+  type BuildingKind,
+} from '../data/buildings.ts';
 import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, STAGE11_WAVES, STAGE12_WAVES, type WavePlan } from '../data/monsters.ts';
 import { startWaves } from '../sim/systems/waves.ts';
 import { enableNight } from '../sim/night.ts';
@@ -58,7 +70,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11' | 'stage12' | 'stage13';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11' | 'stage12' | 'stage13' | 'invader';
 
 interface ModeSpec {
   readonly label: string;
@@ -90,6 +102,8 @@ interface ModeSpec {
   readonly finalUnit?: boolean;
   /** 신전 우두머리 자리 (13맵). 잡아야 이긴다 */
   readonly guardian?: { readonly x: number; readonly y: number };
+  /** 침략 모드 (12/27): 내가 괴물 편. 괴물 건물만 열리고 사람 편 건물은 모두 잠김 */
+  readonly invader?: InvaderPlan;
 }
 
 /** 마지막 판(13맵)을 이기면 결과 창 위에 띄우는 짧은 엔딩 (12/27 사용자 선택) */
@@ -101,6 +115,11 @@ const ENDING: readonly string[] = [
 
 /** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS), 전력 단계(POWER_UNLOCKS, 5맵부터), 비행 단계(AIR_UNLOCKS, 6맵부터) */
 const FIRST_LOCKS: readonly BuildingKind[] = [...STAGE_UNLOCKS, ...POWER_UNLOCKS, ...AIR_UNLOCKS, ...CRYSTAL_UNLOCKS];
+/** 침략 모드에서 잠긴 건물: 괴물 건물 말고 전부 */
+const HUMAN_BUILDINGS: readonly BuildingKind[] = (Object.keys(BUILDINGS) as BuildingKind[]).filter((k) => !INVADER_BUILDINGS.includes(k));
+/** 생존형·섬멸형에서는 괴물 건물과 적 전용 건물을 늘 잠근다 */
+const MONSTER_LOCKS: readonly BuildingKind[] = [...INVADER_BUILDINGS, ...ENEMY_ONLY_BUILDINGS];
+
 /** 2~4맵: 전력·비행·결정 단계가 잠김 */
 const GAS_LOCKS: readonly BuildingKind[] = [...POWER_UNLOCKS, ...AIR_UNLOCKS, ...CRYSTAL_UNLOCKS];
 
@@ -119,6 +138,7 @@ const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   stage11: { label: '11 화산', title: '11스테이지 화산: 괴물을 견디며 적 기지 둘을 부수십시오', map: 'map11', rows: MAP11_ROWS, enemy: MAP11_ENEMY, waves: STAGE11_WAVES, locked: [], fog: true, night: false, drought: true, meteor: true, finalUnit: true, research: ['meteorDetection'] },
   stage12: { label: '12 폐광', title: '12스테이지 폐광: 22분을 버티십시오', map: 'map12', rows: MAP12_ROWS, enemy: null, waves: STAGE12_WAVES, locked: [], fog: true, night: true, meteor: true, research: ['bunkerExpansion'] },
   stage13: { label: '13 폐허', title: '13스테이지 폐허: 적 기지 셋과 신전 우두머리를 쓰러뜨리십시오', map: 'map13', rows: MAP13_ROWS, enemy: MAP13_ENEMY, waves: null, locked: [], fog: true, night: true, storm: true, meteor: true, finalUnit: true, guardian: MAP13_GUARDIAN },
+  invader: { label: '침략', title: '침략: 정화 장치가 완성되기 전에 부수십시오', map: 'map14', rows: MAP14_ROWS, enemy: MAP14_ENEMY, waves: null, locked: HUMAN_BUILDINGS, fog: true, night: false, invader: MAP14_INVADER },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -137,6 +157,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '11') return 'stage11';
   if (stage === '12') return 'stage12';
   if (stage === '13') return 'stage13';
+  if (stage === 'invader') return 'invader';
   return undefined;
 }
 
@@ -169,6 +190,7 @@ export class GameScene extends Phaser.Scene {
   private finaleDraw!: FinaleDraw;
   private resultDialog!: ResultDialog;
   private enemyHud!: EnemyHud;
+  private invaderHud!: InvaderHud;
   private pings!: Pings;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private zoom!: ZoomControl;
@@ -200,10 +222,10 @@ export class GameScene extends Phaser.Scene {
     this.cameraTravelTiles = 0;
     this.playMs = 0;
     const spec = MODES[this.mode];
-    this.world = createWorld(parseMap(spec.rows), seedForGame(), spec.enemy);
+    this.world = createWorld(parseMap(spec.rows), seedForGame(), spec.enemy, true, spec.invader ?? null);
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
     this.world.tutorialRules = this.mode === 'tutorial';
-    this.world.lockedBuildings = new Set(spec.locked);
+    this.world.lockedBuildings = new Set(spec.invader ? spec.locked : [...spec.locked, ...MONSTER_LOCKS]);
     this.world.lockedUpgrades = new Set(UPGRADE_KINDS.filter((k) => UPGRADES[k].stageOnly && !(spec.research ?? []).includes(k)));
     this.world.lockedUnits = new Set(spec.finalUnit ? [] : ['titan']);
     if (spec.night) enableNight(this.world);
@@ -298,6 +320,8 @@ export class GameScene extends Phaser.Scene {
     );
     this.enemyHud = createEnemyHud(this, this.minimap.camera);
     this.enemyHud.layout(this.scale.width, this.scale.height);
+    this.invaderHud = createInvaderHud(this, this.minimap.camera);
+    this.invaderHud.layout(this.scale.width, this.scale.height);
     const stages = (Object.keys(MODES) as GameMode[]).map((m) => ({
       label: MODES[m].label,
       current: m === this.mode,
@@ -337,6 +361,7 @@ export class GameScene extends Phaser.Scene {
     this.waveAlert.update(this.world, time);
     this.stormDraw.update(this.world, time);
     this.enemyHud.update(this.world);
+    this.invaderHud.update(this.world, time);
     this.resultDialog.update(this.world, cursorPoint(this.cursor));
     // 버텼다: 그 판의 장치가 켜지고 괴물을 쓸어 낸다 (sim/finale.ts)
     this.finaleDraw.update(this.world, time);
@@ -390,6 +415,7 @@ export class GameScene extends Phaser.Scene {
     this.stageDialog.layout(width, height);
     this.waveAlert.layout(width, height);
     this.enemyHud.layout(width, height);
+    this.invaderHud.layout(width, height);
     this.resultDialog.layout(width, height);
   }
 }

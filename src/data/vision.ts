@@ -19,6 +19,13 @@ export const UNIT_SIGHT: Readonly<Record<UnitKind, number>> = {
   /** 중장 보행기 (12/26 임시) */
   walker: 9,
   titan: 10,
+  /** 침략 모드 괴물 (12/27 임시) */
+  hunter: 7,
+  brood: 7,
+  ram: 7,
+  spewer: 8,
+  glider: 10,
+  burster: 6,
 };
 
 export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
@@ -41,6 +48,13 @@ export const BUILDING_SIGHT: Readonly<Record<BuildingKind, number>> = {
   airfield: 7,
   crystalExtractor: 6,
   advancedLab: 6,
+  // 침략 모드 (12/27 임시)
+  nest: 9,
+  den: 6,
+  roost: 6,
+  sac: 5,
+  purifier: 8,
+  relay: 7,
 };
 
 /** 스스로 빛을 내 밤에도 시야가 줄지 않는 건물 (기획.md 9장: 밤의 대응 = 감지탑) */

@@ -22,6 +22,7 @@ import air  # noqa: E402
 import glacier  # noqa: E402
 import volcano  # noqa: E402
 import ruins  # noqa: E402
+import invader  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -196,6 +197,19 @@ JOBS = {
                                         frame_tiles=4.0, scale=1.6),
     'guardian': lambda out, n: directional(out, n, ruins.guardian, pose=models.pose_crawl, frames=1 + WALK_FRAMES,
                                            frame_tiles=4.0, scale=1.3),
+    # 침략 모드 (invader.py): 사냥꾼, 괴물 건물(2x2 = 3x4칸 그림, 3x3 = 4x6칸), 고치, 적 전용 정화 장치(4x4 = 5x7칸)·중계탑
+    'hunter': lambda out, n: directional(out, n, invader.hunter, pose=models.pose_crawl, frames=1 + WALK_FRAMES,
+                                         scale=1.75),
+    'nest': lambda out, n: static(out, n, invader.nest, frame_tiles=4.0, frame_height=6.0, stretch=True),
+    'den': lambda out, n: static(out, n, invader.den, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'roost': lambda out, n: static(out, n, invader.roost, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'sac': lambda out, n: static(out, n, invader.sac, frame_tiles=3.0, frame_height=4.0, stretch=True),
+    'cocoon_2': lambda out, n: static(out, n, lambda r: invader.cocoon(r, 2.0), frame_tiles=3.0, frame_height=4.0,
+                                      stretch=True),
+    'cocoon_3': lambda out, n: static(out, n, lambda r: invader.cocoon(r, 3.0), frame_tiles=4.0, frame_height=6.0,
+                                      stretch=True),
+    'purifier': lambda out, n: static(out, n, invader.purifier, frame_tiles=5.0, frame_height=7.0, stretch=True),
+    'relay': lambda out, n: static(out, n, invader.relay, frame_tiles=3.0, frame_height=4.0, stretch=True),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy
@@ -207,6 +221,8 @@ ENEMY_NAMES = [
     'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun',
     # 10맵부터 거울 적이 쓰는 비행장·결정 (12/26)
     'airfield', 'crystal_extractor', 'advanced_lab', 'walker',
+    # 침략 모드의 적 전용 건물 (12/27)
+    'purifier', 'relay',
 ]
 
 

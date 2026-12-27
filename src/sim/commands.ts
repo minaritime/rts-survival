@@ -13,6 +13,8 @@ import { findPathNextToRect, inRect, type TileRect } from './path.ts';
 import { addBuilding, buildingAt, isFord, removeBuilding, creatureAt, findUnit, isWalkable, siteTiles, nodeAt, stockOf, unitAt, type World } from './world.ts';
 import { canAfford, costOf, pay, refund } from './cost.ts';
 import { enqueue, issue, reorder, willQueue } from './orderQueue.ts';
+import { commandHunt } from './systems/hunt.ts';
+import { nearestHerd } from './invader.ts';
 
 /**
  * 플레이어 명령. 화면은 마우스·키보드를 이 함수들로만 sim 에 전한다.
@@ -333,6 +335,18 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
     .map((id) => findUnit(world, id))
     .filter((u): u is Unit => u !== undefined && u.hp > 0 && u.owner === 'player');
   if (units.length === 0) return buildings.length > 0;
+  // 침략 모드: 들짐승이나 고기를 찍으면 사냥꾼은 그 무리를 사냥하고, 나머지는 들짐승을 공격하거나 그쪽으로 걸어감
+  const herd = herdAt(world, tile);
+  if (herd !== null) {
+    const hunters = units.filter((u) => u.kind === 'hunter').map((u) => u.id);
+    const rest = units.filter((u) => u.kind !== 'hunter').map((u) => u.id);
+    let any = hunters.length > 0 && commandHunt(world, hunters, herd, queue);
+    if (rest.length > 0) {
+      const prey = creatureAt(world, tile.x, tile.y);
+      any = (prey ? commandAttack(world, rest, prey.id, queue) : commandMove(world, rest, tile, queue)) || any;
+    }
+    return any || buildings.length > 0;
+  }
   // 괴물·적 유닛·적 건물이면 모두 공격
   const foeId = creatureAt(world, tile.x, tile.y)?.id ?? unitAt(world, tile.x, tile.y, 'enemy')?.id ?? enemyBuildingAt(world, tile);
   if (foeId !== undefined) return commandAttack(world, units.map((u) => u.id), foeId, queue) || buildings.length > 0;
@@ -373,6 +387,14 @@ export function commandSmart(world: World, unitIds: readonly number[], tile: Poi
   if (damaged && doerIds.length > 0) any = commandRepair(world, doerIds, damaged.id, queue) || any;
   if (hurtVehicle && doerIds.length > 0) any = commandRepair(world, doerIds, hurtVehicle.id, queue) || any;
   return any || buildings.length > 0;
+}
+
+/** 이 칸의 들짐승이나 고기가 속한 무리 (침략 모드). 아니면 null */
+function herdAt(world: World, tile: Point): number | null {
+  const prey = creatureAt(world, tile.x, tile.y);
+  if (prey && prey.herd !== null) return prey.herd;
+  const node = nodeAt(world, tile.x, tile.y);
+  return node?.kind === 'carcass' ? nearestHerd(world, node) : null;
 }
 
 function enemyBuildingAt(world: World, tile: Point): number | undefined {

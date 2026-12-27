@@ -120,8 +120,12 @@ export function createResultDialog(
       title.setText(won ? '승리' : '패배').setColor(won ? '#ffd666' : COLOR.danger);
       stats[0]!.text.setText(formatClock(elapsedSeconds(world)));
       // 섬멸형: 잡은 괴물 대신 잡은 적 유닛 (적 소총병 그림)
-      const versus = world.objective === 'annihilate';
+      // 침략: 잡은 적 유닛, 잃은 것은 내 괴물·괴물 건물 그림
+      const invade = world.objective === 'invade';
+      const versus = world.objective === 'annihilate' || invade;
       stats[1]!.icon!.setTexture(versus ? iconKey('rifleman', true) : iconKey('swarm')).setDisplaySize(30, 30);
+      stats[2]!.icon!.setTexture(iconKey(invade ? 'brood' : 'rifleman')).setDisplaySize(30, 30);
+      stats[3]!.icon!.setTexture(iconKey(invade ? 'nest' : 'barracks')).setDisplaySize(30, 30);
       stats[1]!.text.setText(String(versus ? world.stats.enemyUnitsKilled : world.stats.monstersKilled));
       stats[2]!.text.setText(String(world.stats.unitsLost));
       stats[3]!.text.setText(String(world.stats.buildingsLost));

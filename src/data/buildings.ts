@@ -19,7 +19,14 @@ export type BuildingKind =
   | 'aaGun'
   | 'airfield'
   | 'crystalExtractor'
-  | 'advancedLab';
+  | 'advancedLab'
+  // 침략 모드 (12/27): 내 괴물 건물 넷 + 적의 정화 장치·중계탑
+  | 'nest'
+  | 'den'
+  | 'roost'
+  | 'sac'
+  | 'purifier'
+  | 'relay';
 
 export interface BuildingSpec {
   readonly name: string;
@@ -56,6 +63,8 @@ export interface BuildingSpec {
   readonly power?: number;
   /** 다 지은 뒤 전력을 이만큼 쓴다. 모자라면 쓰는 건물이 절반 빠르기 (기획.md 4-1) */
   readonly powerUse?: number;
+  /** 일꾼·사냥꾼이 캔 것을 내려놓는 곳 (사령부, 둥지) */
+  readonly depot?: boolean;
 }
 
 export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
@@ -71,6 +80,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
     supply: 10,
     minResourceDistance: 3,
     trains: ['worker'],
+    depot: true,
   },
   supplyDepot: {
     name: '보급고',
@@ -162,7 +172,35 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   },
   /** 고등 연구소 (기획.md 6장: 150+150, 전력 3, 체력 700, 60초, 비행장 필요): 중장 보행기 조건 (12/26 사용자 결정으로 9맵에서 바로 엶). 크기는 다른 연구소와 같은 2x2 */
   advancedLab: { name: '고등 연구소', width: 2, height: 2, mineral: 150, gas: 150, buildSeconds: 60, maxHp: 700, requires: ['airfield'], powerUse: 3 },
+  // ── 침략 모드 (2026-12-27, 값은 식량, 모두 임시) ──
+  /** 둥지: 사령부 자리. 괴물을 낳고 사냥꾼이 나른 고기를 받는다 */
+  nest: {
+    name: '둥지',
+    width: 3,
+    height: 3,
+    mineral: 300,
+    buildSeconds: 60,
+    maxHp: 1500,
+    supply: 10,
+    trains: ['brood', 'hunter', 'ram', 'spewer', 'burster', 'glider'],
+    depot: true,
+  },
+  /** 진화 굴: 돌진형·침 뱉기·자폭형을 낳게 한다 */
+  den: { name: '진화 굴', width: 2, height: 2, mineral: 150, buildSeconds: 40, maxHp: 600, requires: ['nest'] },
+  /** 날개 굴: 비행형을 낳게 한다 */
+  roost: { name: '날개 굴', width: 2, height: 2, mineral: 200, buildSeconds: 50, maxHp: 600, requires: ['den'] },
+  /** 알주머니: 보급 자리 */
+  sac: { name: '알주머니', width: 2, height: 2, mineral: 75, buildSeconds: 20, maxHp: 300, supply: 8, requires: ['nest'] },
+  /** 적의 정화 장치: 처음부터 공사 중으로 서 있고, 다 되면 내가 진다 (sim/invader.ts). 부수면 이긴다 */
+  purifier: { name: '정화 장치', width: 4, height: 4, mineral: 0, buildSeconds: 1, maxHp: 3000 },
+  /** 적의 중계탑: 정화 장치에 힘을 보낸다. 부수면 완성이 늦어진다 */
+  relay: { name: '중계탑', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 500, requires: ['commandCenter'] },
 };
+
+/** 침략 모드에서 사냥꾼이 짓는 건물. 다른 판에서는 잠기고, 침략 모드에서는 이것 말고 모두 잠긴다 */
+export const INVADER_BUILDINGS: readonly BuildingKind[] = ['nest', 'den', 'roost', 'sac'];
+/** 아무 판에서도 내가 못 짓는 건물 (적 전용) */
+export const ENEMY_ONLY_BUILDINGS: readonly BuildingKind[] = ['purifier', 'relay'];
 
 /** 벙커에 탄 보병은 사거리가 이만큼 는다 (기획.md 6장) */
 export const BUNKER_RANGE_BONUS = 1;

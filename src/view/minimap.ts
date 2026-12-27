@@ -5,8 +5,9 @@ import { waveWarning } from '../sim/systems/waves.ts';
 import { elapsedSeconds, type World } from '../sim/world.ts';
 import type { ScreenPoint } from './coords.ts';
 import { PALETTE } from './palette.ts';
+import { MINIMAP_SIZE } from './ui/layout.ts';
 
-/** 미니맵 한 칸의 크기 (픽셀) */
+/** 미니맵 한 칸의 크기 (픽셀). 64x48 보다 큰 지도(침략 80x60)는 미니맵 자리(MINIMAP_SIZE)에 맞게 줄인다 */
 const MINIMAP_TILE = 3;
 const MARGIN = 12;
 
@@ -58,8 +59,9 @@ export function createMinimap(
   isActive: () => boolean,
   isTargeting: () => boolean,
 ): Minimap {
-  const width = tilesWide * MINIMAP_TILE;
-  const height = tilesHigh * MINIMAP_TILE;
+  const tilePx = Math.min(MINIMAP_TILE, MINIMAP_SIZE.width / tilesWide, MINIMAP_SIZE.height / tilesHigh);
+  const width = Math.round(tilesWide * tilePx);
+  const height = Math.round(tilesHigh * tilePx);
   const zoom = width / worldWidth;
 
   const camera = scene.cameras
@@ -99,8 +101,9 @@ export function createMinimap(
       dots.fillStyle(u.owner === 'enemy' ? 0xff7875 : 0x52c41a, 1);
       dots.fillRect((u.x - 0.6) * T, (u.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
-    dots.fillStyle(0xff4d4f, 1);
     for (const c of world.creatures) {
+      // 들짐승(침략 모드)은 괴물이 아니라 사냥감이라 옅은 황토색
+      dots.fillStyle(c.herd !== null ? 0xd4b483 : 0xff4d4f, 1);
       if (c.hp > 0 && isVisibleAt(world, c.x, c.y)) dots.fillRect((c.x - 0.6) * T, (c.y - 0.6) * T, 1.7 * T, 1.7 * T);
     }
   };

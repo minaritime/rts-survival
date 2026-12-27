@@ -104,6 +104,14 @@ const ADVANCED_BUTTONS: typeof BUILD_BUTTONS = [
   { row: 1, col: 3, kind: 'advancedLab' },
 ];
 
+/** 침략 모드 사냥꾼의 건물 (쪽 하나): 둥지 C, 영양 주머니 V, 진화 굴 B, 횃대 X */
+const INVADER_BUILD_BUTTONS: typeof BUILD_BUTTONS = [
+  { row: 2, col: 2, kind: 'nest' },
+  { row: 2, col: 3, kind: 'sac' },
+  { row: 2, col: 4, kind: 'den' },
+  { row: 2, col: 1, kind: 'roost' },
+];
+
 function pageButton(to: BuildPage): CommandButton {
   const title = to === 'advanced' ? '고급 건물 (T)' : '기본 건물 (T)';
   const names = (to === 'advanced' ? ADVANCED_BUTTONS : BUILD_BUTTONS).map((b) => BUILDINGS[b.kind].name).join(', ');
@@ -130,6 +138,13 @@ const TRAIN_BUTTONS: Readonly<Record<TrainableKind, { readonly row: number; read
   bomber: { row: 1, col: 1 },
   walker: { row: 1, col: 2 },
   titan: { row: 1, col: 3 },
+  // 침략 모드 둥지: 떼거리 A, 사냥꾼 S, 돌진형 D, 침 뱉기 F, 자폭형 G, 비행형 Q
+  brood: { row: 1, col: 0 },
+  hunter: { row: 1, col: 1 },
+  ram: { row: 1, col: 2 },
+  spewer: { row: 1, col: 3 },
+  burster: { row: 1, col: 4 },
+  glider: { row: 0, col: 0 },
 };
 
 const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
@@ -144,6 +159,12 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   bomber: `땅만 범위로 폭격하는 비행 유닛. 공격 ${UNIT_ATTACK.bomber.damage}, 사거리 ${UNIT_ATTACK.bomber.range}, ${UNIT_ATTACK.bomber.cooldown}초마다\n폭풍에는 내려앉습니다`,
   walker: `중장 보행 병기. 공격 ${UNIT_ATTACK.walker.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.walker.range}, 땅과 공중 모두`,
   titan: `최종 병기. 공격 ${UNIT_ATTACK.titan.damage} 범위, 사거리 ${UNIT_ATTACK.titan.range}, 땅만\n한 번에 한 기만 둘 수 있습니다`,
+  hunter: `들짐승을 잡아 고기를 둥지로 나르고, 괴물 건물을 짓습니다. 공격 ${UNIT_ATTACK.hunter.damage}`,
+  brood: `싸고 빠른 떼. 공격 ${UNIT_ATTACK.brood.damage}, 붙어서 싸웁니다`,
+  ram: `단단한 돌격 괴물. 체력 ${UNITS.ram.maxHp}, 공격 ${UNIT_ATTACK.ram.damage}, 건물에 ${UNIT_ATTACK.ram.buildingFactor}배`,
+  spewer: `멀리서 산을 뱉습니다. 공격 ${UNIT_ATTACK.spewer.damage}, 사거리 ${UNIT_ATTACK.spewer.range}`,
+  burster: `적에게 닿으면 터져 둘레를 함께 부수고 죽습니다. 공격 ${UNIT_ATTACK.burster.damage} 범위`,
+  glider: `벽을 넘어 날아갑니다. 공격 ${UNIT_ATTACK.glider.damage}, 사거리 ${UNIT_ATTACK.glider.range}, 땅만\n대공포와 소총병에게 맞습니다`,
 };
 
 const ATTACK: CommandButton = {
@@ -172,7 +193,7 @@ function buildButton(row: number, col: number, kind: BuildingKind, world: World)
   const missing = missingRequirement(world, kind);
   const cost = costOf(spec);
   const short = shortLine(world, cost);
-  const lines = [`${costLine(cost)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(world, kind)];
+  const lines = [`${costLine(cost, world)}, 짓는 시간 ${spec.buildSeconds}초`, buildingRole(world, kind)];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 지을 수 있습니다`);
   else if (short) lines.push(short);
   return {
@@ -197,7 +218,7 @@ function trainButton(kind: TrainableKind, buildings: readonly Building[], world:
   const full = buildings.every((b) => b.trainQueue.length >= PRODUCTION_QUEUE_MAX);
   const missing = missingUnitRequirement(world, kind);
   const taken = uniqueTaken(world, kind);
-  const lines = [`${costLine(cost)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
+  const lines = [`${costLine(cost, world)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
 장갑 ${ARMOR_NAME[UNIT_ARMOR[kind]]}`];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 뽑을 수 있습니다`);
   else if (taken) lines.push('이미 한 기가 있습니다');
@@ -274,7 +295,7 @@ function unloadButton(bunkers: readonly Building[]): CommandButton {
 }
 
 /** 짓는 중인 건물 취소 (B). 여럿 골랐으면 모두 */
-function cancelBuildButton(buildings: readonly Building[]): CommandButton {
+function cancelBuildButton(buildings: readonly Building[], world: World): CommandButton {
   const refund = buildings.reduce((sum, b) => sum + Math.floor(BUILDINGS[b.kind].mineral * BUILD_CANCEL_REFUND), 0);
   const refundGas = buildings.reduce((sum, b) => sum + Math.floor((BUILDINGS[b.kind].gas ?? 0) * BUILD_CANCEL_REFUND), 0);
   return {
@@ -282,7 +303,7 @@ function cancelBuildButton(buildings: readonly Building[]): CommandButton {
     col: 4,
     symbol: 'cancel',
     enabled: true,
-    tooltip: { title: '짓기 취소 (B)', status: `짓기를 멈추고 ${costLine({ mineral: refund, gas: refundGas })}을 돌려받습니다 (${Math.round(BUILD_CANCEL_REFUND * 100)}%)` },
+    tooltip: { title: '짓기 취소 (B)', status: `짓기를 멈추고 ${costLine({ mineral: refund, gas: refundGas }, world)}을 돌려받습니다 (${Math.round(BUILD_CANCEL_REFUND * 100)}%)` },
     run: (ctx) => {
       for (const b of buildings) commandCancelBuild(ctx.world, b.id);
     },
@@ -303,6 +324,10 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
     const hasCrystals = world.map.features.crystals.length > 0;
     const isOpen = (b: { readonly kind: BuildingKind }): boolean =>
       (hasGeysers || !BUILDINGS[b.kind].onGeyser) && (hasCrystals || !BUILDINGS[b.kind].onCrystal) && !world.lockedBuildings.has(b.kind);
+    if (world.invader) {
+      const nests = INVADER_BUILD_BUTTONS.filter(isOpen).map((b) => buildButton(b.row, b.col, b.kind, world));
+      return [ATTACK, STOP, HOLD, ...nests];
+    }
     const advanced = ADVANCED_BUTTONS.filter(isOpen);
     const onAdvanced = page === 'advanced' && advanced.length > 0;
     const shown = onAdvanced ? advanced : BUILD_BUTTONS.filter(isOpen);
@@ -314,7 +339,7 @@ export function commandsFor(world: World, selected: ReadonlySet<number>, page: B
     return tanks.length > 0 ? [ATTACK, STOP, HOLD, siegeButton(tanks)] : [ATTACK, STOP, HOLD];
   }
   const unfinished = world.buildings.filter((b) => selected.has(b.id) && !b.complete && b.owner === 'player');
-  if (unfinished.length > 0) return [cancelBuildButton(unfinished)];
+  if (unfinished.length > 0) return [cancelBuildButton(unfinished, world)];
   const first = world.buildings.find((b) => selected.has(b.id) && b.complete && b.owner === 'player');
   if (!first) return [];
   const same = world.buildings.filter((b) => selected.has(b.id) && b.complete && b.kind === first.kind && b.owner === 'player');

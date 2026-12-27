@@ -10,6 +10,8 @@ import { forgetProvoker, provoker } from './provoke.ts';
 import { collideCrowd, collideUnitsWithMonsters, spreadAirborne, trackBlocked } from './spacing.ts';
 import { canStepToward, skipPassedWaypoints } from '../steering.ts';
 import { stormSpeed } from '../storm.ts';
+import { nextRandom } from '../random.ts';
+import { roamSpot } from '../invader.ts';
 
 /**
  * 괴물의 움직임 (기획.md 8-1). 생존형에서는 내 것만 노린다.
@@ -324,6 +326,10 @@ export function stepCreatures(world: World, dt: number, now: number): void {
     c.cooldown = Math.max(0, c.cooldown - dt);
     // 끝 연출(sim/finale.ts): 장치가 켜지면 괴물은 그 자리에 얼어붙어 물결을 기다린다 (버틴 뒤에 지지 않게)
     if (c.hp <= 0 || world.finale) continue;
+    if (c.herd !== null) {
+      stepGrazer(world, c, dt, now);
+      continue;
+    }
     if (c.home) {
       stepGuardian(world, c, c.home, dt, now);
       continue;
@@ -332,6 +338,21 @@ export function stepCreatures(world: World, dt: number, now: number): void {
   }
   spreadMonsters(world, dt);
 }
+
+/** 들짐승 (침략 모드): 무리 자리 둘레를 천천히 떠돌다 가끔 멈춰 풀을 뜯는다 */
+function stepGrazer(world: World, c: Creature, dt: number, now: number): void {
+  const home = world.invader?.plan.herds[c.herd!];
+  if (!home) return;
+  if (c.path.length === 0 && now >= c.repathAt) {
+    c.repathAt = now + GRAZE_PAUSE[0] + nextRandom(world) * (GRAZE_PAUSE[1] - GRAZE_PAUSE[0]);
+    const to = roamSpot(world, home);
+    if (to) c.path = findPath((x, y) => isWalkable(world, x, y), tileOf(c), to) ?? [];
+  }
+  walkCreature(world, c, CREATURES[c.kind].speed * stormSpeed(world) * dt);
+}
+
+/** 들짐승이 한 자리에서 쉬는 시간 (초, 이 사이 난수) */
+const GRAZE_PAUSE = [2, 6] as const;
 
 /** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {

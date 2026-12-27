@@ -49,6 +49,8 @@ export function homeArmy(world: World, enemy: EnemyState): Unit[] {
 export function planFirstAttack(world: World, enemy: EnemyState): void {
   enemy.waveSize = between(world, ENEMY_ATTACK.firstWave);
   setAttackTime(world, enemy, between(world, ENEMY_ATTACK.firstEarliest));
+  // 지키기만 하는 적 (침략 모드): 병력은 모으되 보내지 않는다
+  if (enemy.plan.defendOnly) enemy.nextAttackAt = Infinity;
 }
 
 function setAttackTime(world: World, enemy: EnemyState, earliest: number): void {

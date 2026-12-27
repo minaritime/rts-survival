@@ -79,6 +79,8 @@ export interface EnemyPlan {
   readonly depotSlots: readonly { readonly x: number; readonly y: number }[];
   /** 넓혀 갈 사령부 자리 (가까운 것부터). 곁에 미네랄 무리가 있다 */
   readonly expansions: readonly { readonly x: number; readonly y: number }[];
+  /** 쳐들어오지 않고 지키기만 한다 (침략 모드, 12/27 사용자: 적이 쳐들어오면 종족만 바뀐 것). 처음 포탑 없이 시작해도 됨 */
+  readonly defendOnly?: boolean;
 }
 
 /**

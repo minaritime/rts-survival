@@ -29,6 +29,8 @@ import { NIGHT } from '../../data/environment.ts';
 import { CREATURES } from '../../data/monsters.ts';
 import { ENEMY_HIT_MEMORY } from '../../data/enemy.ts';
 import { isUnderpowered, LOW_POWER_SPEED } from '../power.ts';
+import { isShielded, onEnemyBuildingLost, onEnemyUnitLost } from '../invader.ts';
+import { leaveCarcass } from './hunt.ts';
 
 /**
  * 전투 (기획.md 3·5·6장 수치, data/combat.ts).
@@ -50,7 +52,11 @@ export function withinRange(spec: AttackSpec, distance: number): boolean {
 
 /** 공격 한 번: 피해를 주고 화면 효과를 남긴다 */
 export function strike(world: World, from: Point, target: Unit | Building | Creature, spec: AttackSpec, isBuilding: boolean): void {
+  // 침략 모드 보호막 (처음 몇 분): 안의 적은 밖에서 때려도 안 다친다
+  if (isUnit(from) && from.owner === 'player' && 'owner' in target && target.owner === 'enemy' && shieldCovers(world, target)) return;
   hit(world, from, target, spec, isBuilding);
+  // 침략 모드 자폭형: 한 번 치면 터져 죽는다
+  if (isUnit(from) && UNITS[from.kind].explodes) from.hp = 0;
   noteEnemyHit(world, from, target);
   if (!isBuilding && !('width' in target) && isFighter(from)) provoke(world, from, target);
   const to = 'width' in target ? { x: target.x + (target.width - 1) / 2, y: target.y + (target.height - 1) / 2 } : target;
@@ -170,9 +176,15 @@ export function armorOf(target: Unit | Building | Creature): ArmorType {
   return CREATURE_ARMOR[target.kind];
 }
 
-/** 살아 있는 괴물 */
+/** 살아 있는 괴물 (들짐승은 빼고: 아무도 스스로 노리지 않음. 사냥·공격 명령으로만 친다) */
 function liveMonsters(world: World): Creature[] {
-  return world.creatures.filter((c) => c.hp > 0);
+  return world.creatures.filter((c) => c.hp > 0 && CREATURES[c.kind].wild !== true);
+}
+
+/** 보호막이 이 적 유닛·건물을 덮는지 (건물은 한가운데로) */
+function shieldCovers(world: World, target: Unit | Building | Creature): boolean {
+  if (!world.invader) return false;
+  return 'width' in target ? isShielded(world, target.x + (target.width - 1) / 2, target.y + (target.height - 1) / 2) : isShielded(world, target.x, target.y);
 }
 
 /** 움직이는 싸움 상대: 괴물 또는 다른 편 유닛 */
@@ -258,9 +270,9 @@ function isBuilding(t: Mobile | Building): t is Building {
 
 /**
  * 상대에게 다가가 사거리 안이면 쏜다.
- * 쫓아갈 길이 없으면 false (상대를 놓아 줌).
+ * 쫓아갈 길이 없으면 false (상대를 놓아 줌). 사냥꾼의 사냥도 쓴다 (hunt.ts)
  */
-function engage(world: World, unit: Unit, target: Mobile): boolean {
+export function engage(world: World, unit: Unit, target: Mobile): boolean {
   const spec = weaponOf(unit);
   if (!spec || !canStrike(spec, target)) return false;
   const d = Math.hypot(target.x - unit.x, target.y - unit.y);
@@ -368,7 +380,7 @@ function acquire(world: World, unit: Unit): boolean {
 
 /** 가만히 있는 유닛: 가까이 온 괴물과 싸운다 (일꾼은 일하는 유닛이라 알아서 싸우지 않음) */
 export function stepIdleGuard(world: World, unit: Unit): void {
-  if (unit.kind === 'worker') return;
+  if (unit.kind === 'worker' || unit.kind === 'hunter') return;
   if (unit.kind === 'medic') {
     stepMedic(world, unit, TICK_SECONDS);
     return;
@@ -498,7 +510,10 @@ export function removeDead(world: World): void {
     if (u.hp > 0) continue;
     world.units.splice(i, 1);
     if (u.owner === 'player') world.stats.unitsLost += 1;
-    else world.stats.enemyUnitsKilled += 1;
+    else {
+      world.stats.enemyUnitsKilled += 1;
+      onEnemyUnitLost(world, u.kind);
+    }
   }
   let lostBuilding = false;
   for (const b of [...world.buildings]) {
@@ -510,7 +525,10 @@ export function removeDead(world: World): void {
     if (b.owner === 'player') {
       world.stats.buildingsLost += 1;
       lostBuilding = true;
-    } else world.stats.enemyBuildingsDestroyed += 1;
+    } else {
+      world.stats.enemyBuildingsDestroyed += 1;
+      onEnemyBuildingLost(world, b);
+    }
   }
   if (lostBuilding && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'player')) world.outcome = 'defeat';
   // 13맵: 신전 우두머리도 잡아야 이긴다
@@ -522,6 +540,8 @@ export function removeDead(world: World): void {
     const c = world.creatures[i]!;
     if (c.hp > 0) continue;
     world.creatures.splice(i, 1);
-    if (!c.spent) world.stats.monstersKilled += 1;
+    // 들짐승은 고기를 남긴다 (침략 모드 사냥, systems/hunt.ts). 잡은 괴물 수에는 안 셈
+    if (CREATURES[c.kind].wild) leaveCarcass(world, c);
+    else if (!c.spent) world.stats.monstersKilled += 1;
   }
 }

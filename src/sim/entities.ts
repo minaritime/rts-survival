@@ -2,6 +2,7 @@ import { BUILDINGS, type BuildingKind } from '../data/buildings.ts';
 import { attackOf, SIEGE_ATTACK, type AttackSpec } from '../data/combat.ts';
 import { CREATURES, type CreatureKind } from '../data/monsters.ts';
 import { DEBRIS } from '../data/resources.ts';
+import { HUNT } from '../data/invader.ts';
 import { UNITS, type TrainableKind, type UnitKind } from '../data/units.ts';
 import type { Point } from './grid.ts';
 
@@ -27,7 +28,9 @@ export type Order =
   /** 다친 내 차량을 미네랄을 써서 고친다 */
   | { readonly type: 'repairUnit'; readonly unitId: number }
   /** 벙커에 타러 간다 (보병만) */
-  | { readonly type: 'board'; readonly buildingId: number };
+  | { readonly type: 'board'; readonly buildingId: number }
+  /** 사냥 (침략 모드 사냥꾼): 그 무리의 들짐승을 잡아 고기를 둥지로 나르기를 되풀이 (systems/hunt.ts) */
+  | { readonly type: 'hunt'; readonly herd: number };
 
 /**
  * 건물. (x, y) 는 왼쪽 위 칸, width x height 칸을 차지한다.
@@ -123,7 +126,7 @@ export interface Unit {
   orderQueue: Order[];
   /** 일꾼이 들고 있는 양 (사령부에 내려놓으면 0) */
   carry: number;
-  /** 들고 있는 것: 미네랄 또는 가스 */
+  /** 들고 있는 것: 미네랄(침략 모드 사냥꾼이면 고기) 또는 가스 */
   carryKind: 'mineral' | 'gas';
   /** 다시 쏘기까지 남은 초 */
   cooldown: number;
@@ -148,8 +151,8 @@ export interface Unit {
   landed: boolean;
 }
 
-/** debris = 잔해 (일꾼이 뒤지면 미네랄이 한 번에 들어옴) */
-export type NodeKind = 'mineral' | 'debris';
+/** debris = 잔해 (일꾼이 뒤지면 미네랄이 한 번에 들어옴), carcass = 들짐승 고기 (침략 모드 사냥꾼이 뜯어 나름) */
+export type NodeKind = 'mineral' | 'debris' | 'carcass';
 
 /** 채집할 수 있는 것. 칸 하나를 차지하고 그 칸은 지나갈 수 없다. */
 export interface ResourceNode {
@@ -209,17 +212,17 @@ export function isRooted(unit: Unit): boolean {
 
 /** 건물을 지을 수 있는 유닛 */
 export function canBuild(unit: Unit): boolean {
-  return unit.kind === 'worker';
+  return unit.kind === 'worker' || unit.kind === 'hunter';
 }
 
 /** 채집 중(미네랄·가스). 유닛끼리·괴물과 밀어내기에서 빠진다 (스타처럼, 채집이 느려지지 않게) */
 export function isHarvesting(unit: Unit): boolean {
-  return unit.order.type === 'gather' || unit.order.type === 'gatherGas';
+  return unit.order.type === 'gather' || unit.order.type === 'gatherGas' || (unit.order.type === 'hunt' && unit.carry > 0);
 }
 
 /** 이 자원을 캘 수 있는지: 일꾼만 (미네랄은 사령부로 나르고, 잔해는 뒤지면 바로 들어옴) */
-export function canGather(unit: Unit, _kind: NodeKind): boolean {
-  return unit.kind === 'worker';
+export function canGather(unit: Unit, kind: NodeKind): boolean {
+  return kind === 'carcass' ? unit.kind === 'hunter' : unit.kind === 'worker';
 }
 
 /**
@@ -252,9 +255,11 @@ export interface Creature {
   spent: boolean;
   /** 지키는 자리 (13맵 신전 우두머리). 떠도는 괴물은 null */
   readonly home: Point | null;
+  /** 들짐승이면 그 무리 번호 (침략 모드, world.invader.herds), 아니면 null */
+  readonly herd: number | null;
 }
 
-export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1, home: Point | null = null): Creature {
+export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1, home: Point | null = null, herd: number | null = null): Creature {
   const spec = CREATURES[kind];
   return {
     id,
@@ -276,12 +281,14 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
     provokedUntil: 0,
     spent: false,
     home,
+    herd,
   };
 }
 
 const START_AMOUNT: Readonly<Record<NodeKind, number>> = {
   mineral: Infinity,
   debris: DEBRIS.mineral,
+  carcass: HUNT.meatPerCarcass,
 };
 
 export function createNode(id: number, kind: NodeKind, at: Point): ResourceNode {

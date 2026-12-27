@@ -29,6 +29,13 @@ export const BUILDING_IMAGE: Readonly<Record<BuildingKind, { done: string; frame
   airfield: { done: 'airfield', frame: 'frame_3' },
   crystalExtractor: { done: 'crystal_extractor', frame: 'frame_2' },
   advancedLab: { done: 'advanced_lab', frame: 'frame_2' },
+  // 침략 모드: 괴물 건물은 짓는 동안 고치, 적 전용 건물은 공용 비계
+  nest: { done: 'nest', frame: 'cocoon_3' },
+  den: { done: 'den', frame: 'cocoon_2' },
+  roost: { done: 'roost', frame: 'cocoon_2' },
+  sac: { done: 'sac', frame: 'cocoon_2' },
+  purifier: { done: 'purifier', frame: 'frame_3' },
+  relay: { done: 'relay', frame: 'frame_2' },
 };
 
 export interface Placement {

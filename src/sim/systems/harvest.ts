@@ -1,3 +1,4 @@
+import { BUILDINGS } from '../../data/buildings.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
 import { WORKER } from '../../data/units.ts';
 import { goIdle, isTouching, unitTile, type Building, type ResourceNode, type Unit } from '../entities.ts';
@@ -92,10 +93,10 @@ export function pathToFreeSide(world: World, me: Unit, node: ResourceNode): Poin
   return findPathNextTo(walkable, here, node);
 }
 
-/** 미네랄을 내려놓을 곳: 자기 편의 다 지은 사령부 중 가장 가까운 것 */
+/** 미네랄(침략 모드는 고기)을 내려놓을 곳: 자기 편의 다 지은 사령부·둥지 중 가장 가까운 것 */
 export function nearestDepot(world: World, unit: Unit, from: Point): Building | undefined {
   return world.buildings
-    .filter((b) => b.kind === 'commandCenter' && b.complete && b.owner === unit.owner)
+    .filter((b) => BUILDINGS[b.kind].depot === true && b.complete && b.owner === unit.owner)
     .sort((a, b) => rectDistance(a, from.x, from.y) - rectDistance(b, from.x, from.y))[0];
 }
 

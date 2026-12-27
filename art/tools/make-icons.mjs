@@ -18,9 +18,9 @@ const ALPHA_MIN = 110;
 
 const BUILDINGS = ['campfire', 'barricade', 'scrap_turret', 'turret', 'command_center', 'supply_depot', 'barracks', 'infantry_lab', 'refinery', 'farm', 'storage'];
 /** 차량·전력·비행 단계 건물 (공장·차량 연구소·발전기·대공포는 6맵부터 거울 적도 써서 적 아이콘도 만든다) */
-const PLAYER_BUILDINGS = ['factory', 'vehicle_lab', 'reinforced_wall', 'bunker', 'scout_tower', 'generator', 'aa_gun', 'airfield', 'crystal_extractor', 'advanced_lab'];
+const PLAYER_BUILDINGS = ['factory', 'vehicle_lab', 'reinforced_wall', 'bunker', 'scout_tower', 'generator', 'aa_gun', 'airfield', 'crystal_extractor', 'advanced_lab', 'nest', 'den', 'roost', 'sac', 'purifier', 'relay'];
 /** 거울 적 전용 그림 (render_sprites.py ENEMY_NAMES): 건물 + 보병 → <이름>_enemy 아이콘도 만든다 */
-const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer', 'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun', 'airfield', 'crystal_extractor', 'advanced_lab', 'walker']);
+const ENEMY = new Set([...BUILDINGS, 'worker', 'rifleman', 'assault', 'medic', 'flamer', 'factory', 'vehicle_lab', 'tank', 'generator', 'aa_gun', 'airfield', 'crystal_extractor', 'advanced_lab', 'walker', 'purifier', 'relay']);
 /** 이름과 (있으면) 그 적판 이름 */
 const withEnemy = (name) => (ENEMY.has(name) ? [name, `${name}_enemy`] : [name]);
 /** 선택 정보 칸 그림용 자원 (11/25 사용자 요청: 고른 것을 그림으로) */
@@ -48,6 +48,7 @@ const SHEETS = [
   ['boss', 144, 5],
   ['guardian', 192, 5],
   ['titan', 192, 5],
+  ['hunter', 96, 5],
 ];
 
 function crop(src, x0, y0, w, h) {

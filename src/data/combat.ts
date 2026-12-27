@@ -52,6 +52,13 @@ export const UNIT_ARMOR: Readonly<Record<UnitKind, ArmorType>> = {
   titan: 'heavy',
   fighter: 'light',
   bomber: 'heavy',
+  // 침략 모드 괴물: 생존형 괴물과 같게
+  hunter: 'light',
+  brood: 'light',
+  ram: 'heavy',
+  spewer: 'light',
+  glider: 'light',
+  burster: 'light',
 };
 
 /** 괴물 장갑 (기획서에 없어 2026-11-28 임시로 정함: 떼거리 경장, 돌진형 중장) */
@@ -64,6 +71,7 @@ export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
   exploder: 'light',
   boss: 'heavy',
   guardian: 'heavy',
+  grazer: 'light',
 };
 
 /** 건물은 모두 중장 (스타처럼) */
@@ -87,6 +95,13 @@ export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   /** 비행 (기획.md 5-1, 12/24): 전투기는 대공 전용(쏘는 간격 1초 임시), 폭격기는 땅만 범위 30, 3초마다 (범위 1.5칸 임시, 고정 전차와 같게) */
   fighter: { damage: 10, range: 6, cooldown: 1, air: 'only' },
   bomber: { damage: 30, range: 5, cooldown: 3, splash: 1.5, projectile: 'shell' },
+  // 침략 모드 괴물 (12/27): 생존형 괴물 공격을 그대로 (사냥꾼만 새로, 임시)
+  hunter: { damage: 6, range: 1, cooldown: 1 },
+  brood: { damage: 5, range: 1, cooldown: 1 },
+  ram: { damage: 20, range: 1, cooldown: 1.5, buildingFactor: 2 },
+  spewer: { damage: 8, range: 5, cooldown: 1.5, projectile: 'spit' },
+  burster: { damage: 80, range: 1, cooldown: 1, splash: 1.5 },
+  glider: { damage: 8, range: 3, cooldown: 1.2 },
 };
 
 /**

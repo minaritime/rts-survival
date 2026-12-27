@@ -3,8 +3,8 @@ import type { AttackSpec } from './combat.ts';
 
 /** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터, 비행형은 5맵부터 */
 export type MonsterKind = 'swarm' | 'charger' | 'spitter' | 'flyer' | 'exploder' | 'boss';
-/** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23). guardian = 13맵 신전 우두머리 (공격 무리에는 안 섞임) */
-export type CreatureKind = MonsterKind | 'guardian';
+/** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23). guardian = 13맵 신전 우두머리 (공격 무리에는 안 섞임). grazer = 침략 모드 들짐승 (12/27) */
+export type CreatureKind = MonsterKind | 'guardian' | 'grazer';
 
 export interface CreatureSpec {
   readonly name: string;
@@ -22,6 +22,8 @@ export interface CreatureSpec {
   readonly flying?: boolean;
   /** 자폭 (자폭형): 한 번 치면 둘레(attack.splash)를 터뜨리고 죽는다. 잡은 괴물 수에는 안 센다 */
   readonly explodes?: boolean;
+  /** 들짐승 (침략 모드): 아무도 스스로 노리지 않고, 무리 자리 둘레를 떠돌며, 죽으면 고기를 남긴다 */
+  readonly wild?: boolean;
   readonly role: string;
 }
 
@@ -96,6 +98,17 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     attack: { damage: 60, range: 3, cooldown: 2.2, splash: 2, buildingFactor: 1.5 },
     aggroRange: 6,
     role: '무너진 신전을 지키는 거대한 괴물입니다. 다가오는 것은 누구든 내려찍고, 신전에서 멀어지면 돌아가 상처를 아물립니다',
+  },
+  /** 침략 모드 들짐승 (12/27, 임시): 사냥꾼이 잡으면 고기를 남긴다 (data/invader.ts HERD) */
+  grazer: {
+    name: '들짐승',
+    maxHp: 30,
+    speed: 1.6,
+    value: 0,
+    attack: null,
+    aggroRange: 0,
+    wild: true,
+    role: '풀을 뜯는 들짐승입니다. 잡으면 고기가 남고, 무리는 천천히 다시 불어납니다',
   },
 };
 

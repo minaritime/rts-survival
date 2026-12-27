@@ -35,6 +35,8 @@ import { stepBunkers } from './systems/bunker.ts';
 import { setupEnemy, stepEnemyAi } from './ai/enemyAi.ts';
 import { setupPlayerBase } from './startBase.ts';
 import type { EnemyPlan } from '../maps/map3.ts';
+import type { InvaderPlan } from '../data/invader.ts';
+import { createInvaderState, setupInvader, stepInvader, type InvaderState } from './invader.ts';
 
 export type Outcome = 'playing' | 'defeat' | 'victory';
 
@@ -114,8 +116,8 @@ export interface EnemyHit {
   readonly byMonster: boolean;
 }
 
-/** 판의 목표: 생존형(시간 버티기) / 섬멸형(적 건물 전부 부수기) */
-export type Objective = 'survive' | 'annihilate';
+/** 판의 목표: 생존형(시간 버티기) / 섬멸형(적 건물 전부 부수기) / 침략(적 정화 장치 부수기, sim/invader.ts) */
+export type Objective = 'survive' | 'annihilate' | 'invade';
 
 /** 괴물 입구 방향 (map.features.entrances 의 키) */
 export type Direction = 'north' | 'east' | 'west';
@@ -221,6 +223,8 @@ export interface World {
   meteor: MeteorState | null;
   /** 생존형 끝 연출 (버텼을 때 그 판의 장치, sim/finale.ts). 아직이면 null */
   finale: FinaleState | null;
+  /** 침략 모드 상태 (sim/invader.ts). 다른 판은 null */
+  readonly invader: InvaderState | null;
   /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
   readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
@@ -252,8 +256,11 @@ function noUpgrades(): Record<UpgradeKind, number> {
   return Object.fromEntries(UPGRADE_KINDS.map((k) => [k, 0])) as Record<UpgradeKind, number>;
 }
 
-/** startBase = false 면 시작 사령부·일꾼 없이 (규칙 테스트가 필요한 것만 직접 놓을 때) */
-export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null = null, startBase = true): World {
+/**
+ * startBase = false 면 시작 사령부·일꾼 없이 (규칙 테스트가 필요한 것만 직접 놓을 때).
+ * invader 를 주면 침략 모드: 사령부 대신 둥지와 사냥꾼으로 시작하고 적의 정화 장치·들짐승을 둔다
+ */
+export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null = null, startBase = true, invader: InvaderPlan | null = null): World {
   const world: World = {
     tick: 0,
     map,
@@ -289,7 +296,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
     waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, plan: STAGE1_WAVES },
     finale: null,
-    objective: enemyPlan ? 'annihilate' : 'survive',
+    invader: invader ? createInvaderState(invader) : null,
+    objective: invader ? 'invade' : enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
     rngState: seed,
     shots: [],
@@ -303,7 +311,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
   addNodes(world, 'debris', map.features.debris);
   if (entranceDirections(world).length > 0) world.waves.directions = pickDirections(world, 1);
   if (enemyPlan) setupEnemy(world, enemyPlan);
-  if (startBase) setupPlayerBase(world);
+  if (invader) setupInvader(world, startBase);
+  else if (startBase) setupPlayerBase(world);
   return world;
 }
 
@@ -528,6 +537,7 @@ export function stepWorld(world: World): void {
   stepUnits(world, TICK_SECONDS);
   stepTurrets(world, TICK_SECONDS);
   stepBunkers(world, TICK_SECONDS);
+  if (world.invader) stepInvader(world, now);
   // 공격 일정 먼저: 시간이 다 된 틱에는 괴물이 때리기 전에 끝 연출이 시작되게 (괴물이 얼어붙음)
   stepWaves(world, now);
   stepCreatures(world, TICK_SECONDS, now);

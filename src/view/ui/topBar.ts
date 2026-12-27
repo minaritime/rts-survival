@@ -74,9 +74,12 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
 
   return {
     update(world, cursor) {
-      const withGas = world.map.features.geysers.length > 0;
+      // 침략 모드: 내 자원은 식량 하나 (분출구는 적만 씀)
+      const withGas = world.map.features.geysers.length > 0 && world.invader === null;
+      const foodIcon = world.invader !== null ? 'meat' : 'mineral_0';
+      if (mineralIcon.texture.key !== foodIcon) mineralIcon.setTexture(foodIcon);
       const withPower = !world.lockedBuildings.has('generator');
-      const withCrystal = world.map.features.crystals.length > 0;
+      const withCrystal = world.map.features.crystals.length > 0 && world.invader === null;
       if (withGas !== hasGas || withPower !== hasPower || withCrystal !== hasCrystal) {
         hasGas = withGas;
         hasPower = withPower;

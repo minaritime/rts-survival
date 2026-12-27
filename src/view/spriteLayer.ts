@@ -32,11 +32,20 @@ function buildingTexture(b: Building): string {
   return textureFor(b.complete ? images.done : images.frame, b.owner === 'enemy');
 }
 
+/** 침략 모드의 내 괴물은 괴물 그림을 같이 쓴다 (사냥꾼만 따로) */
+const MONSTER_SHEET: Readonly<Partial<Record<Unit['kind'], SheetKey>>> = {
+  brood: 'swarm',
+  ram: 'charger',
+  spewer: 'spitter',
+  burster: 'exploder',
+  glider: 'flyer',
+};
+
 /** 유닛 그림: 고정 모드 전차, 폭풍에 내려앉은 비행 유닛은 따로 */
 function unitSheet(unit: Unit): SheetKey {
   if (unit.sieged) return 'tank_siege';
   if (unit.landed && (unit.kind === 'fighter' || unit.kind === 'bomber')) return `${unit.kind}_landed`;
-  return unit.kind;
+  return MONSTER_SHEET[unit.kind] ?? (unit.kind as SheetKey);
 }
 
 function nodeTexture(node: ResourceNode): ImageKey {
@@ -45,6 +54,8 @@ function nodeTexture(node: ResourceNode): ImageKey {
       return (['mineral_0', 'mineral_1', 'mineral_2'] as const)[node.id % 3]!;
     case 'debris':
       return node.id % 2 === 0 ? 'debris_0' : 'debris_1';
+    case 'carcass':
+      return 'meat';
   }
 }
 

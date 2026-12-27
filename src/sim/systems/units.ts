@@ -10,6 +10,7 @@ import { isWalkable, ownGateAt, removeNode, stockOf, type World } from '../world
 import { stepBuild, stepRepair, stepRepairUnit } from './construction.ts';
 import { boardArrived, stepBoard } from './bunker.ts';
 import { stepSiege } from './siege.ts';
+import { stepHunt } from './hunt.ts';
 import { startQueued } from '../orderQueue.ts';
 import { stormSpeed } from '../storm.ts';
 import { breakGate, stepAttackMove, stepAttackOrder, stepHold, stepIdleGuard } from './combat.ts';
@@ -39,7 +40,7 @@ function rejoinPath(world: World, unit: Unit): void {
   const next = unit.path[0]!;
   const here = unitTile(unit);
   if (!isWalkable(world, here.x, here.y) || !isWalkable(world, next.x, next.y) || canStepToward(world, unit, next)) return;
-  const path = findPath(walkableFrom(world, here, gateBreaker(unit)), here, unit.path[unit.path.length - 1]!);
+  const path = findPath(walkableFrom(world, here, gateBreaker(unit), unit.owner), here, unit.path[unit.path.length - 1]!);
   if (path !== null && path.length > 0) unit.path = path;
   else handleBlockedPath(world, unit); // 목적지가 그사이 막혔다: 옛 길을 두면 틱마다 다시 찾게 된다
 }
@@ -190,6 +191,9 @@ export function stepUnits(world: World, dt: number): void {
         break;
       case 'hold':
         stepHold(world, unit);
+        break;
+      case 'hunt':
+        stepHunt(world, unit, order.herd, dt);
         break;
     }
   }

@@ -305,7 +305,7 @@ export function createUnitInput(scene: Phaser.Scene, deps: UnitInputDeps): UnitI
   function selectIdleWorker(): void {
     const idle = deps
       .getWorld()
-      .units.filter((u) => u.owner === 'player' && u.hp > 0 && u.kind === 'worker' && u.order.type === 'idle')
+      .units.filter((u) => u.owner === 'player' && u.hp > 0 && (u.kind === 'worker' || u.kind === 'hunter') && u.order.type === 'idle')
       .sort((a, b) => a.id - b.id);
     const next = idle.find((u) => u.id > lastIdleWorker) ?? idle[0];
     if (!next) return;

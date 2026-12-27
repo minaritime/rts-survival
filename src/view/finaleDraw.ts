@@ -34,6 +34,7 @@ const LOOKS: Readonly<Record<FinaleKind, Look>> = {
   rockslide: { title: '#ffd591', glow: 0xff4d4f, start: 'shake' },
   resonance: { title: '#d3adf7', glow: 0xb37feb, start: 'flash' },
   cavein: { title: '#d9d9d9', glow: 0xff4d4f, start: 'quake' },
+  purge: { title: '#b5f5ec', glow: 0x87e8de, start: 'flash' },
 };
 
 const FLASH_RGB: Readonly<Record<FinaleKind, readonly [number, number, number]>> = {
@@ -44,6 +45,7 @@ const FLASH_RGB: Readonly<Record<FinaleKind, readonly [number, number, number]>>
   rockslide: [255, 210, 160],
   resonance: [220, 190, 255],
   cavein: [200, 200, 200],
+  purge: [220, 255, 250],
 };
 
 /** 칸마다 정해진 0~1 값 (난수 대신, 깜박이지 않게) */
@@ -263,6 +265,20 @@ function drawWave(g: Phaser.GameObjects.Graphics, world: World, f: FinaleState, 
             g.fillStyle(0xd6f4ff, 0.85 * frost);
             const cx = px + h * T * 6;
             g.fillTriangle(cx - 5, py + T * 0.7, cx + 5, py + T * 0.7, cx, py + T * 0.15);
+          }
+          break;
+        }
+        case 'purge': {
+          // 침략 모드 패배: 정화 장치의 푸른 흰빛이 퍼지고 지나간 자리는 하얗게 바랜다
+          g.fillStyle(0xe6fffb, Math.min(0.35, behind * 0.08));
+          g.fillRect(px, py, T, T);
+          if (front > 0) {
+            g.fillStyle(0x87e8de, 0.55 * front);
+            g.fillRect(px, py, T, T);
+            if (h < 0.2) {
+              g.fillStyle(0xffffff, 0.8 * front);
+              g.fillCircle(px + h * T * 5, py + T / 2, 4 + 8 * front);
+            }
           }
           break;
         }
