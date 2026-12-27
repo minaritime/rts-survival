@@ -127,7 +127,7 @@ function pathTo(world: World, from: Point, t: Target): Point[] | null {
  */
 function walkCreature(world: World, c: Creature, distance: number): void {
   let left = distance;
-  if (c.path.length > 0 && !c.retreating) {
+  if (c.path.length > 0) {
     skipPassedWaypoints(world, c);
     const next = c.path[0]!;
     if (isWalkable(world, next.x, next.y) && !canStepToward(world, c, next)) {
@@ -141,14 +141,7 @@ function walkCreature(world: World, c: Creature, distance: number): void {
     const next = c.path[0]!;
     if (!isWalkable(world, next.x, next.y)) {
       const wall = buildingAt(world, next.x, next.y);
-      if (wall && !c.retreating) c.targetId = wall.id;
-      if (c.retreating && wall) {
-        // 물러가는 길에 건물이 있으면 그냥 지나간다 (막아 둔 벽에 갇혀 승리가 늦어지지 않게)
-        c.x = next.x;
-        c.y = next.y;
-        c.path.shift();
-        continue;
-      }
+      if (wall) c.targetId = wall.id;
       c.path = [];
       return;
     }
@@ -166,12 +159,6 @@ function walkCreature(world: World, c: Creature, distance: number): void {
       left = 0;
     }
   }
-}
-
-/** 가장 가까운 괴물 입구 칸 */
-function nearestExit(world: World, c: Creature): Point | undefined {
-  const e = world.map.features.entrances;
-  return [...e.north, ...e.east, ...e.west].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
 }
 
 /** 날아서 그 점 쪽으로 distance 만큼 (비행형) */
@@ -197,24 +184,6 @@ function nearestPointOf(c: Creature, t: Target): Point {
 
 function isFlyer(c: Creature): boolean {
   return CREATURES[c.kind].flying === true;
-}
-
-/** 물러가기: 입구로 걸어가 맵 밖으로. 도착하면 true (치운다) */
-function stepRetreating(world: World, c: Creature, dt: number): boolean {
-  const exit = nearestExit(world, c);
-  if (!exit) return true;
-  if (Math.hypot(exit.x - c.x, exit.y - c.y) < 0.6) return true;
-  if (isFlyer(c)) {
-    flyToward(c, exit, CREATURES[c.kind].speed * stormSpeed(world) * 1.2 * dt);
-    return false;
-  }
-  if (c.path.length === 0) {
-    const through = walkableThroughBuildings(world);
-    c.path = findPath((x, y) => isWalkable(world, x, y), tileOf(c), exit) ?? findPath(through, tileOf(c), exit) ?? [];
-    if (c.path.length === 0) return true; // 갈 길이 없으면 그냥 사라진다
-  }
-  walkCreature(world, c, CREATURES[c.kind].speed * stormSpeed(world) * 1.2 * dt);
-  return false;
 }
 
 function canHit(c: Creature, t: Target): boolean {
@@ -349,35 +318,32 @@ export function spawnGuardian(world: World, at: Point): void {
 }
 
 export function stepCreatures(world: World, dt: number, now: number): void {
-  const gone: Creature[] = [];
   for (const c of world.creatures) {
     c.prevX = c.x;
     c.prevY = c.y;
     c.cooldown = Math.max(0, c.cooldown - dt);
-    if (c.hp <= 0) continue;
+    // 끝 연출(sim/finale.ts): 장치가 켜지면 괴물은 그 자리에 얼어붙어 물결을 기다린다 (버틴 뒤에 지지 않게)
+    if (c.hp <= 0 || world.finale) continue;
     if (c.home) {
       stepGuardian(world, c, c.home, dt, now);
       continue;
     }
-    if (c.retreating) {
-      if (stepRetreating(world, c, dt)) gone.push(c);
-    } else stepMonster(world, c, dt, now);
+    stepMonster(world, c, dt, now);
   }
-  for (const c of gone) world.creatures.splice(world.creatures.indexOf(c), 1);
   spreadMonsters(world, dt);
 }
 
-/** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 물러가는 괴물·자원 캐는 일꾼은 빠진다 (11/28 사용자) */
+/** 괴물끼리 부딪히기, 그리고 유닛과 부딪히기 (spacing.ts). 자원 캐는 일꾼은 빠진다 (11/28 사용자) */
 function spreadMonsters(world: World, dt: number): void {
   const all = world.creatures.filter((c) => c.hp > 0);
   spreadAirborne(all.filter(isFlyer), dt);
   const monsters = all.filter((c) => !isFlyer(c));
   // 때리느라 서 있는 괴물은 밀리지 않고, 뒤에 온 괴물이 옆으로 돌아 에워싼다
-  collideCrowd(world, monsters.filter((c) => !c.retreating), dt, (c) => c.path.length === 0);
+  collideCrowd(world, monsters, dt, (c) => c.path.length === 0);
   collideUnitsWithMonsters(
     world,
     world.units.filter((u) => u.hp > 0 && !isHarvesting(u) && !isAirUnit(u.kind)), // 나는 유닛은 괴물과 부딪히지 않음
-    monsters.filter((c) => !c.retreating),
+    monsters,
   );
   for (const c of monsters) trackBlocked(c, CREATURES[c.kind].speed * dt, dt);
 }

@@ -242,8 +242,6 @@ export interface Creature {
   cooldown: number;
   /** 다음에 길을 다시 찾는 시각 (초) */
   repathAt: number;
-  /** 퇴각 중 (6단계). 맵 밖으로 나가면 사라진다 */
-  retreating: boolean;
   /** 걷는데 못 나아간 시간·잠깐 겹쳐 지나가는 시간 (초, spacing.ts) */
   blockedSeconds: number;
   ghostSeconds: number;
@@ -272,7 +270,6 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
     targetId: null,
     cooldown: 0,
     repathAt: 0,
-    retreating: false,
     blockedSeconds: 0,
     ghostSeconds: 0,
     provokedBy: null,

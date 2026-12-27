@@ -1,3 +1,4 @@
+import type { FinaleKind } from './finale.ts';
 import type { AttackSpec } from './combat.ts';
 
 /** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터, 비행형은 5맵부터 */
@@ -115,8 +116,6 @@ export const WAVES = {
   chargerFromWave: 3,
   /** 끝나기 전 이 초 동안은 공격 간격이 절반 ("최후의 파도", 기획.md 8-1) */
   finalSeconds: 120,
-  /** 시간이 다 되면 괴물이 물러가는 시간. 이만큼 지나거나 다 빠지면 승리 (기획.md 4장) */
-  retreatSeconds: 10,
 } as const;
 
 /** 1맵 생존 시간 (기획.md 10장: 생존 15분) */
@@ -151,12 +150,15 @@ export interface WavePlan {
   readonly strengthPerWave: number;
   /** 이 시각(초)까지 버티면 승리. null 이면 끝없이 온다 (혼합형: 적 기지를 부숴야 끝남) */
   readonly surviveSeconds: number | null;
+  /** 버텼을 때의 끝 연출 (data/finale.ts). 없으면 구조 신호탑 */
+  readonly finale?: FinaleKind;
 }
 
 type ShareCurve = readonly [start: number, step: number, max: number];
 
 /** 1맵 초원: 15분, 6:00 첫 공격, 90초마다, 4 x 1.3^(n-1) */
 export const STAGE1_WAVES: WavePlan = {
+  finale: 'beacon',
   firstSeconds: WAVES.firstSeconds,
   intervalSeconds: WAVES.intervalSeconds,
   firstValue: WAVES.firstValue,
@@ -180,6 +182,7 @@ export const STAGE1_WAVES: WavePlan = {
  * 자동 수비(tests/defenseModel.ts)로 재서, 본진만으로는 17분대에 뚫리고 확장하고 지키면 버티게 맞췄다
  */
 export const STAGE2_WAVES: WavePlan = {
+  finale: 'wildfire',
   firstSeconds: 300,
   intervalSeconds: 55,
   firstValue: 10,
@@ -202,6 +205,7 @@ export const STAGE2_WAVES: WavePlan = {
  * 처음 값(12, 1.07배씩)과 중간 값(11, 1.065배씩)은 8판 모두 17:03~17:54 에 뚫려 너무 셌다
  */
 export const STAGE4_WAVES: WavePlan = {
+  finale: 'sluice',
   firstSeconds: 300,
   intervalSeconds: 55,
   firstValue: 10,
@@ -224,6 +228,7 @@ export const STAGE4_WAVES: WavePlan = {
  * 강화 없이 본진만 = 18:36·19:12 에 뚫림, 앞마당 = 3판 버팀(1판 19:46). 2맵처럼 번째마다 +5% 강화하면 8판 모두 14~17분에 뚫려 뺐다
  */
 export const STAGE5_WAVES: WavePlan = {
+  finale: 'heatwave',
   firstSeconds: 270,
   intervalSeconds: 60,
   firstValue: 12,
@@ -268,6 +273,7 @@ export const STAGE7_WAVES: WavePlan = {
  * 앞마당까지 넓히면 지킬 길목이 다섯이 되어 6판 모두 18~19분대에 뚫림. 강화 없음 = 본진만 4판 다 넉넉히 버팀, +2% = 18~20분에 모두 뚫림
  */
 export const STAGE8_WAVES: WavePlan = {
+  finale: 'rockslide',
   firstSeconds: 270,
   intervalSeconds: 60,
   firstValue: 14,
@@ -320,6 +326,7 @@ export const STAGE11_WAVES: WavePlan = {
  * 기획서 값은 앞마당까지 지켜도 13~14분에 모두 뚫림. 16 x 1.09 = 앞마당까지 지키면 시드 1~4 모두 버팀(빠듯), 본진만이면 15:33~19:45 에 뚫림
  */
 export const STAGE12_WAVES: WavePlan = {
+  finale: 'cavein',
   firstSeconds: 240,
   intervalSeconds: 60,
   firstValue: 16,
@@ -341,6 +348,7 @@ export const STAGE12_WAVES: WavePlan = {
 };
 
 export const STAGE9_WAVES: WavePlan = {
+  finale: 'resonance',
   firstSeconds: 240,
   intervalSeconds: 60,
   firstValue: 14,

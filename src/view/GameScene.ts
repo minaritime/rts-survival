@@ -42,6 +42,7 @@ import { createTutorialView, type TutorialView } from './tutorialView.ts';
 import { createUnitInput, type UnitInput } from './unitInput.ts';
 import { createWaveAlert, type WaveAlert } from './waveAlert.ts';
 import { createStormDraw, type StormDraw } from './stormDraw.ts';
+import { createFinaleDraw, type FinaleDraw } from './finaleDraw.ts';
 import { createResultDialog, type ResultDialog } from './resultDialog.ts';
 import { AIR_UNLOCKS, CRYSTAL_UNLOCKS, POWER_UNLOCKS, STAGE_UNLOCKS, type BuildingKind } from '../data/buildings.ts';
 import { STAGE1_WAVES, STAGE2_WAVES, STAGE4_WAVES, STAGE5_WAVES, STAGE7_WAVES, STAGE8_WAVES, STAGE9_WAVES, STAGE11_WAVES, STAGE12_WAVES, type WavePlan } from '../data/monsters.ts';
@@ -165,10 +166,9 @@ export class GameScene extends Phaser.Scene {
   private stageDialog!: StageDialog;
   private waveAlert!: WaveAlert;
   private stormDraw!: StormDraw;
+  private finaleDraw!: FinaleDraw;
   private resultDialog!: ResultDialog;
   private enemyHud!: EnemyHud;
-  /** 괴물 퇴각 번쩍임을 한 번만 */
-  private flashedRetreat = false;
   private pings!: Pings;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private zoom!: ZoomControl;
@@ -199,7 +199,6 @@ export class GameScene extends Phaser.Scene {
     // Phaser 는 다시 시작해도 같은 씬 객체를 쓴다. 필드 초깃값이 남지 않게 여기서 비운다
     this.cameraTravelTiles = 0;
     this.playMs = 0;
-    this.flashedRetreat = false;
     const spec = MODES[this.mode];
     this.world = createWorld(parseMap(spec.rows), seedForGame(), spec.enemy);
     // 튜토리얼: 끝날 때까지 짓기·채집·생산을 빠르게 (data/tutorial.ts). 1스테이지는 정상 규칙
@@ -287,6 +286,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.waveAlert = createWaveAlert(this, this.minimap.camera);
     this.stormDraw = createStormDraw(this, this.minimap.camera);
+    this.finaleDraw = createFinaleDraw(this, this.minimap.camera);
     this.waveAlert.layout(this.scale.width, this.scale.height);
     this.resultDialog = createResultDialog(
       this,
@@ -338,11 +338,8 @@ export class GameScene extends Phaser.Scene {
     this.stormDraw.update(this.world, time);
     this.enemyHud.update(this.world);
     this.resultDialog.update(this.world, cursorPoint(this.cursor));
-    // 버텼다: 화면이 한 번 번쩍이고 괴물이 물러간다 (기획.md 4장)
-    if (this.world.waves.retreatAt !== null && !this.flashedRetreat) {
-      this.flashedRetreat = true;
-      this.cameras.main.flash(900, 255, 244, 214);
-    }
+    // 버텼다: 그 판의 장치가 켜지고 괴물을 쓸어 낸다 (sim/finale.ts)
+    this.finaleDraw.update(this.world, time);
     this.hud.update(cursorPoint(this.cursor));
     this.cursor.update();
     this.unitInput.update();

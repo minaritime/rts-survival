@@ -1,6 +1,7 @@
 import { CREATURES, STAGE1_WAVES, WAVES, type MonsterKind, type WavePlan } from '../../data/monsters.ts';
 import { createCreature } from '../entities.ts';
 import { nextRandom, pickOne } from '../random.ts';
+import { startFinale, stepFinale } from '../finale.ts';
 import { entranceDirections, type Direction, type World } from '../world.ts';
 
 /**
@@ -115,24 +116,19 @@ export function intervalAfter(at: number, surviveSeconds: number | null, plan: W
 /** 끝나기 전에 아직 올 공격이 있는지 */
 export function hasMoreWaves(world: World): boolean {
   const w = world.waves;
-  return w.enabled && w.retreatAt === null && (w.surviveSeconds === null || w.nextAt < w.surviveSeconds);
+  return w.enabled && world.finale === null && (w.surviveSeconds === null || w.nextAt < w.surviveSeconds);
 }
 
 export function stepWaves(world: World, now: number): void {
   const w = world.waves;
   if (!w.enabled) return;
-  if (w.retreatAt !== null) {
-    stepRetreat(world, now);
+  if (world.finale) {
+    stepFinale(world, now);
     return;
   }
   if (w.surviveSeconds !== null && now >= w.surviveSeconds) {
-    // 버텼다: 맵의 괴물이 모두 물러간다. 새 괴물은 더 안 나옴
-    w.retreatAt = now;
-    for (const c of world.creatures) {
-      c.retreating = true;
-      c.path = [];
-      c.targetId = null;
-    }
+    // 버텼다: 그 판의 장치가 완성되어 괴물을 쓸어 낸다 (12/27 사용자: 물러가는 대신)
+    startFinale(world, w.plan.finale ?? 'beacon', now);
     return;
   }
   if (now < w.nextAt || !hasMoreWaves(world)) return;
@@ -141,12 +137,6 @@ export function stepWaves(world: World, now: number): void {
   w.number += 1;
   w.nextAt += intervalAfter(w.nextAt, w.surviveSeconds, w.plan);
   w.directions = pickDirections(world, waveWays(w.number, w.plan));
-}
-
-/** 물러가는 동안: 다 빠지거나 정한 시간이 지나면 승리 */
-function stepRetreat(world: World, now: number): void {
-  const left = world.creatures.some((c) => c.hp > 0);
-  if (!left || now >= world.waves.retreatAt! + WAVES.retreatSeconds) world.outcome = 'victory';
 }
 
 /** 공격이 30초 안에 오면 방향들과 남은 초. 아니면 null */

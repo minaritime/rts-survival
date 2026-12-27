@@ -67,7 +67,7 @@ export function strike(world: World, from: Point, target: Unit | Building | Crea
 function noteEnemyHit(world: World, from: Point, target: Unit | Building | Creature): void {
   if (!world.enemy || !('owner' in target) || target.owner !== 'enemy') return;
   // 내 유닛, 혼합형이면 괴물에게 맞은 것도 (집 병력이 괴물도 막으러 나옴)
-  const byMonster = 'retreating' in from;
+  const byMonster = 'spent' in from;
   if (!byMonster && (!isUnit(from) || from.owner !== 'player')) return;
   const second = world.tick * TICK_SECONDS;
   // 괴물에게 맞은 일은 아직 기억 중인 내 공격 기록을 덮지 않는다 (내가 관문벽을 치는 동안 다른 곳에서 괴물이 물어도 집 병력이 나에게 감)
@@ -139,7 +139,7 @@ function monsterFury(world: World, from: Point): number {
 }
 
 function isCreatureAttacker(from: Point): from is Creature {
-  return 'retreating' in from;
+  return 'spent' in from;
 }
 
 /** 공격 업그레이드: 때리는 쪽이 보병·차량이면 그 편의 단계만큼 (포탑·괴물은 0) */
@@ -172,7 +172,7 @@ export function armorOf(target: Unit | Building | Creature): ArmorType {
 
 /** 살아 있는 괴물 */
 function liveMonsters(world: World): Creature[] {
-  return world.creatures.filter((c) => c.hp > 0 && !c.retreating);
+  return world.creatures.filter((c) => c.hp > 0);
 }
 
 /** 움직이는 싸움 상대: 괴물 또는 다른 편 유닛 */
@@ -180,7 +180,7 @@ type Mobile = Creature | Unit;
 
 /** 나는 괴물인지 (비행형) */
 export function isFlying(m: Mobile): boolean {
-  if ('retreating' in m) return CREATURES[m.kind].flying === true;
+  if ('spent' in m) return CREATURES[m.kind].flying === true;
   // 비행 유닛도 폭풍에 내려앉아 있으면 땅에 있는 것 (storm.ts)
   return isAirUnit(m.kind) && !m.landed;
 }
@@ -329,11 +329,10 @@ function keepEngaged(world: World, unit: Unit): boolean {
   const target = findTarget(world, unit.engageId);
   const spec = weaponOf(unit);
   if (!spec) return false;
-  const retreating = target !== undefined && 'retreating' in target && target.retreating;
   // 나를 때린 것은 사거리가 나보다 길어도 끝까지 쫓아간다 (포탑)
   const angry = unit.provokedBy === unit.engageId && provoker(world, unit) !== undefined;
   const tooFar = !target || (!angry && distanceTo(unit, target) > spec.range + LEASH_EXTRA);
-  if (!target || target.hp <= 0 || retreating || tooFar || !engageAny(world, unit, target)) {
+  if (!target || target.hp <= 0 || tooFar || !engageAny(world, unit, target)) {
     if (angry) forgetProvoker(unit); // 갈 길이 없으면 다시 맞을 때까지 잊는다
     unit.engageId = null;
     unit.path = [];

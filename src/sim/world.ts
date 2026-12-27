@@ -1,4 +1,5 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../data/buildings.ts';
+import type { FinaleState } from './finale.ts';
 import { TICKS_PER_SECOND, TICK_SECONDS } from '../data/constants.ts';
 import { UNITS, type TrainableKind } from '../data/units.ts';
 import { START } from '../data/resources.ts';
@@ -132,10 +133,8 @@ export interface WaveState {
   /** 다음 공격이 오는 방향 (30초 전에 알린다) */
   /** 다음 공격이 올 방향들 (뒤로 갈수록 여러 방향에서 한꺼번에) */
   directions: readonly Direction[];
-  /** 생존형: 이 시각(초)까지 버티면 괴물이 물러가고 승리. null 이면 끝없음 */
+  /** 생존형: 이 시각(초)까지 버티면 그 판의 장치가 완성되어 승리 (sim/finale.ts). null 이면 끝없음 */
   surviveSeconds: number | null;
-  /** 괴물이 물러가기 시작한 시각. 아직이면 null */
-  retreatAt: number | null;
   /** 이 스테이지의 공격 일정 (waves.startWaves 가 맞춤) */
   plan: WavePlan;
 }
@@ -220,6 +219,8 @@ export interface World {
   drought: DroughtState | null;
   /** 운석 위협 (meteor.ts). 없는 스테이지는 null */
   meteor: MeteorState | null;
+  /** 생존형 끝 연출 (버텼을 때 그 판의 장치, sim/finale.ts). 아직이면 null */
+  finale: FinaleState | null;
   /** 여울 칸 (tileIndex). 물이 차면 막히고, 늘 짓지 못한다 */
   readonly fords: ReadonlySet<number>;
   readonly waves: WaveState;
@@ -286,7 +287,8 @@ export function createWorld(map: MapDef, seed = 1, enemyPlan: EnemyPlan | null =
     drought: null,
     meteor: null,
     fords: new Set(map.features.fords.map((p) => tileIndex(map.grid, p.x, p.y))),
-    waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, retreatAt: null, plan: STAGE1_WAVES },
+    waves: { enabled: false, number: 1, nextAt: STAGE1_WAVES.firstSeconds, lastAt: 0, directions: ['north'], surviveSeconds: null, plan: STAGE1_WAVES },
+    finale: null,
     objective: enemyPlan ? 'annihilate' : 'survive',
     enemy: enemyPlan ? createEnemyState(enemyPlan) : null,
     rngState: seed,
@@ -518,7 +520,7 @@ export function stepWorld(world: World): void {
   stepCold(world, now, TICK_SECONDS);
   stepStorm(world, now);
   stepDrought(world, now);
-  stepMeteors(world, now);
+  if (!world.finale) stepMeteors(world, now); // 버틴 뒤에는 운석도 그친다
   if (world.enemy) stepEnemyAi(world, now);
   stepProduction(world, TICK_SECONDS);
   stepResearch(world, TICK_SECONDS);
@@ -526,7 +528,7 @@ export function stepWorld(world: World): void {
   stepUnits(world, TICK_SECONDS);
   stepTurrets(world, TICK_SECONDS);
   stepBunkers(world, TICK_SECONDS);
-  // 공격 일정 먼저: 시간이 다 된 틱에는 괴물이 때리기 전에 물러가기 시작하게
+  // 공격 일정 먼저: 시간이 다 된 틱에는 괴물이 때리기 전에 끝 연출이 시작되게 (괴물이 얼어붙음)
   stepWaves(world, now);
   stepCreatures(world, TICK_SECONDS, now);
   removeDead(world);

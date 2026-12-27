@@ -240,7 +240,7 @@ function noticeAir(world: World, enemy: EnemyState): void {
   const r = ENEMY_ATTACK.sightRadius * sightScale(world, false);
   // 내 비행 유닛, 그리고 혼합형이면 날아오는 비행형 괴물도 (괴물이 적도 노리므로)
   const air: Point[] = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && isAirUnit(u.kind));
-  if (isPrey(world, 'enemy')) air.push(...world.creatures.filter((c) => c.hp > 0 && !c.retreating && CREATURES[c.kind].flying === true));
+  if (isPrey(world, 'enemy')) air.push(...world.creatures.filter((c) => c.hp > 0 && CREATURES[c.kind].flying === true));
   enemy.sawAir = air.some(
     (p) =>
       world.units.some((e) => e.owner === 'enemy' && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= r) ||

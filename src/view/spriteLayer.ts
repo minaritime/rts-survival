@@ -67,8 +67,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     scene.add.image((g.x + 1) * TILE_SIZE, (g.y + 1) * TILE_SIZE, 'crystal_vein').setDepth((g.y + 2) * TILE_SIZE - 2);
   }
   const creatureSprites = new Map<number, Phaser.GameObjects.Sprite>();
-  /** 물러나던 괴물 (사라져도 죽음 연출을 안 함) */
-  const retreating = new Set<number>();
   /** 죽음 연출을 시작한 id (세계에 남아 있어도 그림을 다시 만들지 않음) */
   const fallen = new Set<number>();
 
@@ -162,7 +160,6 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     const alive = new Set<number>();
     for (const c of world.creatures) {
       alive.add(c.id);
-      if (c.retreating) retreating.add(c.id);
       let sprite = creatureSprites.get(c.id);
       if (!sprite) {
         // 강해진 괴물은 조금 크게 (뒤 공격일수록)
@@ -184,10 +181,7 @@ export function createSpriteLayer(scene: Phaser.Scene, world: World): SpriteLaye
     }
     for (const [id, sprite] of creatureSprites) {
       if (alive.has(id)) continue;
-      // 물러나 지도 밖으로 나간 괴물은 죽은 게 아니라 그냥 사라진다
-      if (retreating.has(id)) sprite.destroy();
-      else playDeath(scene, sprite, id, true);
-      retreating.delete(id);
+      playDeath(scene, sprite, id, true);
       creatureSprites.delete(id);
       facing.delete(id);
     }

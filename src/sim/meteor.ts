@@ -111,7 +111,7 @@ function strike(world: World, s: MeteorStrike): void {
   const half = METEOR.size / 2;
   const inside = (p: { x: number; y: number }) => Math.abs(p.x - s.x) <= half && Math.abs(p.y - s.y) <= half;
   for (const u of world.units) if (u.hp > 0 && inside(u)) u.hp -= METEOR.damage;
-  for (const c of world.creatures) if (c.hp > 0 && !c.retreating && inside(c)) c.hp -= METEOR.damage;
+  for (const c of world.creatures) if (c.hp > 0 && inside(c)) c.hp -= METEOR.damage;
   for (const b of world.buildings) {
     const overlaps = b.x < s.x + half && b.x + b.width > s.x - half && b.y < s.y + half && b.y + b.height > s.y - half;
     if (!overlaps || b.hp <= 0) continue;

@@ -228,7 +228,7 @@ function put(w: World, kind: BuildingKind, x: number, y: number): Building {
 
 /** 본진과 앞마당은 붙어 있어 한 기지처럼 지킨다: 쉬는 병력은 구멍 안쪽에 서 있다가 기지 안으로 들어온 괴물을 친다 */
 function rally(w: World, layout: DefenseLayout, expansionAlive: boolean): void {
-  const threats = w.creatures.filter((c) => !c.retreating && w.buildings.some((b) => distanceToBuilding(b, c.x, c.y) <= CHASE));
+  const threats = w.creatures.filter((c) => w.buildings.some((b) => distanceToBuilding(b, c.x, c.y) <= CHASE));
   for (const u of w.units) {
     if (u.order.type !== 'idle' || u.engageId !== null) continue;
     const posts = expansionAlive ? layout.fullGuard : layout.mainGuard;

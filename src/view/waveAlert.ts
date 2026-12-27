@@ -274,8 +274,8 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       const w = world.waves;
       if (world.outcome !== 'playing') return;
       // 공격이 없는 판(섬멸형)에도 환경 위협은 보인다
-      const wavesOn = w.enabled && w.retreatAt === null;
-      if (!wavesOn && w.retreatAt !== null) return;
+      if (world.finale) return;
+      const wavesOn = w.enabled;
       const now = elapsedSeconds(world);
       const nightSoon = nightWarning(world, now);
       const night = world.night ? { active: world.night.active, left: nextNightChange(now).at - now } : null;
@@ -301,7 +301,7 @@ export function createWaveAlert(scene: Phaser.Scene, minimapCamera: Phaser.Camer
       // 혼합형은 괴물이 적 기지도 치므로 내가 볼 수 있는 괴물만 센다 (안개 속 싸움을 알려 주지 않게)
       const mixed = isPrey(world, 'enemy');
       const alive = world.creatures.filter(
-        (c) => c.hp > 0 && !c.retreating && (!mixed || isVisibleAt(world, Math.round(c.x), Math.round(c.y))),
+        (c) => c.hp > 0 && (!mixed || isVisibleAt(world, Math.round(c.x), Math.round(c.y))),
       ).length;
       const more = wavesOn && hasMoreWaves(world);
       const survive = wavesOn && w.surviveSeconds !== null ? formatClock(Math.ceil(w.surviveSeconds - now)) : null;

@@ -286,7 +286,7 @@ function intruderAtHome(world: World): Point | undefined {
   const atBase = (p: Point): boolean => buildings.some((b) => distanceToBuilding(b, p.x, p.y) <= DEFEND_RADIUS);
   const near: Point[] = world.units.filter((u) => u.owner === 'player' && u.hp > 0 && atBase(u));
   // 혼합형이면 들어온 괴물도 막는다
-  if (isPrey(world, 'enemy')) near.push(...world.creatures.filter((c) => c.hp > 0 && !c.retreating && atBase(c)));
+  if (isPrey(world, 'enemy')) near.push(...world.creatures.filter((c) => c.hp > 0 && atBase(c)));
   if (near.length === 0) return undefined;
   const home = homeTiles(world);
   const grid = world.map.grid;
