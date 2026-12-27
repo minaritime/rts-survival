@@ -46,9 +46,14 @@ function remember(world: World, who: Angry, attacker: Unit | Building): void {
 export function provoke(world: World, attacker: Unit | Building, victim: Angry): void {
   const near = (o: Angry): boolean => o.hp > 0 && Math.hypot(o.x - victim.x, o.y - victim.y) <= PROVOKE.shareRadius;
   if ('retreating' in victim) {
+    // 신전 우두머리(13맵)는 누구에게 맞든 기억한다
+    if (victim.home) {
+      remember(world, victim, attacker);
+      return;
+    }
     // 괴물은 자기가 노리는 편에게 맞았을 때만 (혼합형이면 거울 적에게도, isPrey)
     if (!isPrey(world, attacker.owner)) return;
-    for (const c of world.creatures) if (!c.retreating && near(c)) remember(world, c, attacker);
+    for (const c of world.creatures) if (!c.retreating && !c.home && near(c)) remember(world, c, attacker);
     return;
   }
   if (attacker.owner !== 'player' || victim.owner !== 'enemy') return;

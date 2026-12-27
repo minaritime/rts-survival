@@ -24,6 +24,7 @@
     "art:terrain10": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map10.ts public/assets/terrain/map10.jpg 24 swamp",
     "art:terrain11": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map11.ts public/assets/terrain/map11.jpg 24 volcano",
     "art:terrain12": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map12.ts public/assets/terrain/map12.jpg 24 mine",
+    "art:terrain13": "node art/tools/run-blender.mjs art/blender/render_terrain.py src/maps/map13.ts public/assets/terrain/map13.jpg 24 ruins",
     "art": "npm run art:sprites && npm run art:terrain",
     "art:icons": "node art/tools/make-icons.mjs"
   },

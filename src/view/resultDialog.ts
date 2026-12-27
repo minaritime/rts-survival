@@ -12,6 +12,7 @@ import { makeFixer } from './ui/widgets.ts';
  * 판이 끝났을 때 (6단계): 승리(금색) / 패배(빨강) + 기록(그림 + 숫자) + [메인화면] [다시 하기].
  * 기록: 버틴 시간, 잡은 괴물, 잃은 유닛, 잃은 건물.
  * 마우스를 가둔 채로도 눌리도록 게임 커서 위치로 판정 (stageDialog 와 같은 방식).
+ * 마지막 판(13맵)을 이기면 창 위에 짧은 엔딩 글 (ending, 12/27 사용자 선택).
  */
 export interface ResultDialog {
   /** 판이 끝났으면 띄우고 그린다 */
@@ -36,6 +37,7 @@ export function createResultDialog(
   cursorAt: () => ScreenPoint,
   isActive: () => boolean,
   onRetry: () => void,
+  ending: readonly string[] | null = null,
 ): ResultDialog {
   const fix = makeFixer(minimapCamera, DEPTH.pause - 1);
   const shade = fix(scene.add.rectangle(0, 0, 10, 10, 0x000000, 0.45).setOrigin(0, 0));
@@ -51,6 +53,15 @@ export function createResultDialog(
     { icon: fix(scene.add.image(0, 0, iconKey('rifleman')).setDisplaySize(30, 30)), text: fix(scene.add.text(0, 0, '', statStyle).setOrigin(0, 0.5)) },
     { icon: fix(scene.add.image(0, 0, iconKey('barracks')).setDisplaySize(30, 30)), text: fix(scene.add.text(0, 0, '', statStyle).setOrigin(0, 0.5)) },
   ];
+  const endingText = fix(
+    scene.add
+      .text(0, 0, (ending ?? []).join('\n'), { ...textStyle(FONT.number, '#ffe7ba'), align: 'center', lineSpacing: 10 })
+      .setOrigin(0.5, 1)
+      .setShadow(0, 2, '#000000', 6, true, true)
+      .setVisible(false),
+  );
+  /** 엔딩 글이 들어갈 자리만큼 창을 내린다 */
+  const endingRoom = ending ? 70 : 0;
   const parts: Phaser.GameObjects.Components.Visible[] = [shade, g, title, retry, hub];
   for (const s of stats) {
     parts.push(s.text);
@@ -78,7 +89,8 @@ export function createResultDialog(
   const place = (): void => {
     const { width, height } = size;
     shade.setSize(width, height);
-    box = { x: (width - SIZE.width) / 2, y: (height - SIZE.height) / 2 - 40, ...SIZE };
+    box = { x: (width - SIZE.width) / 2, y: (height - SIZE.height) / 2 - 40 + endingRoom, ...SIZE };
+    endingText.setPosition(width / 2, box.y - 24);
     title.setPosition(width / 2, box.y + 52);
     const rowY = box.y + 130;
     const colW = SIZE.width / 4;
@@ -98,10 +110,12 @@ export function createResultDialog(
     update(world, cursor) {
       if (world.outcome === 'playing') {
         if (visible) setVisible(false);
+        endingText.setVisible(false);
         return;
       }
       if (!visible) setVisible(true);
       const won = world.outcome === 'victory';
+      endingText.setVisible(won && ending !== null);
       const color = won ? GOLD : COLOR.dangerNum;
       title.setText(won ? '승리' : '패배').setColor(won ? '#ffd666' : COLOR.danger);
       stats[0]!.text.setText(formatClock(elapsedSeconds(world)));

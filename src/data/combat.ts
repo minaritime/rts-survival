@@ -63,6 +63,7 @@ export const CREATURE_ARMOR: Readonly<Record<CreatureKind, ArmorType>> = {
   /** 9맵 (12/26 임시): 자폭형 경장, 우두머리 중장 */
   exploder: 'light',
   boss: 'heavy',
+  guardian: 'heavy',
 };
 
 /** 건물은 모두 중장 (스타처럼) */

@@ -252,9 +252,11 @@ export interface Creature {
   provokedUntil: number;
   /** 스스로 터져 죽었는지 (자폭형). 잡은 괴물 수에 안 센다 */
   spent: boolean;
+  /** 지키는 자리 (13맵 신전 우두머리). 떠도는 괴물은 null */
+  readonly home: Point | null;
 }
 
-export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1): Creature {
+export function createCreature(id: number, kind: CreatureKind, at: Point, power = 1, home: Point | null = null): Creature {
   const spec = CREATURES[kind];
   return {
     id,
@@ -276,6 +278,7 @@ export function createCreature(id: number, kind: CreatureKind, at: Point, power 
     provokedBy: null,
     provokedUntil: 0,
     spent: false,
+    home,
   };
 }
 

@@ -1,7 +1,7 @@
 import { BUILDINGS } from '../../data/buildings.ts';
-import { CREATURES } from '../../data/monsters.ts';
+import { CREATURES, GUARDIAN } from '../../data/monsters.ts';
 import { isAirUnit } from '../../data/units.ts';
-import { isHarvesting, type Building, type Creature, type Unit } from '../entities.ts';
+import { createCreature, isHarvesting, type Building, type Creature, type Unit } from '../entities.ts';
 import { isPassable, tileIndex, type Point } from '../grid.ts';
 import { findPath, findPathNextTo, findPathNextToRect, type EnterCost, type Walkable } from '../path.ts';
 import { buildingAt, findUnit, isPrey, isWalkable, type World } from '../world.ts';
@@ -286,6 +286,68 @@ function stepMonster(world: World, c: Creature, dt: number, now: number): void {
   else walkCreature(world, c, speed * dt);
 }
 
+/**
+ * 신전 우두머리 (13맵, 12/27): 나든 적이든 집(신전) leash 칸 안에 들어온 것을 친다. 때린 것은 조금 더 멀리까지 쫓는다.
+ * 할 일이 없으면 집으로 돌아가 낫는다 (멀리서 조금씩 깎아 잡지 못하게)
+ */
+function guardianTarget(world: World, c: Creature, home: Point): Target | null {
+  const spec = CREATURES[c.kind];
+  const attacker = provoker(world, c);
+  if (attacker) {
+    const t: Target = 'width' in attacker ? { building: attacker } : { unit: attacker };
+    const far = 'width' in attacker ? distanceToBuilding(attacker, home.x, home.y) : Math.hypot(attacker.x - home.x, attacker.y - home.y);
+    if (far <= GUARDIAN.leash + GUARDIAN.chaseExtra && canHit(c, t)) return t;
+    forgetProvoker(c);
+  }
+  let best: Target | null = null;
+  let bestD = spec.aggroRange;
+  for (const unit of world.units) {
+    const d = Math.hypot(unit.x - c.x, unit.y - c.y);
+    if (unit.hp > 0 && d <= bestD && Math.hypot(unit.x - home.x, unit.y - home.y) <= GUARDIAN.leash && canStrike(spec.attack!, unit)) {
+      best = { unit };
+      bestD = d;
+    }
+  }
+  for (const building of world.buildings) {
+    const d = distanceToBuilding(building, c.x, c.y);
+    if (d <= bestD && distanceToBuilding(building, home.x, home.y) <= GUARDIAN.leash) {
+      best = { building };
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function stepGuardian(world: World, c: Creature, home: Point, dt: number, now: number): void {
+  const attack = CREATURES[c.kind].attack!;
+  let target = resolve(world, c.targetId);
+  if (now >= c.repathAt || !target) {
+    c.repathAt = now + REPATH_SECONDS;
+    target = guardianTarget(world, c, home);
+    c.targetId = target ? targetId(target) : null;
+    if (target && !withinRange(attack, distanceTo(c, target))) c.path = pathTo(world, tileOf(c), target) ?? [];
+    else if (!target) c.path = Math.hypot(home.x - c.x, home.y - c.y) > 0.5 ? (findPath((x, y) => isWalkable(world, x, y), tileOf(c), tileOf(home)) ?? []) : [];
+  }
+  if (target && withinRange(attack, distanceTo(c, target))) {
+    c.path = [];
+    if (c.cooldown <= 0) {
+      strike(world, c, 'unit' in target ? target.unit : target.building, attack, 'building' in target);
+      c.cooldown = attack.cooldown;
+    }
+    return;
+  }
+  if (!target && c.path.length === 0) {
+    c.hp = Math.min(c.maxHp, c.hp + GUARDIAN.regenPerSecond * dt);
+    return;
+  }
+  walkCreature(world, c, CREATURES[c.kind].speed * stormSpeed(world) * dt);
+}
+
+/** 신전 우두머리를 그 자리에 세운다 (13맵) */
+export function spawnGuardian(world: World, at: Point): void {
+  world.creatures.push(createCreature(world.nextId++, 'guardian', at, 1, at));
+}
+
 export function stepCreatures(world: World, dt: number, now: number): void {
   const gone: Creature[] = [];
   for (const c of world.creatures) {
@@ -293,6 +355,10 @@ export function stepCreatures(world: World, dt: number, now: number): void {
     c.prevY = c.y;
     c.cooldown = Math.max(0, c.cooldown - dt);
     if (c.hp <= 0) continue;
+    if (c.home) {
+      stepGuardian(world, c, c.home, dt, now);
+      continue;
+    }
     if (c.retreating) {
       if (stepRetreating(world, c, dt)) gone.push(c);
     } else stepMonster(world, c, dt, now);

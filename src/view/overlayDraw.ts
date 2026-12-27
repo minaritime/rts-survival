@@ -247,6 +247,7 @@ const SMALL_CREATURE_BAR = { lift: 40, width: 26 };
 const CREATURE_BAR: Partial<Record<CreatureKind, { lift: number; width: number }>> = {
   charger: { lift: 54, width: 40 },
   boss: { lift: 80, width: 64 },
+  guardian: { lift: 110, width: 90 },
 };
 
 export function drawOverlays(

@@ -12,6 +12,8 @@ import { UPGRADE_KINDS, UPGRADES, type UpgradeKind } from '../data/upgrades.ts';
 import { MAP10_ENEMY, MAP10_ROWS } from '../maps/map10.ts';
 import { MAP11_ENEMY, MAP11_ROWS } from '../maps/map11.ts';
 import { MAP12_ROWS } from '../maps/map12.ts';
+import { MAP13_ENEMY, MAP13_GUARDIAN, MAP13_ROWS } from '../maps/map13.ts';
+import { spawnGuardian } from '../sim/systems/creatures.ts';
 import { enableMeteors } from '../sim/meteor.ts';
 import { enableFlood } from '../sim/flood.ts';
 import { enableCold } from '../sim/cold.ts';
@@ -55,7 +57,7 @@ import { createZoomControl, type ZoomControl } from './zoom.ts';
 const cursorPoint = (c: Cursor): { x: number; y: number } => ({ x: c.x, y: c.y });
 
 /** tutorial: 1맵 튜토리얼 (빠른 규칙 + 목표 칸) / stage1: 같은 지도를 정상 규칙으로 / stage2: 숲 생존 18분 / stage3: 협곡 섬멸형 (거울 적 기지) */
-export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11' | 'stage12';
+export type GameMode = 'tutorial' | 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5' | 'stage6' | 'stage7' | 'stage8' | 'stage9' | 'stage10' | 'stage11' | 'stage12' | 'stage13';
 
 interface ModeSpec {
   readonly label: string;
@@ -85,7 +87,16 @@ interface ModeSpec {
   readonly meteor?: boolean;
   /** 최종 유닛(강철 거인)을 뽑을 수 있는 판 (11맵부터) */
   readonly finalUnit?: boolean;
+  /** 신전 우두머리 자리 (13맵). 잡아야 이긴다 */
+  readonly guardian?: { readonly x: number; readonly y: number };
 }
+
+/** 마지막 판(13맵)을 이기면 결과 창 위에 띄우는 짧은 엔딩 (12/27 사용자 선택) */
+const ENDING: readonly string[] = [
+  '마지막 적 기지가 무너지고, 신전의 우두머리도 쓰러졌습니다.',
+  '괴물과 기계가 다투던 땅에 처음으로 고요한 아침이 옵니다.',
+  '살아남은 사람들이 폐허 위에 다시 불을 밝힙니다.',
+];
 
 /** 1맵까지 잠긴 건물: 가스 단계(STAGE_UNLOCKS), 전력 단계(POWER_UNLOCKS, 5맵부터), 비행 단계(AIR_UNLOCKS, 6맵부터) */
 const FIRST_LOCKS: readonly BuildingKind[] = [...STAGE_UNLOCKS, ...POWER_UNLOCKS, ...AIR_UNLOCKS, ...CRYSTAL_UNLOCKS];
@@ -106,6 +117,7 @@ const MODES: Readonly<Record<GameMode, ModeSpec>> = {
   stage10: { label: '10 늪', title: '10스테이지 늪: 적 기지 둘을 부수십시오', map: 'map10', rows: MAP10_ROWS, enemy: MAP10_ENEMY, waves: null, locked: [], fog: true, night: false, storm: true, research: ['crystalRefining'] },
   stage11: { label: '11 화산', title: '11스테이지 화산: 괴물을 견디며 적 기지 둘을 부수십시오', map: 'map11', rows: MAP11_ROWS, enemy: MAP11_ENEMY, waves: STAGE11_WAVES, locked: [], fog: true, night: false, drought: true, meteor: true, finalUnit: true, research: ['meteorDetection'] },
   stage12: { label: '12 폐광', title: '12스테이지 폐광: 22분을 버티십시오', map: 'map12', rows: MAP12_ROWS, enemy: null, waves: STAGE12_WAVES, locked: [], fog: true, night: true, meteor: true, research: ['bunkerExpansion'] },
+  stage13: { label: '13 폐허', title: '13스테이지 폐허: 적 기지 셋과 신전 우두머리를 쓰러뜨리십시오', map: 'map13', rows: MAP13_ROWS, enemy: MAP13_ENEMY, waves: null, locked: [], fog: true, night: true, storm: true, meteor: true, finalUnit: true, guardian: MAP13_GUARDIAN },
 };
 
 /** 주소의 ?stage=3 등으로 처음 판을 고른다 (화면 점검 스크립트도 씀) */
@@ -123,6 +135,7 @@ function modeFromUrl(): GameMode | undefined {
   if (stage === '10') return 'stage10';
   if (stage === '11') return 'stage11';
   if (stage === '12') return 'stage12';
+  if (stage === '13') return 'stage13';
   return undefined;
 }
 
@@ -200,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     if (spec.storm) enableStorm(this.world);
     if (spec.drought) enableDrought(this.world);
     if (spec.meteor) enableMeteors(this.world);
+    if (spec.guardian) spawnGuardian(this.world, spec.guardian);
     // ?nofog: 화면 점검 스크립트가 적 기지 등을 찍을 때 안개를 끈다
     if (spec.fog && !new URLSearchParams(window.location.search).has('nofog')) enableVision(this.world);
     // 괴물 공격은 생존형·혼합형 스테이지만 (튜토리얼은 배우는 데만 집중). 생존형은 그 시간을 버티면 승리, 혼합형은 끝없이 온다
@@ -274,8 +288,13 @@ export class GameScene extends Phaser.Scene {
     this.waveAlert = createWaveAlert(this, this.minimap.camera);
     this.stormDraw = createStormDraw(this, this.minimap.camera);
     this.waveAlert.layout(this.scale.width, this.scale.height);
-    this.resultDialog = createResultDialog(this, this.minimap.camera, cursorAt, isRunning, () =>
-      this.scene.restart({ mode: this.mode }),
+    this.resultDialog = createResultDialog(
+      this,
+      this.minimap.camera,
+      cursorAt,
+      isRunning,
+      () => this.scene.restart({ mode: this.mode }),
+      spec.guardian ? ENDING : null,
     );
     this.enemyHud = createEnemyHud(this, this.minimap.camera);
     this.enemyHud.layout(this.scale.width, this.scale.height);

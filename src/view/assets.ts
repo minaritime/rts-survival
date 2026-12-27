@@ -35,6 +35,8 @@ export const SHEETS = {
   // 9맵 괴물 (12/26): 자폭형, 우두머리 (3x3칸 그림)
   exploder: { frames: 5 },
   boss: { frames: 5, size: 144 },
+  // 13맵 신전 우두머리 (12/27): 4x4칸 그림
+  guardian: { frames: 5, size: 192 },
 } as const;
 
 /** 명령 버튼 아이콘 (art/tools/make-icons.mjs). 게임 안 이름(BuildingKind·UnitKind) → 그림 파일 이름 */
@@ -75,6 +77,7 @@ const ICON_FILES: Readonly<Record<string, string>> = {
   flyer: 'flyer',
   exploder: 'exploder',
   boss: 'boss',
+  guardian: 'guardian',
   mineral: 'mineral_0',
   debris: 'debris_0',
 };
@@ -186,7 +189,7 @@ export interface SheetSpec {
 }
 
 /** 지도마다 지형 그림 한 장 (art/blender/render_terrain.py) */
-export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4', map5: 'terrain-map5', map6: 'terrain-map6', map7: 'terrain-map7', map8: 'terrain-map8', map9: 'terrain-map9', map10: 'terrain-map10', map11: 'terrain-map11', map12: 'terrain-map12' } as const;
+export const TERRAIN_KEYS = { map1: 'terrain-map1', map2: 'terrain-map2', map3: 'terrain-map3', map4: 'terrain-map4', map5: 'terrain-map5', map6: 'terrain-map6', map7: 'terrain-map7', map8: 'terrain-map8', map9: 'terrain-map9', map10: 'terrain-map10', map11: 'terrain-map11', map12: 'terrain-map12', map13: 'terrain-map13' } as const;
 export type MapName = keyof typeof TERRAIN_KEYS;
 
 export function preloadAssets(scene: Phaser.Scene): void {

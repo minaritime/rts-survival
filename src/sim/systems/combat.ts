@@ -114,12 +114,14 @@ function splash(world: World, attacker: Unit, at: Point, main: Unit | Building |
  */
 function creatureSplash(world: World, attacker: Creature, at: Point, main: Unit | Building | Creature, spec: AttackSpec): void {
   const radius = spec.splash ?? 0;
+  // 신전 우두머리(13맵)는 나든 적이든 둘레를 함께 다치게 한다
+  const prey = (owner: Owner): boolean => attacker.home !== null || isPrey(world, owner);
   for (const u of world.units) {
-    if (u === main || u.hp <= 0 || !isPrey(world, u.owner) || !canStrike(spec, u)) continue;
+    if (u === main || u.hp <= 0 || !prey(u.owner) || !canStrike(spec, u)) continue;
     if (Math.hypot(u.x - at.x, u.y - at.y) <= radius) hit(world, attacker, u, spec, false);
   }
   for (const b of world.buildings) {
-    if (b === main || b.hp <= 0 || !isPrey(world, b.owner)) continue;
+    if (b === main || b.hp <= 0 || !prey(b.owner)) continue;
     const p = nearestPointOfRect(b, at);
     if (Math.hypot(p.x - at.x, p.y - at.y) <= radius) hit(world, attacker, b, spec, true);
   }
@@ -216,7 +218,10 @@ function nearestFoe(
   for (const c of hostileMobiles(world, owner, spec)) {
     if (c.id === skipId) continue;
     const d = Math.hypot(c.x - x, c.y - y);
-    if (d <= bestD && sees(c)) {
+    // 신전 우두머리(13맵)는 스스로 노리지 않는다: 서로 사거리 곁까지 왔을 때만 (곁길을 지나다 끌려 들어가지 않게, 근접 병사도 맞으면 받아치게). 공격 명령은 그대로
+    const isGuardian = 'home' in c && c.home !== null;
+    if (isGuardian && d > Math.max(spec.range, CREATURES.guardian.attack?.range ?? 0) + 1) continue;
+    if ((d <= bestD || (isGuardian && !best)) && sees(c)) {
       best = c;
       bestD = d;
     }
@@ -509,7 +514,9 @@ export function removeDead(world: World): void {
     } else world.stats.enemyBuildingsDestroyed += 1;
   }
   if (lostBuilding && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'player')) world.outcome = 'defeat';
-  if (world.objective === 'annihilate' && world.outcome === 'playing' && !world.buildings.some((b) => b.owner === 'enemy' && countsAsBase(b))) {
+  // 13맵: 신전 우두머리도 잡아야 이긴다
+  const guardianAlive = world.creatures.some((c) => c.home !== null && c.hp > 0);
+  if (world.objective === 'annihilate' && world.outcome === 'playing' && !guardianAlive && !world.buildings.some((b) => b.owner === 'enemy' && countsAsBase(b))) {
     world.outcome = 'victory';
   }
   for (let i = world.creatures.length - 1; i >= 0; i--) {

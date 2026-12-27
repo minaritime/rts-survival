@@ -101,6 +101,10 @@ def mat(name):
         'shard': dict(color=(0.3, 0.05, 0.55), roughness=0.08, emission=(0.6, 0.18, 1.0), emission_strength=1.2),
         'ice': dict(color=(0.55, 0.7, 0.8), roughness=0.25, metallic=0.05),
         'blast': dict(color=(0.6, 0.25, 0.02), roughness=0.3, emission=(1.0, 0.55, 0.1), emission_strength=2.2),
+        # 13맵 신전 우두머리: 이끼 낀 잿빛 신전 돌 + 금빛으로 빛나는 새김 무늬
+        'temple_stone': dict(color=(0.2, 0.19, 0.17), roughness=0.85),
+        'temple_stone_dark': dict(color=(0.08, 0.08, 0.075), roughness=0.9),
+        'rune': dict(color=(0.5, 0.35, 0.05), roughness=0.2, emission=(1.0, 0.7, 0.15), emission_strength=4.0),
     }
     _MATS[name] = common.material(name, **specs[name])
     return _MATS[name]

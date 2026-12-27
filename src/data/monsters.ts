@@ -2,8 +2,8 @@ import type { AttackSpec } from './combat.ts';
 
 /** 괴물 무리 (기획.md 5-2). 1맵은 떼거리·돌진형만, 침 뱉기는 2맵부터, 비행형은 5맵부터 */
 export type MonsterKind = 'swarm' | 'charger' | 'spitter' | 'flyer' | 'exploder' | 'boss';
-/** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23) */
-export type CreatureKind = MonsterKind;
+/** 맵에 사는 것 (사냥감은 식량과 함께 없앰, 2026-12-23). guardian = 13맵 신전 우두머리 (공격 무리에는 안 섞임) */
+export type CreatureKind = MonsterKind | 'guardian';
 
 export interface CreatureSpec {
   readonly name: string;
@@ -86,7 +86,20 @@ export const CREATURES: Readonly<Record<CreatureKind, CreatureSpec>> = {
     aggroRange: 6,
     role: '거대한 괴물입니다. 느리지만 아주 튼튼하고, 내려찍어 둘레를 함께 다치게 합니다',
   },
+  /** 13맵 무너진 신전을 지키는 우두머리 (12/27 사용자 결정). 기획서에 값이 없어 모두 임시 */
+  guardian: {
+    name: '신전 우두머리',
+    maxHp: 5000,
+    speed: 1.6,
+    value: 0,
+    attack: { damage: 60, range: 3, cooldown: 2.2, splash: 2, buildingFactor: 1.5 },
+    aggroRange: 6,
+    role: '무너진 신전을 지키는 거대한 괴물입니다. 다가오는 것은 누구든 내려찍고, 신전에서 멀어지면 돌아가 상처를 아물립니다',
+  },
 };
+
+/** 신전 우두머리 (13맵): 집(신전)에서 leash 칸 안의 것만 노린다. 맞으면 때린 것을 leash + chaseExtra 칸까지 쫓는다. 할 일이 없으면 집으로 돌아가 초당 regenPerSecond 씩 낫는다 (임시) */
+export const GUARDIAN = { leash: 10, chaseExtra: 8, regenPerSecond: 15 } as const;
 
 /**
  * 생존형 괴물 공격 (기획.md 8-1, 1맵 줄).

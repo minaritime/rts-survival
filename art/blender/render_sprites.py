@@ -21,6 +21,7 @@ import power  # noqa: E402
 import air  # noqa: E402
 import glacier  # noqa: E402
 import volcano  # noqa: E402
+import ruins  # noqa: E402
 
 DIRECTIONS = 8
 WALK_FRAMES = 4
@@ -193,6 +194,8 @@ JOBS = {
                                        frame_tiles=3.0, scale=1.2),
     'titan': lambda out, n: directional(out, n, volcano.titan, pose=volcano.pose_quad, frames=1 + WALK_FRAMES,
                                         frame_tiles=4.0, scale=1.6),
+    'guardian': lambda out, n: directional(out, n, ruins.guardian, pose=models.pose_crawl, frames=1 + WALK_FRAMES,
+                                           frame_tiles=4.0, scale=1.3),
 }
 
 # 적 편 그림 (models.ENEMY_SWAP): 거울 적이 가질 수 있는 유닛·건물·비계. 이름 = <원래 이름>_enemy
