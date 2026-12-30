@@ -95,7 +95,8 @@ export function createTopBar(scene: Phaser.Scene, minimapCamera: Phaser.Cameras.
       gas.setText(String(Math.floor(world.stock.gas)));
       crystal.setText(String(Math.floor(world.stock.crystal)));
       // 보급: 쓰는 양 / 상한. 꽉 차면 경고색
-      const used = supplyUsed(world);
+      // 떼거리는 한 기 0.5 라 올려 보임 (스타처럼)
+      const used = Math.ceil(supplyUsed(world));
       const cap = supplyCap(world);
       supply.setText(`보급 ${used} / ${cap}`).setColor(cap > 0 && used >= cap ? COLOR.warning : COLOR.text);
       clock.setText(formatClock(elapsedSeconds(world)));

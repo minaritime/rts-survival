@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, type BuildingKind } from '../src/data/buildings.ts';
 import { HERD, HUNT, INVADER_START, PURGE, SHIELD } from '../src/data/invader.ts';
-import { MAP14_ENEMY, MAP14_INVADER, MAP14_ROWS } from '../src/maps/map14.ts';
-import { canPlace, commandMove, commandSmart } from '../src/sim/commands.ts';
+import { MAP14_ENEMY, MAP14_INVADER, MAP14_RELAYS, MAP14_ROWS } from '../src/maps/map14.ts';
+import { isShielded } from '../src/sim/invader.ts';
+import { canPlace, commandMove, commandSmart, commandTrain } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Owner } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
-import { addBuilding, createWorld, elapsedSeconds, type World } from '../src/sim/world.ts';
+import { addBuilding, createWorld, elapsedSeconds, supplyUsed, type World } from '../src/sim/world.ts';
 import { run, runUntil } from './helpers.ts';
 
 /** 침략 모드 시제품 14맵 (2026-12-27): 사냥·식량·보호막·정화 장치·중계탑 */
@@ -96,7 +97,7 @@ describe('보호막', () => {
     const inside = createTrainedUnit(w.nextId++, 'brood', { x: 39, y: 22 });
     w.units.push(inside);
     run(w, 1);
-    expect(inside.y).toBeGreaterThan(MAP14_INVADER.shield.y1);
+    expect(inside.y).toBeGreaterThan(MAP14_INVADER.shield[0]!.y1);
     const spewer = createTrainedUnit(w.nextId++, 'spewer', { x: 39, y: 27 });
     w.units.push(spewer);
     const relay = built(w, 'relay', 39, 21, 'enemy');
@@ -148,4 +149,68 @@ describe('정화 장치와 중계탑', () => {
     expect(w.enemy!.attacksLaunched).toBe(0);
     expect(w.units.filter((u) => u.owner === 'enemy' && u.kind !== 'worker').length).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe('중계탑 자리와 지키기 (12/30)', () => {
+  it('중계탑 넷은 정화 장치에서 멀고, 처음에는 모두 보호막 안', () => {
+    const w = invaderWorld(false);
+    const p = MAP14_INVADER.purifier;
+    const relays = MAP14_ENEMY.buildOrder.filter((s) => s.kind === 'relay');
+    expect(relays.map((s) => s.at)).toEqual([...MAP14_RELAYS]);
+    for (const r of MAP14_RELAYS) {
+      expect(Math.hypot(r.x - p.x, r.y - p.y)).toBeGreaterThan(25);
+      expect(isShielded(w, r.x, r.y)).toBe(true);
+      expect(isShielded(w, r.x + 1, r.y + 1)).toBe(true);
+      expect(canPlace(w, 'relay', r)).toBe(true);
+    }
+    // 중계탑 곁 포탑도 보호막 안, 보호막이 걷히기 전에 대본에 있음
+    const turrets = MAP14_ENEMY.buildOrder.filter((s) => s.kind === 'turret' && s.afterSeconds < SHIELD.seconds);
+    expect(turrets).toHaveLength(4);
+    for (const t of turrets) expect(isShielded(w, t.at.x, t.at.y)).toBe(true);
+  });
+
+  it('귀퉁이 보호막 안에 있던 내 괴물도 밖으로 밀려난다', () => {
+    const w = invaderWorld(false);
+    const r = MAP14_RELAYS[2];
+    const brood = createTrainedUnit(w.nextId++, 'brood', { x: r.x + 3, y: r.y });
+    w.units.push(brood);
+    run(w, 0.1);
+    expect(isShielded(w, brood.x, brood.y)).toBe(false);
+  });
+
+  it('쉬는 적 병력은 중계탑마다 나뉘어 서고, 중계탑 곁에 내 괴물이 오면 그쪽으로 간다', () => {
+    const w = invaderWorld();
+    (w.invader as { shieldUntil: number }).shieldUntil = 0;
+    const relays = MAP14_RELAYS.slice(0, 2).map((r) => built(w, 'relay', r.x, r.y, 'enemy'));
+    const guards = [0, 1, 2, 3, 4, 5].map((i) => {
+      const u = createTrainedUnit(w.nextId++, 'rifleman', { x: 38 + i, y: 21 }, 'enemy');
+      w.units.push(u);
+      return u;
+    });
+    run(w, 25);
+    const nearRelay = (u: { x: number; y: number }, b: { x: number; y: number }): boolean => Math.hypot(u.x - b.x, u.y - b.y) < 6;
+    expect(guards.filter((u) => nearRelay(u, relays[0]!)).length).toBe(2);
+    expect(guards.filter((u) => nearRelay(u, relays[1]!)).length).toBe(2);
+    // 둘째 중계탑 곁에 내 괴물: 쉬는 병력이 모두 그쪽으로
+    const brood = createTrainedUnit(w.nextId++, 'brood', { x: relays[1]!.x - 4, y: relays[1]!.y + 3 });
+    w.units.push(brood);
+    run(w, 2);
+    const toward = guards.filter((u) => u.hp > 0 && u.order.type === 'attackMove');
+    expect(toward.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('떼거리 (12/30 사용자: 한 번에 둘)', () => {
+  it('식량 25 로 한 번 낳으면 둘이 나오고, 둘이 보급 1', () => {
+    const w = invaderWorld(false);
+    const nest = w.buildings.find((b) => b.kind === 'nest')!;
+    w.stock.mineral = 25;
+    const before = w.units.filter((u) => u.kind === 'brood').length;
+    const used = supplyUsed(w);
+    commandTrain(w, nest.id, 'brood');
+    expect(w.stock.mineral).toBe(0);
+    run(w, 11);
+    expect(w.units.filter((u) => u.kind === 'brood').length).toBe(before + 2);
+    expect(supplyUsed(w)).toBe(used + 1);
+  });
 });

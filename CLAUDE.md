@@ -30,11 +30,12 @@
 - **사냥** (`sim/systems/hunt.ts`, order `hunt`): 무리의 들짐승(`Creature.herd`, `CreatureSpec.wild`: 아무도 스스로 노리지 않음)을 잡으면 고기 자원(`NodeKind 'carcass'`) → 뜯어 둥지(`BuildingSpec.depot`)로. 들짐승·고기 우클릭 = 사냥(`commandSmart`)
 - **괴물 건물** (`INVADER_BUILDINGS`): 둥지(3x3, 낳기·고기 받기·보급 10)·영양 주머니(보급 8)·진화 굴(돌진형·침 뱉기·자폭형 조건)·횃대(비행형 조건). 사냥꾼 짓기 버튼은 한 쪽(`commandButtons.INVADER_BUILD_BUTTONS`). 짓는 중 그림은 고치(`cocoon_2/3`). 침략에서는 사람 편 건물이 모두 잠기고, 다른 판에서는 괴물 건물과 적 전용 건물(`ENEMY_ONLY_BUILDINGS` 정화 장치·중계탑)이 잠김(`GameScene` `HUMAN_BUILDINGS`·`MONSTER_LOCKS`)
 - **보호막**: 처음 240초 동안 적 고원 사각형(`plan.shield`)에 내 유닛이 못 들어가고(길 찾기가 `owner` 로 막음, 안에 있으면 밀려남), 밖에서 쏴도 안의 적이 안 다침(`combat.strike`). 화면 `view/invaderHud.ts` 가 지도·미니맵에 푸른 막(걷히기 30초 전 깜박임)
-- **적** `MAP14_ENEMY.defendOnly`: 공격대를 안 보냄(`nextAttackAt = Infinity`), 처음 포탑 없이 시작. 대본에 중계탑 다섯(`relay`)·관문 간이벽·포탑. 플레이어 없이 잰 값: 4분에 중계탑 3·포탑 3·병력 5, 8분에 사령부 2·병력 10~15, 12분에 사령부 3·중계탑 5·포탑 12·병력 약 35. 미네랄이 늦게 쌓임
+- **적** `MAP14_ENEMY.defendOnly`: 공격대를 안 보냄(`nextAttackAt = Infinity`). 대본에 귀퉁이 중계탑 넷(`relay`)·곁 포탑·비탈 포탑(12/30 바꿈, 관문벽 없음). 플레이어 없이 잰 값(시드 1~3): 3분에 중계탑 3, 4분에 중계탑 4·포탑 3·병력 3, 6분에 포탑 7~8·병력 9~10, 10분에 포탑 14~16·병력 17~24
 - 위 가운데(`invaderHud`): 정화 장치 그림 + 남은 시간(2분 안이면 빨갛게), 중계탑 수, 적 병력, 보호막 시간. 패배 연출 `purge`(푸른 흰빛 물결, `finaleDraw`)
 - 그림 `art/blender/invader.py` (사냥꾼·둥지·진화 굴·횃대·영양 주머니·고치·정화 장치(4x4, 그림 240x336)·중계탑), 새 재질 `purge`·`creep`, `part('torus')`. 정화 장치·중계탑은 적판(`_enemy`)만 게임에 씀
 - 아직 없음: 둥지를 노리는 포격, 굶주림, 판 잠금, 다른 침략 판. 수치는 모두 사용자 시험 뒤 맞출 것
-- 점검 `tests/invader.test.ts`, `node scripts/shot-invader.mjs`(개발 서버 필요, 7장)
+- **12/30 사용자 의견 반영**: 사냥꾼이 들짐승과 구분이 안 됨 → 호박색 껍질 + 붉은 주머니로 다시 그림(`invader.hunter`, 재질 `hunter_shell`). 떼거리가 쓸모없음 → **한 번에 둘**(`UnitSpec.batch`, 한 기 보급 0.5, `batchOf`·`batchSupply`, 위 줄 보급은 올림). 중계탑이 정화 장치에 너무 붙어 있음 → **네 귀퉁이로**(`MAP14_RELAYS`, 곁마다 포탑, 4분 안에 다 섬), **보호막은 사각형 여럿**(`InvaderPlan.shield: ShieldRect[]`, 고원 + 중계탑 자리 넷), **적은 중계탑 지키기가 먼저**(`ai/relayGuard.ts`: 쉬는 병력을 중계탑마다 나눠 세우고, 중계탑 9칸 안에서 맞거나 내 유닛이 오면 그쪽을 먼저). 병력이 고원 밖으로 나가므로 관문벽은 없앰. 들짐승 무리 (8,26) 은 (12,17) 로 옮김
+- 점검 `tests/invader.test.ts`, `node scripts/shot-invader.mjs`(개발 서버 필요, 8장)
 
 ## 생존형 끝 연출 (2026-12-27 사용자: 시간이 다 되면 괴물이 물러가는 대신 그 판의 장치가 완성되는 연출, 판마다 다르게)
 - 옛 퇴각(`retreatAt`·`Creature.retreating`·`WAVES.retreatSeconds`)은 모두 지웠다. 괴물과 유닛을 가르는 곳은 `'spent' in x` (괴물에만 있는 칸)

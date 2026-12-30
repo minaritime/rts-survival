@@ -199,7 +199,7 @@ JOBS = {
                                            frame_tiles=4.0, scale=1.3),
     # 침략 모드 (invader.py): 사냥꾼, 괴물 건물(2x2 = 3x4칸 그림, 3x3 = 4x6칸), 고치, 적 전용 정화 장치(4x4 = 5x7칸)·중계탑
     'hunter': lambda out, n: directional(out, n, invader.hunter, pose=models.pose_crawl, frames=1 + WALK_FRAMES,
-                                         scale=1.75),
+                                         scale=1.4),
     'nest': lambda out, n: static(out, n, invader.nest, frame_tiles=4.0, frame_height=6.0, stretch=True),
     'den': lambda out, n: static(out, n, invader.den, frame_tiles=3.0, frame_height=4.0, stretch=True),
     'roost': lambda out, n: static(out, n, invader.roost, frame_tiles=3.0, frame_height=4.0, stretch=True),

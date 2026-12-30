@@ -1,7 +1,7 @@
 import { BUILDINGS, SUPPLY_MAX, type BuildingKind } from '../data/buildings.ts';
 import type { FinaleState } from './finale.ts';
 import { TICKS_PER_SECOND, TICK_SECONDS } from '../data/constants.ts';
-import { UNITS, type TrainableKind } from '../data/units.ts';
+import { batchSupply, UNITS, type TrainableKind } from '../data/units.ts';
 import { START } from '../data/resources.ts';
 import { STAGE1_WAVES, type WavePlan } from '../data/monsters.ts';
 import { ENEMY } from '../data/enemy.ts';
@@ -442,7 +442,7 @@ export function supplyUsed(world: World, owner: Owner = 'player'): number {
     0,
   );
   const training = world.buildings.reduce(
-    (sum, b) => sum + (b.owner === owner && b.trainStarted && b.trainQueue[0] ? UNITS[b.trainQueue[0]].supply : 0),
+    (sum, b) => sum + (b.owner === owner && b.trainStarted && b.trainQueue[0] ? batchSupply(b.trainQueue[0]) : 0),
     0,
   );
   const inside = world.buildings.reduce(

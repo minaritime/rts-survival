@@ -29,25 +29,29 @@ def _spike(root, x, y, z, h, r, lean_x=0.0, lean_y=0.0, material='bone'):
 # ---------- 유닛 ----------
 def hunter(root):
     """
-    사냥꾼: 들짐승을 잡아 고기를 둥지로 나르는 일꾼 괴물. 낮고 긴 몸 + 앞으로 벌린 큰 집게턱 + 등의 고기 주머니.
-    떼거리(작은 벌레)와 다르게 집게턱이 커서 한눈에 일꾼으로 보인다. 앞은 +X
+    사냥꾼: 들짐승을 잡아 고기를 둥지로 나르는 일꾼 괴물. 싸우는 괴물(검붉은 껍질)과 갈리게 황토색 껍질,
+    등에 크게 부푼 고기 주머니(빛나는 띠), 앞으로 벌린 큰 뼈 집게턱. 앞은 +X
     """
-    _blob(root, 'carapace', (0, 0, 0.26), (0.26, 0.15, 0.1))
-    _blob(root, 'flesh', (-0.2, 0, 0.32), (0.15, 0.14, 0.12))  # 등의 고기 주머니
-    part('cube', 'monster_glow', loc=(-0.2, 0, 0.44), scale=(0.07, 0.012, 0.01), parent=root)
-    _blob(root, 'carapace_light', (0.25, 0, 0.27), (0.11, 0.1, 0.08), segments=10, rings=6)
+    _blob(root, 'hunter_shell', (0.02, 0, 0.26), (0.26, 0.15, 0.1))
+    # 등의 고기 주머니: 몸보다 크게 부풀어 실루엣이 둥근 혹처럼 보인다
+    _blob(root, 'flesh', (-0.1, 0, 0.34), (0.19, 0.16, 0.12))
+    for x in (-0.03, -0.18):
+        part('cyl', 'hunter_shell_dark', vertices=10, loc=(x, 0, 0.36), scale=(0.025, 0.18, 0.14), rot=(0, math.pi / 2, 0),
+             parent=root)
+    part('torus', 'monster_glow', major_radius=0.13, minor_radius=0.012, loc=(-0.1, 0, 0.45), parent=root)
+    _blob(root, 'hunter_shell', (0.27, 0, 0.27), (0.11, 0.1, 0.08), segments=10, rings=6)
     for side in (1, -1):
-        part('uv', 'monster_eye', segments=6, ring_count=4, loc=(0.33, 0.05 * side, 0.32), scale=(0.022, 0.022, 0.022),
+        part('uv', 'monster_eye', segments=6, ring_count=4, loc=(0.35, 0.05 * side, 0.32), scale=(0.022, 0.022, 0.022),
              parent=root)
         # 집게턱: 앞으로 뻗었다가 안으로 굽은 뼈 둘
-        part('cyl', 'bone', vertices=6, loc=(0.42, 0.08 * side, 0.24), scale=(0.022, 0.022, 0.09),
+        part('cyl', 'bone', vertices=6, loc=(0.45, 0.09 * side, 0.24), scale=(0.026, 0.026, 0.1),
              rot=(0, math.pi / 2, -0.35 * side), parent=root)
-        part('cone', 'bone', vertices=6, radius1=0.024, radius2=0.0, depth=0.12, loc=(0.52, 0.05 * side, 0.24),
+        part('cone', 'bone', vertices=6, radius1=0.028, radius2=0.0, depth=0.14, loc=(0.56, 0.055 * side, 0.24),
              rot=(0, math.pi / 2, 0.7 * side), parent=root)
     legs = []
     for i, x in enumerate((0.13, 0.0, -0.14)):
         for side in (1, -1):
-            hip = _monster_leg(root, f'leg{i}{side}', x, side, 0.22, 0.02, 'carapace', 0.24)
+            hip = _monster_leg(root, f'leg{i}{side}', x, side, 0.22, 0.022, 'hunter_shell_dark', 0.24)
             legs.append((hip, (i + (0 if side > 0 else 1)) % 2))
     return {'legs': legs}
 

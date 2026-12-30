@@ -2,7 +2,7 @@
  * 침략 모드 점검 (2026-12-27). 개발 서버를 띄운 뒤
  *   node scripts/shot-invader.mjs [주소] [저장할 폴더]
  * 1 시작 화면 2 둥지와 사냥하는 사냥꾼(위 줄 식량, 위 가운데 정화까지 시간·중계탑·적 병력·보호막) 3 둥지를 고른 명령 칸
- * 4 보호막이 덮인 적 고원과 정화 장치 5 보호막이 걷힌 뒤 내 괴물이 적 기지를 치는 모습 6 정화 물결 7 패배 창.
+ * 4 보호막이 덮인 적 고원과 정화 장치 4b 귀퉁이 중계탑 자리 보호막 5 보호막이 걷힌 뒤 내 괴물이 적 기지를 치는 모습 6 정화 물결 7 패배 창.
  * 브라우저 오류가 있으면 실패.
  */
 import { mkdirSync } from 'node:fs';
@@ -61,6 +61,23 @@ await centerOn(40, 13);
 await page.waitForTimeout(400);
 await shot('4-shield.png');
 
+// 귀퉁이 중계탑 자리: 다 지은 중계탑 + 포탑을 놓고 그 둘레 보호막
+await page.evaluate(async () => {
+  const w = window.__rtsGame.scene.getScene('game').world;
+  const ent = await import('/src/sim/entities.ts');
+  const wm = await import('/src/sim/world.ts');
+  for (const [kind, at] of [['relay', { x: 10, y: 5 }], ['turret', { x: 13, y: 5 }]]) {
+    const b = ent.createBuilding(w.nextId++, kind, at, 'enemy');
+    b.complete = true;
+    b.progress = 1;
+    b.hp = b.maxHp;
+    wm.addBuilding(w, b);
+  }
+});
+await centerOn(12, 7);
+await page.waitForTimeout(400);
+await shot('4b-relay.png');
+
 // 보호막이 걷힌 것으로 하고 괴물 무리를 적 남쪽 비탈 곁에
 await page.evaluate(async () => {
   const w = window.__rtsGame.scene.getScene('game').world;
@@ -97,4 +114,4 @@ if (errors.length > 0) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(`점검 그림 7장 저장: ${outDir}`);
+console.log(`점검 그림 8장 저장: ${outDir}`);

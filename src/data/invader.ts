@@ -35,14 +35,21 @@ export const BOUNTY: { readonly unit: Partial<Record<UnitKind, number>>; readonl
   buildingRatio: 0.4,
 };
 
+export interface ShieldRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
 /** 지도가 정하는 침략 모드 자리 (maps/map14.ts) */
 export interface InvaderPlan {
   /** 내 둥지 자리 (왼쪽 위 칸) */
   readonly nest: { readonly x: number; readonly y: number };
   /** 적 정화 장치 자리 (왼쪽 위 칸, 4x4) */
   readonly purifier: { readonly x: number; readonly y: number };
-  /** 보호막이 덮는 사각형 (칸, 끝 포함) */
-  readonly shield: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+  /** 보호막이 덮는 사각형들 (칸, 끝 포함). 적 고원과 멀리 떨어진 중계탑 자리마다 하나씩 (12/30 사용자: 중계탑을 포함해 넓힘) */
+  readonly shield: readonly ShieldRect[];
   /** 들짐승 무리 자리 */
   readonly herds: readonly { readonly x: number; readonly y: number }[];
 }

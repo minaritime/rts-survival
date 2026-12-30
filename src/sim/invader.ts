@@ -1,5 +1,5 @@
 import { BUILDINGS } from '../data/buildings.ts';
-import { BOUNTY, HERD, INVADER_START, PURGE, SHIELD, type InvaderPlan } from '../data/invader.ts';
+import { BOUNTY, HERD, INVADER_START, PURGE, SHIELD, type InvaderPlan, type ShieldRect } from '../data/invader.ts';
 import type { UnitKind } from '../data/units.ts';
 import { createBuilding, createCreature, createTrainedUnit, unitTile, type Building } from './entities.ts';
 import { inBounds, type Point } from './grid.ts';
@@ -14,7 +14,7 @@ import { addBuilding, elapsedSeconds, isWalkable, type World } from './world.ts'
  * - 시작: 내 둥지 + 사냥꾼, 적 정화 장치(4x4, 처음부터 서 있음), 들짐승 무리
  * - 정화 장치가 PURGE 시각에 완성되면 정화 물결이 내 괴물을 쓸고 진다 (finale 'purge'). 중계탑을 부술 때마다 늦어진다
  * - 정화 장치를 부수면 이긴다 (combat.removeDead → onEnemyBuildingLost)
- * - 처음 SHIELD 초 동안 적 고원에 보호막: 내 땅 괴물은 못 들어가고(길 찾기가 피함, 들어와 있으면 밀어냄), 안의 적은 안 다친다
+ * - 처음 SHIELD 초 동안 적 고원과 멀리 떨어진 중계탑 자리마다 보호막: 내 땅 괴물은 못 들어가고(길 찾기가 피함, 들어와 있으면 밀어냄), 안의 적은 안 다친다
  * - 들짐승 무리는 천천히 다시 불어난다
  */
 
@@ -144,10 +144,11 @@ export function roamSpot(world: World, home: Point): Point | undefined {
 export function isShielded(world: World, x: number, y: number): boolean {
   const inv = world.invader;
   if (!inv || elapsedSeconds(world) >= inv.shieldUntil) return false;
-  const s = inv.plan.shield;
-  const tx = Math.round(x);
-  const ty = Math.round(y);
-  return tx >= s.x0 && tx <= s.x1 && ty >= s.y0 && ty <= s.y1;
+  return inShieldRect(inv.plan.shield, Math.round(x), Math.round(y));
+}
+
+function inShieldRect(rects: readonly ShieldRect[], x: number, y: number): boolean {
+  return rects.some((s) => x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1);
 }
 
 /** 보호막 안에 들어온 내 유닛(나는 것 포함)을 가장 가까운 바깥 칸으로 내보낸다 */
@@ -164,22 +165,32 @@ function pushOutOfShield(world: World): void {
   }
 }
 
+/** 덮인 칸에서 가장 가까운, 밟을 수 있고 막 밖인 칸 (둘레를 한 겹씩 넓혀 찾음) */
 function nearestOutside(world: World, from: Point): Point | undefined {
-  const s = world.invader!.plan.shield;
-  const candidates: Point[] = [
-    { x: s.x0 - 1, y: from.y },
-    { x: s.x1 + 1, y: from.y },
-    { x: from.x, y: s.y0 - 1 },
-    { x: from.x, y: s.y1 + 1 },
-  ];
-  candidates.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
-  for (const c of candidates) {
-    if (inBounds(world.map.grid, c.x, c.y) && isWalkable(world, c.x, c.y)) return c;
-    const near = freeTilesAround(world, { x: c.x, y: c.y, width: 1, height: 1 }, 1)[0];
-    if (near && !isShielded(world, near.x, near.y)) return near;
+  const rects = world.invader!.plan.shield;
+  for (let r = 1; r <= PUSH_SEARCH; r++) {
+    let best: Point | undefined;
+    let bestD = Infinity;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = from.x + dx;
+        const y = from.y + dy;
+        if (!inBounds(world.map.grid, x, y) || inShieldRect(rects, x, y) || !isWalkable(world, x, y)) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) {
+          best = { x, y };
+          bestD = d;
+        }
+      }
+    }
+    if (best) return best;
   }
   return undefined;
 }
+
+/** 막 밖 칸을 찾는 가장 먼 거리 (칸) */
+const PUSH_SEARCH = 30;
 
 // ── 적을 죽이고 부숨 ──
 

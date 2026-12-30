@@ -1,5 +1,5 @@
 import { BUILD_CANCEL_REFUND, BUILDINGS, type BuildingKind } from '../../data/buildings.ts';
-import { HEAL, UNITS, PRODUCTION_QUEUE_MAX, SIEGE_SHIFT_SECONDS, type TrainableKind } from '../../data/units.ts';
+import { batchSupply, HEAL, UNITS, PRODUCTION_QUEUE_MAX, SIEGE_SHIFT_SECONDS, type TrainableKind } from '../../data/units.ts';
 import {
   commandCancelBuild,
   commandCancelTrain,
@@ -160,7 +160,7 @@ const UNIT_ROLE: Readonly<Record<TrainableKind, string>> = {
   walker: `중장 보행 병기. 공격 ${UNIT_ATTACK.walker.damage} 대중장(중장·건물에 1.5배), 사거리 ${UNIT_ATTACK.walker.range}, 땅과 공중 모두`,
   titan: `최종 병기. 공격 ${UNIT_ATTACK.titan.damage} 범위, 사거리 ${UNIT_ATTACK.titan.range}, 땅만\n한 번에 한 기만 둘 수 있습니다`,
   hunter: `들짐승을 잡아 고기를 둥지로 나르고, 괴물 건물을 짓습니다. 공격 ${UNIT_ATTACK.hunter.damage}`,
-  brood: `싸고 빠른 떼. 공격 ${UNIT_ATTACK.brood.damage}, 붙어서 싸웁니다`,
+  brood: `한 번에 둘씩 나오는 싸고 빠른 떼. 공격 ${UNIT_ATTACK.brood.damage}, 붙어서 싸웁니다`,
   ram: `단단한 돌격 괴물. 체력 ${UNITS.ram.maxHp}, 공격 ${UNIT_ATTACK.ram.damage}, 건물에 ${UNIT_ATTACK.ram.buildingFactor}배`,
   spewer: `멀리서 산을 뱉습니다. 공격 ${UNIT_ATTACK.spewer.damage}, 사거리 ${UNIT_ATTACK.spewer.range}`,
   burster: `적에게 닿으면 터져 둘레를 함께 부수고 죽습니다. 공격 ${UNIT_ATTACK.burster.damage} 범위`,
@@ -218,7 +218,7 @@ function trainButton(kind: TrainableKind, buildings: readonly Building[], world:
   const full = buildings.every((b) => b.trainQueue.length >= PRODUCTION_QUEUE_MAX);
   const missing = missingUnitRequirement(world, kind);
   const taken = uniqueTaken(world, kind);
-  const lines = [`${costLine(cost, world)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${spec.supply}`, `${UNIT_ROLE[kind]}
+  const lines = [`${costLine(cost, world)}, 만드는 시간 ${spec.trainSeconds}초, 보급 ${batchSupply(kind)}`, `${UNIT_ROLE[kind]}
 장갑 ${ARMOR_NAME[UNIT_ARMOR[kind]]}`];
   if (missing) lines.push(`${BUILDINGS[missing].name}가 있어야 뽑을 수 있습니다`);
   else if (taken) lines.push('이미 한 기가 있습니다');

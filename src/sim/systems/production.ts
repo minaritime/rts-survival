@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../../data/buildings.ts';
 import { TUTORIAL_RULES } from '../../data/tutorial.ts';
-import { UNITS, type TrainableKind } from '../../data/units.ts';
+import { batchOf, batchSupply, UNITS, type TrainableKind } from '../../data/units.ts';
 import { commandGather, commandMove } from '../commands.ts';
 import { createTrainedUnit, type Building } from '../entities.ts';
 import type { Point } from '../grid.ts';
@@ -56,7 +56,7 @@ export function stepProduction(world: World, dt: number): void {
     const kind = b.trainQueue[0];
     if (!b.complete || !kind) continue;
     if (!b.trainStarted) {
-      if (supplyUsed(world, b.owner) + UNITS[kind].supply > supplyCap(world, b.owner)) continue;
+      if (supplyUsed(world, b.owner) + batchSupply(kind) > supplyCap(world, b.owner)) continue;
       b.trainStarted = true;
     }
     const seconds = world.tutorialRules ? TUTORIAL_RULES.trainSeconds : UNITS[kind].trainSeconds;
@@ -65,16 +65,18 @@ export function stepProduction(world: World, dt: number): void {
     b.trainProgress = Math.min(1, b.trainProgress + (dt * speed) / seconds);
     if (b.trainProgress < 1 - 1e-9) continue;
 
-    const unit = createTrainedUnit(world.nextId++, kind, spawnTile(world, b), b.owner);
-    // 폭풍 중에 나온 비행 유닛은 처음부터 내려앉아 있다 (stepStorm 은 생산보다 먼저 돎)
-    unit.landed = UNITS[kind].flying === true && isStorming(world);
-    world.units.push(unit);
-    if (b.owner === 'player') world.stats.unitsTrained += 1;
+    for (let i = 0; i < batchOf(kind); i++) {
+      const unit = createTrainedUnit(world.nextId++, kind, spawnTile(world, b), b.owner);
+      // 폭풍 중에 나온 비행 유닛은 처음부터 내려앉아 있다 (stepStorm 은 생산보다 먼저 돎)
+      unit.landed = UNITS[kind].flying === true && isStorming(world);
+      world.units.push(unit);
+      if (b.owner === 'player') world.stats.unitsTrained += 1;
+      sendToRally(world, b, unit.id);
+    }
     notify(world, b, { kind: 'unit', what: kind });
     b.trainQueue.shift();
     b.trainProgress = 0;
     b.trainStarted = false;
-    sendToRally(world, b, unit.id);
   }
 }
 
@@ -85,6 +87,6 @@ export function isSupplyBlocked(world: World, b: Building): boolean {
     b.complete &&
     kind !== undefined &&
     !b.trainStarted &&
-    supplyUsed(world, b.owner) + UNITS[kind].supply > supplyCap(world, b.owner)
+    supplyUsed(world, b.owner) + batchSupply(kind) > supplyCap(world, b.owner)
   );
 }

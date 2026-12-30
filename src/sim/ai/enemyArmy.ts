@@ -11,6 +11,7 @@ import { distanceToBuilding } from '../systems/combat.ts';
 import { attackOf } from '../../data/combat.ts';
 import { countsAsBase, findUnit, isPrey, isWalkable, type EnemyState, type World } from '../world.ts';
 import { enemyBuildings } from './enemyQuery.ts';
+import { guardPostOf, guardsRelays, relayThreat } from './relayGuard.ts';
 
 /**
  * 거울 적의 병력 (기획.md 8-2). **적은 내 병력·건물 수를 모른다** (2026-11-26 사용자 확정: 완전히 따로 생각한다):
@@ -162,10 +163,26 @@ export function controlArmy(world: World, enemy: EnemyState, now: number): void 
     launch(world, enemy, army);
     return;
   }
+  if (guardsRelays(world, enemy)) {
+    sendToPosts(world, enemy, army);
+    return;
+  }
   const stray = army.filter(
     (u) => u.order.type === 'idle' && u.engageId === null && Math.hypot(u.x - enemy.plan.rally.x, u.y - enemy.plan.rally.y) > RALLY_SLACK,
   );
   if (stray.length > 0) commandMove(world, stray.map((u) => u.id), enemy.plan.rally);
+}
+
+/** 침략 모드: 쉬는 병력을 저마다 지킬 자리(중계탑 곁·집결지)로 */
+function sendToPosts(world: World, enemy: EnemyState, army: readonly Unit[]): void {
+  const posts = guardPostOf(world, enemy, army);
+  const groups = new Map<Point, number[]>();
+  for (const u of army) {
+    const post = posts.get(u.id);
+    if (!post || u.order.type !== 'idle' || u.engageId !== null || Math.hypot(u.x - post.x, u.y - post.y) <= RALLY_SLACK) continue;
+    groups.set(post, [...(groups.get(post) ?? []), u.id]);
+  }
+  for (const [post, ids] of groups) commandMove(world, ids, post);
 }
 
 /** 집 병력을 공격대로 보낸다. 다음 공격 규모는 이번보다 크게 */
@@ -263,7 +280,9 @@ function scoutPoints(world: World): Point[] {
  * - 아니면 집(관문벽을 안 부수고 갈 수 있는 곳) 안, 적 건물 곁에 들어온 내 유닛 쪽으로
  */
 function defend(world: World, enemy: EnemyState, army: readonly Unit[], now: number): boolean {
-  const target = hitAtHome(world, enemy, now) ?? intruderAtHome(world);
+  // 침략 모드: 중계탑이 위험하면 그쪽이 먼저 (12/30 사용자)
+  const relay = guardsRelays(world, enemy) ? relayThreat(world, recentHit(enemy, now)) : undefined;
+  const target = relay ?? hitAtHome(world, enemy, now) ?? intruderAtHome(world);
   if (!target) return false;
   const idle = army.filter((u) => u.order.type !== 'attackMove' && u.engageId === null);
   if (idle.length > 0) commandAttackMove(world, idle.map((u) => u.id), target);

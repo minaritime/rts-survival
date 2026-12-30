@@ -9,7 +9,7 @@ import type { EnemyPlan } from './map3.ts';
  * 미네랄: 적 본진 y4 x33~40, 적 앞마당 x24 y15~21, 북동 빈 자리 y1 x50~54, 서쪽 확장 x1 y30~36, 동쪽 확장 x78 y22~28.
  * 분출구 G: 적 본진 (45,4) / 앞마당 (27,22) / 서쪽 (4,37) / 동쪽 (73,29).
  * 사령부 자리: 앞마당 (27,17) / 북동 (50,4) / 서쪽 (4,31) / 동쪽 (73,23).
- * 보호막(처음 4분)은 바깥 고원 전체 x22~57 y0~25. 들짐승 무리 아홉 곳은 남쪽 들판과 양옆.
+ * 보호막(처음 4분)은 바깥 고원 전체 x22~57 y0~25 + 귀퉁이 중계탑 자리 넷. 들짐승 무리 아홉 곳은 남쪽 들판과 양옆.
  *
  * 글자 뜻은 src/sim/mapLoader.ts 의 TILE_LEGEND 참고. 지형 그림은 npm run art:terrain14
  */
@@ -76,14 +76,20 @@ export const MAP14_ROWS: readonly string[] = [
   '################################################################################',
 ];
 
-/** 남쪽 비탈 바로 위 관문벽 (4:00), 서쪽·동쪽 비탈 안쪽 관문벽 (4:10·4:20). 적 병사는 나갈 때 부수고 나간다 */
-const SOUTH_WALL = [38, 39, 40, 41].map((x) => ({ kind: 'barricade' as const, at: { x, y: 23 }, afterSeconds: 240 }));
-const WEST_WALL = [10, 11, 12].map((y) => ({ kind: 'barricade' as const, at: { x: 24, y }, afterSeconds: 250 }));
-const EAST_WALL = [16, 17, 18].map((y) => ({ kind: 'barricade' as const, at: { x: 55, y }, afterSeconds: 260 }));
+/** 중계탑 넷 (왼쪽 위 칸): 북서·북동·서·동 귀퉁이. 정화 장치까지 27~37칸 */
+export const MAP14_RELAYS = [
+  { x: 10, y: 5 },
+  { x: 67, y: 4 },
+  { x: 8, y: 27 },
+  { x: 70, y: 33 },
+] as const;
+const RELAYS = MAP14_RELAYS;
 
 /**
  * 지키기만 하는 거울 적 (12/27 사용자: 내가 시작할 때처럼 처음부터 진행). 사령부 + 일꾼 넷, 미네랄 200 으로 시작.
- * 대본: 보급고·병영 → 중계탑(본진·서쪽·동쪽 바깥, 벽을 쌓기 전에) → 비탈 포탑·관문벽 → 연구소 → 앞마당·북동 중계탑 → 공장. 시각은 모두 임시
+ * 중계탑 넷은 정화 장치에서 멀리 떨어진 네 귀퉁이에 하나씩, 곁에 포탑 (12/30 사용자: 너무 가까워 정화 장치를 먼저 부수게 됨).
+ * 병력이 중계탑을 지키러 고원 밖으로 나가므로 관문벽은 두지 않는다 (나가며 스스로 부숨). 초반 러시는 보호막이 막는다.
+ * 대본: 보급고 → 중계탑 넷(보호막이 걷히기 전) → 병영 → 중계탑 포탑 → 비탈 포탑 → 연구소 → 공장. 시각은 모두 임시
  */
 export const MAP14_ENEMY: EnemyPlan = {
   start: [{ kind: 'commandCenter', at: { x: 35, y: 7 } }],
@@ -93,23 +99,23 @@ export const MAP14_ENEMY: EnemyPlan = {
   defendOnly: true,
   buildOrder: [
     { kind: 'supplyDepot', at: { x: 32, y: 12 }, afterSeconds: 40 },
-    { kind: 'barracks', at: { x: 44, y: 7 }, afterSeconds: 70 },
-    { kind: 'relay', at: { x: 36, y: 12 }, afterSeconds: 100 },
-    { kind: 'refinery', at: { x: 45, y: 4 }, afterSeconds: 120 },
-    { kind: 'relay', at: { x: 8, y: 32 }, afterSeconds: 150 },
-    { kind: 'relay', at: { x: 72, y: 20 }, afterSeconds: 170 },
-    { kind: 'turret', at: { x: 36, y: 22 }, afterSeconds: 190 },
-    { kind: 'turret', at: { x: 42, y: 22 }, afterSeconds: 200 },
-    { kind: 'barracks', at: { x: 36, y: 18 }, afterSeconds: 220 },
-    ...SOUTH_WALL,
-    ...WEST_WALL,
-    ...EAST_WALL,
-    { kind: 'turret', at: { x: 25, y: 8 }, afterSeconds: 280 },
-    { kind: 'turret', at: { x: 53, y: 14 }, afterSeconds: 300 },
+    { kind: 'relay', at: RELAYS[0], afterSeconds: 55 },
+    { kind: 'relay', at: RELAYS[1], afterSeconds: 80 },
+    { kind: 'barracks', at: { x: 44, y: 7 }, afterSeconds: 100 },
+    { kind: 'relay', at: RELAYS[2], afterSeconds: 115 },
+    { kind: 'relay', at: RELAYS[3], afterSeconds: 140 },
+    { kind: 'refinery', at: { x: 45, y: 4 }, afterSeconds: 160 },
+    { kind: 'turret', at: { x: 13, y: 5 }, afterSeconds: 170 },
+    { kind: 'turret', at: { x: 64, y: 4 }, afterSeconds: 185 },
+    { kind: 'turret', at: { x: 11, y: 27 }, afterSeconds: 200 },
+    { kind: 'turret', at: { x: 67, y: 33 }, afterSeconds: 215 },
+    { kind: 'barracks', at: { x: 36, y: 18 }, afterSeconds: 240 },
+    { kind: 'turret', at: { x: 36, y: 22 }, afterSeconds: 270 },
+    { kind: 'turret', at: { x: 42, y: 22 }, afterSeconds: 290 },
     { kind: 'infantryLab', at: { x: 33, y: 16 }, afterSeconds: 330 },
-    { kind: 'relay', at: { x: 25, y: 13 }, afterSeconds: 360 },
-    { kind: 'turret', at: { x: 46, y: 12 }, afterSeconds: 390 },
-    { kind: 'relay', at: { x: 47, y: 1 }, afterSeconds: 450 },
+    { kind: 'turret', at: { x: 25, y: 8 }, afterSeconds: 360 },
+    { kind: 'turret', at: { x: 53, y: 14 }, afterSeconds: 390 },
+    { kind: 'turret', at: { x: 46, y: 12 }, afterSeconds: 420 },
     { kind: 'factory', at: { x: 49, y: 19 }, afterSeconds: 480 },
     { kind: 'vehicleLab', at: { x: 52, y: 21 }, afterSeconds: 540 },
   ],
@@ -134,7 +140,14 @@ export const MAP14_ENEMY: EnemyPlan = {
 export const MAP14_INVADER: InvaderPlan = {
   nest: { x: 38, y: 52 },
   purifier: { x: 40, y: 10 },
-  shield: { x0: 22, y0: 0, x1: 57, y1: 25 },
+  // 바깥 고원 전체 + 중계탑 자리 넷 (중계탑과 곁 포탑을 덮음)
+  shield: [
+    { x0: 22, y0: 0, x1: 57, y1: 25 },
+    { x0: 6, y0: 1, x1: 17, y1: 10 },
+    { x0: 61, y0: 1, x1: 72, y1: 9 },
+    { x0: 4, y0: 23, x1: 15, y1: 31 },
+    { x0: 64, y0: 29, x1: 75, y1: 36 },
+  ],
   herds: [
     { x: 30, y: 47 },
     { x: 49, y: 47 },
@@ -143,7 +156,7 @@ export const MAP14_INVADER: InvaderPlan = {
     { x: 70, y: 52 },
     { x: 20, y: 37 },
     { x: 60, y: 37 },
-    { x: 8, y: 26 },
+    { x: 12, y: 17 },
     { x: 70, y: 16 },
   ],
 };

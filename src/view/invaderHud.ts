@@ -55,15 +55,16 @@ export function createInvaderHud(scene: Phaser.Scene, minimapCamera: Phaser.Came
   const drawDome = (world: World, left: number, timeMs: number): void => {
     dome.clear();
     if (left <= 0 || !world.invader) return;
-    const { x0, y0, x1, y1 } = world.invader.plan.shield;
     const T = TILE_SIZE;
     const pulse = 0.5 + 0.5 * Math.sin(timeMs / 400);
-    dome.fillStyle(SHIELD_COLOR, 0.08 + 0.04 * pulse);
-    dome.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
     // 걷히기 30초 전부터 테두리가 깜박인다
     const edge = left < 30 ? 0.3 + 0.7 * Math.abs(Math.sin(timeMs / 180)) : 0.85;
-    dome.lineStyle(6, SHIELD_COLOR, edge);
-    dome.strokeRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
+    for (const { x0, y0, x1, y1 } of world.invader.plan.shield) {
+      dome.fillStyle(SHIELD_COLOR, 0.08 + 0.04 * pulse);
+      dome.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
+      dome.lineStyle(6, SHIELD_COLOR, edge);
+      dome.strokeRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
+    }
   };
 
   const drawShieldMark = (x: number): void => {

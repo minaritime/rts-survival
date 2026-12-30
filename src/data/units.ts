@@ -30,6 +30,8 @@ export interface UnitSpec {
   readonly unique?: boolean;
   /** 한 번 치면 둘레를 터뜨리고 죽는다 (침략 모드 자폭형) */
   readonly explodes?: boolean;
+  /** 한 번 뽑으면 이만큼 나온다 (없으면 1). 값·시간은 한 번 몫, 보급(supply)은 한 기 몫 */
+  readonly batch?: number;
 }
 
 export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
@@ -54,7 +56,8 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   // 침략 모드 괴물 (12/27, 값은 식량, 모두 임시). 둥지에서 낳는다. 싸움 수치는 생존형 괴물(data/monsters.ts)을 따름
   /** 사냥꾼: 일꾼 자리. 들짐승을 잡아 고기를 둥지로 나르고, 괴물 건물을 짓는다 */
   hunter: { name: '사냥꾼', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 45, speed: 3.2 },
-  brood: { name: '떼거리', mineral: 25, trainSeconds: 10, supply: 1, maxHp: 35, speed: 3.6 },
+  /** 12/30 사용자: 25 로 하나는 쓸모가 안 느껴짐 → 한 번에 둘, 한 기 보급 0.5 (둘이 1) */
+  brood: { name: '떼거리', mineral: 25, trainSeconds: 10, supply: 0.5, maxHp: 35, speed: 3.6, batch: 2 },
   ram: { name: '돌진형', mineral: 100, trainSeconds: 22, supply: 2, maxHp: 140, speed: 2.8, requires: ['den'] },
   spewer: { name: '침 뱉기', mineral: 75, trainSeconds: 18, supply: 1, maxHp: 55, speed: 2.8, requires: ['den'] },
   burster: { name: '자폭형', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 40, speed: 4.6, requires: ['den'], explodes: true },
@@ -115,3 +118,13 @@ export const PRODUCTION_QUEUE_MAX = 5;
 
 /** 유닛 하나가 Shift 로 예약해 둘 수 있는 명령 수 (사용자 요청 12/24) */
 export const ORDER_QUEUE_MAX = 10;
+
+/** 한 번 뽑을 때 나오는 수 */
+export function batchOf(kind: TrainableKind): number {
+  return UNITS[kind].batch ?? 1;
+}
+
+/** 한 번 뽑을 때 차지하는 보급 (나오는 수 x 한 기 보급) */
+export function batchSupply(kind: TrainableKind): number {
+  return UNITS[kind].supply * batchOf(kind);
+}
