@@ -11,7 +11,7 @@ import { distanceToBuilding } from '../systems/combat.ts';
 import { attackOf } from '../../data/combat.ts';
 import { countsAsBase, findUnit, isPrey, isWalkable, type EnemyState, type World } from '../world.ts';
 import { enemyBuildings } from './enemyQuery.ts';
-import { guardPostOf, guardsRelays, relayThreat } from './relayGuard.ts';
+import { guardPostOf, guardsRelays, recallStrays, relayThreat } from './relayGuard.ts';
 
 /**
  * 거울 적의 병력 (기획.md 8-2). **적은 내 병력·건물 수를 모른다** (2026-11-26 사용자 확정: 완전히 따로 생각한다):
@@ -151,6 +151,8 @@ function wantsMedic(world: World, enemy: EnemyState): boolean {
 
 export function controlArmy(world: World, enemy: EnemyState, now: number): void {
   const army = homeArmy(world, enemy);
+  // 침략 모드: 집에서 너무 멀리 나간 병사는 먼저 돌려보낸다
+  if (guardsRelays(world, enemy)) recallStrays(world, enemy, army);
   // 맞거나 집에 들어오면 늘 반응한다 (공격대가 나가 있어도 집 병력이, 병력이 없으면 일꾼이. 12/03 사용자 요청)
   const defending = defend(world, enemy, army, now);
   workersFightBack(world, enemy, army, now);

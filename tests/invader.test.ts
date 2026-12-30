@@ -3,7 +3,8 @@ import { BUILDINGS, type BuildingKind } from '../src/data/buildings.ts';
 import { HERD, HUNT, INVADER_START, PURGE, SHIELD } from '../src/data/invader.ts';
 import { MAP14_ENEMY, MAP14_INVADER, MAP14_RELAYS, MAP14_ROWS } from '../src/maps/map14.ts';
 import { isShielded } from '../src/sim/invader.ts';
-import { canPlace, commandMove, commandSmart, commandTrain } from '../src/sim/commands.ts';
+import { LEASH_RADIUS } from '../src/sim/ai/relayGuard.ts';
+import { canPlace, commandAttackMove, commandMove, commandSmart, commandTrain } from '../src/sim/commands.ts';
 import { createBuilding, createTrainedUnit, type Owner } from '../src/sim/entities.ts';
 import { parseMap } from '../src/sim/mapLoader.ts';
 import { addBuilding, createWorld, elapsedSeconds, supplyUsed, type World } from '../src/sim/world.ts';
@@ -197,6 +198,18 @@ describe('중계탑 자리와 지키기 (12/30)', () => {
     run(w, 2);
     const toward = guards.filter((u) => u.hp > 0 && u.order.type === 'attackMove');
     expect(toward.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('자기 건물에서 멀리 나간 적 병사는 내 둥지를 치지 않고 돌아간다 (12/30 직접 해 보니 쫓아와 판이 끝남)', () => {
+    const w = invaderWorld();
+    const nest = w.buildings.find((b) => b.owner === 'player' && b.kind === 'nest')!;
+    const chaser = createTrainedUnit(w.nextId++, 'rifleman', { x: nest.x + 1, y: nest.y - 3 }, 'enemy');
+    w.units.push(chaser);
+    // 중계탑 곁에서 맞고 반격하러 나와 쫓다가 여기까지 온 셈
+    commandAttackMove(w, [chaser.id], { x: nest.x + 1, y: nest.y + 4 });
+    run(w, 30);
+    expect(nest.hp).toBe(nest.maxHp);
+    expect(chaser.y).toBeLessThan(nest.y - LEASH_RADIUS);
   });
 });
 
