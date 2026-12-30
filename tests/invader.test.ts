@@ -95,7 +95,8 @@ describe('보호막', () => {
     const brood = createTrainedUnit(w.nextId++, 'brood', { x: 39, y: 28 });
     w.units.push(brood);
     expect(commandMove(w, [brood.id], { x: 39, y: 20 })).toBe(false);
-    const inside = createTrainedUnit(w.nextId++, 'brood', { x: 39, y: 22 });
+    // 처음 소총병이 서는 집결지 (40,21) 에서 먼 자리
+    const inside = createTrainedUnit(w.nextId++, 'brood', { x: 52, y: 22 });
     w.units.push(inside);
     run(w, 1);
     expect(inside.y).toBeGreaterThan(MAP14_INVADER.shield[0]!.y1);

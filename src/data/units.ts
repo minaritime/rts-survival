@@ -55,13 +55,13 @@ export const UNITS: Readonly<Record<TrainableKind, UnitSpec>> = {
   titan: { name: '강철 거인', mineral: 400, gas: 300, crystal: 75, trainSeconds: 90, supply: 6, maxHp: 800, speed: 1.6, requires: ['advancedLab'], unique: true },
   // 침략 모드 괴물 (12/27, 값은 식량, 모두 임시). 둥지에서 낳는다. 싸움 수치는 생존형 괴물(data/monsters.ts)을 따름
   /** 사냥꾼: 일꾼 자리. 들짐승을 잡아 고기를 둥지로 나르고, 괴물 건물을 짓는다 */
-  hunter: { name: '사냥꾼', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 45, speed: 3.2 },
-  /** 12/30 사용자: 25 로 하나는 쓸모가 안 느껴짐 → 한 번에 둘, 한 기 보급 0.5 (둘이 1) */
-  brood: { name: '떼거리', mineral: 25, trainSeconds: 10, supply: 0.5, maxHp: 35, speed: 3.6, batch: 2 },
-  ram: { name: '돌진형', mineral: 100, trainSeconds: 22, supply: 2, maxHp: 140, speed: 2.8, requires: ['den'] },
-  spewer: { name: '침 뱉기', mineral: 75, trainSeconds: 18, supply: 1, maxHp: 55, speed: 2.8, requires: ['den'] },
-  burster: { name: '자폭형', mineral: 50, trainSeconds: 12, supply: 1, maxHp: 40, speed: 4.6, requires: ['den'], explodes: true },
-  glider: { name: '비행형', mineral: 125, trainSeconds: 25, supply: 2, maxHp: 80, speed: 3.6, requires: ['roost'], flying: true },
+  hunter: { name: '사냥꾼', mineral: 50, trainSeconds: 10, supply: 1, maxHp: 45, speed: 3.2 },
+  /** 12/30 사용자: 25 로 하나는 쓸모가 안 느껴짐 → 한 번에 둘, 한 기 보급 0.5 (둘이 1). 둘이 되며 값에 비해 너무 세서(자동 플레이로 6분 승) 체력 35 → 25·피해 5 → 3. 낳는 시간은 모두 12/30 줄임 (둥지 하나가 사냥 수입을 못 따라가서) */
+  brood: { name: '떼거리', mineral: 25, trainSeconds: 7, supply: 0.5, maxHp: 25, speed: 3.6, batch: 2 },
+  ram: { name: '돌진형', mineral: 100, trainSeconds: 15, supply: 2, maxHp: 140, speed: 2.8, requires: ['den'] },
+  spewer: { name: '침 뱉기', mineral: 75, trainSeconds: 12, supply: 1, maxHp: 55, speed: 2.8, requires: ['den'] },
+  burster: { name: '자폭형', mineral: 50, trainSeconds: 8, supply: 1, maxHp: 40, speed: 4.6, requires: ['den'], explodes: true },
+  glider: { name: '비행형', mineral: 125, trainSeconds: 17, supply: 2, maxHp: 80, speed: 3.6, requires: ['roost'], flying: true },
 };
 
 /** 침략 모드 괴물인지 */

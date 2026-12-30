@@ -97,7 +97,7 @@ export const UNIT_ATTACK: Readonly<Record<ArmedKind, AttackSpec>> = {
   bomber: { damage: 30, range: 5, cooldown: 3, splash: 1.5, projectile: 'shell' },
   // 침략 모드 괴물 (12/27): 생존형 괴물 공격을 그대로 (사냥꾼만 새로, 임시)
   hunter: { damage: 6, range: 1, cooldown: 1 },
-  brood: { damage: 5, range: 1, cooldown: 1 },
+  brood: { damage: 3, range: 1, cooldown: 1 },
   ram: { damage: 20, range: 1, cooldown: 1.5, buildingFactor: 2 },
   spewer: { damage: 8, range: 5, cooldown: 1.5, projectile: 'spit' },
   burster: { damage: 80, range: 1, cooldown: 1, splash: 1.5 },

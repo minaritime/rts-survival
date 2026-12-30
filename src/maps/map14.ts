@@ -94,7 +94,7 @@ const RELAYS = MAP14_RELAYS;
 export const MAP14_ENEMY: EnemyPlan = {
   start: [{ kind: 'commandCenter', at: { x: 35, y: 7 } }],
   workers: 4,
-  riflemen: 0,
+  riflemen: 6,
   rally: { x: 40, y: 21 },
   defendOnly: true,
   buildOrder: [

@@ -192,9 +192,9 @@ export const BUILDINGS: Readonly<Record<BuildingKind, BuildingSpec>> = {
   /** 알주머니: 보급 자리 */
   sac: { name: '알주머니', width: 2, height: 2, mineral: 75, buildSeconds: 20, maxHp: 300, supply: 8, requires: ['nest'] },
   /** 적의 정화 장치: 처음부터 공사 중으로 서 있고, 다 되면 내가 진다 (sim/invader.ts). 부수면 이긴다 */
-  purifier: { name: '정화 장치', width: 4, height: 4, mineral: 0, buildSeconds: 1, maxHp: 3000 },
+  purifier: { name: '정화 장치', width: 4, height: 4, mineral: 0, buildSeconds: 1, maxHp: 6000 },
   /** 적의 중계탑: 정화 장치에 힘을 보낸다. 부수면 완성이 늦어진다 */
-  relay: { name: '중계탑', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 500, requires: ['commandCenter'] },
+  relay: { name: '중계탑', width: 2, height: 2, mineral: 100, buildSeconds: 25, maxHp: 900, requires: ['commandCenter'] },
 };
 
 /** 침략 모드에서 사냥꾼이 짓는 건물. 다른 판에서는 잠기고, 침략 모드에서는 이것 말고 모두 잠긴다 */
